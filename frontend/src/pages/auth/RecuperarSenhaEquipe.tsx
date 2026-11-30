@@ -34,7 +34,7 @@ export function RecuperarSenhaEquipe() {
     setMensagem(resposta.mensagem);
   });
 
-  return <AcessoLayout publico="equipe" titulo="Recuperar senha">
+  return <AcessoLayout publico="equipe" titulo="Recuperar senha" mostrarSelo>
     {mensagem && <p role="status">{mensagem}</p>}
     {erro && <p role="alert">{erro}</p>}
     {!concluido && (!id ? <form className="acesso-form" onSubmit={e => { e.preventDefault(); void solicitar(); }}>
