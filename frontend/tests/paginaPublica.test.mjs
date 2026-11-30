@@ -89,6 +89,13 @@ for(const modo of ['entrar','cadastro','recuperar','ativar','redefinir'])test(`a
     for (const secao of ['inicio', 'sobre', 'servicos', 'vitrine', 'equipe', 'localizacao']) assert.ok(html.includes('href="/#' + secao + '"'));
     assert.ok(html.includes('aria-controls="landing-menu"'));
   }
-  assert.ok(html.includes('/cliente/entrar?retorno=agendamento'));assert.ok(html.includes('/cliente/cadastro?retorno=agendamento'));
-  assert.ok(html.includes('/cliente/recuperar?retorno=agendamento'));assert.ok(html.includes('/agendar?etapa=horario'));
+  assert.ok(html.includes('/cliente/entrar?retorno=agendamento'));
+  if (modo !== 'cadastro') assert.ok(html.includes('/cliente/cadastro?retorno=agendamento'));
+  if (modo === 'recuperar' || modo === 'redefinir') {
+    assert.match(html, /class="recuperacao-voltar"/);
+    assert.doesNotMatch(html, /Iniciar recuperação|Alterar código/);
+  } else if (modo !== 'cadastro') {
+    assert.ok(html.includes('/cliente/recuperar?retorno=agendamento'));
+  }
+  assert.ok(html.includes('/agendar?etapa=horario'));
 });

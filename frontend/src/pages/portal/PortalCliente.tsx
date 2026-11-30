@@ -1,4 +1,4 @@
-import { NovaSenha } from '../../components/NovaSenha';
+import { RecuperacaoSenha } from '../../components/RecuperacaoSenha';
 import { estabelecimento } from '../../config/identidade';
 import { MarcaEstabelecimento } from '../../components/MarcaEstabelecimento';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
@@ -6,7 +6,7 @@ import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import * as portal from '../../services/portalCliente';
 import type { PerfilCliente } from '../../services/portalCliente';
-import { mensagemErro } from '../../services/erros';
+import { avisoPedidoCodigoIncerto, mensagemErro, pedidoCodigoIncerto } from '../../services/erros';
 import { destinoAposLogin, sufixoRetorno } from '../../services/agendamentoPublico';
 import { AcessoLayout, CamposLogin } from '../auth/AcessoLayout';
 import { Icone } from '../../components/Icone';
@@ -43,7 +43,26 @@ function SenhaCadastro({ id, rotulo, placeholder, valor, alterar, orientacao }: 
   </div>;
 }
 
-export function AcessoCliente({ modo }: { modo: 'entrar' | 'cadastro' | 'recuperar' | 'ativar' | 'redefinir' }) {
+type ModoAcesso = 'entrar' | 'cadastro' | 'ativar';
+
+export function AcessoCliente({ modo }: { modo: ModoAcesso | 'recuperar' | 'redefinir' }) {
+  return modo === 'recuperar' || modo === 'redefinir'
+    ? <RecuperarCliente direto={modo === 'redefinir'} />
+    : <EntrarOuAtivarCliente modo={modo} />;
+}
+
+function RecuperarCliente({ direto }: { direto: boolean }) {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const retorno = sufixoRetorno(location.search);
+  const login = '/cliente/entrar' + retorno;
+  return <RecuperacaoSenha publico="cliente" login={login} retornoAgendamento={Boolean(retorno)}
+    entrada={{ direto, pedido: direto ? location.state as portal.PedidoCodigo | undefined : undefined }}
+    solicitar={portal.recuperarConta} verificar={portal.verificarCodigoRecuperacao} redefinir={portal.redefinirSenhaCliente}
+    aoConcluir={resposta => navigate(login, { state: resposta, replace: true })} />;
+}
+
+function EntrarOuAtivarCliente({ modo }: { modo: ModoAcesso }) {
   const navigate = useNavigate(); const location = useLocation();
   const retorno = sufixoRetorno(location.search);
   const [nome, setNome] = useState(''); const [telefone, setTelefone] = useState('');
@@ -52,8 +71,6 @@ export function AcessoCliente({ modo }: { modo: 'entrar' | 'cadastro' | 'recuper
   const [id, setId] = useState((location.state as { solicitacao_id?: string } | null)?.solicitacao_id ?? '');
   const [erro, setErro] = useState(''); const [mensagem, setMensagem] = useState((location.state as { mensagem?: string } | null)?.mensagem ?? '');
   const [ocupado, setOcupado] = useState(false); const [incerto, setIncerto] = useState(false); const trava = useRef(false);
-  const confirma = modo === 'ativar' || modo === 'redefinir';
-  const titulos = { entrar: 'Entre na sua conta', cadastro: 'Crie sua conta', recuperar: 'Recupere seu acesso', ativar: 'Confirme seu e-mail', redefinir: 'Defina sua nova senha' };
   async function enviar(e: React.FormEvent) {
     e.preventDefault(); if (trava.current || incerto) return;
     if (modo === 'cadastro') {
@@ -70,19 +87,19 @@ export function AcessoCliente({ modo }: { modo: 'entrar' | 'cadastro' | 'recuper
     trava.current = true; setOcupado(true); setErro(''); setMensagem('');
     try {
       if (modo === 'entrar') { await portal.entrarCliente(email, senha); navigate(destinoAposLogin(location.search), { replace: true }); }
-      else if (modo === 'cadastro' || modo === 'recuperar') {
-        const resposta = modo === 'cadastro' ? await portal.cadastrarConta({ nome, telefone, email, senha }) : await portal.recuperarConta(email);
+      else if (modo === 'cadastro') {
+        const resposta = await portal.cadastrarConta({ nome, telefone, email, senha });
         setSenha('');
-        navigate((modo === 'cadastro' ? '/cliente/ativar' : '/cliente/redefinir') + retorno, { state: resposta });
+        navigate('/cliente/ativar' + retorno, { state: resposta });
       } else {
-        const resposta = modo === 'ativar' ? await portal.confirmarConta(id, codigo) : await portal.redefinirSenhaCliente(id, codigo, senha);
+        const resposta = await portal.confirmarConta(id, codigo);
         setSenha(''); setCodigo(''); navigate('/cliente/entrar' + retorno, { state: resposta, replace: true });
       }
     } catch (falha) {
-      const desconhecido = axios.isAxiosError(falha) && (!falha.response || falha.response.status >= 500);
+      const desconhecido = pedidoCodigoIncerto(falha);
       // Não repetir automaticamente pedidos de código, confirmação ou redefinição.
-      setIncerto(desconhecido && !falhaIsEntregaIndisponivel(falha));
-      setErro(mensagemErro(falha, 'Não foi possível concluir. Tente novamente mais tarde.') + (desconhecido && !falhaIsEntregaIndisponivel(falha) ? ' O resultado não foi confirmado. Confira seu e-mail ou tente entrar antes de reiniciar o pedido.' : ''));
+      setIncerto(desconhecido);
+      setErro(mensagemErro(falha, 'Não foi possível concluir. Tente novamente mais tarde.') + (desconhecido ? ' ' + avisoPedidoCodigoIncerto : ''));
     } finally { trava.current = false; setOcupado(false); }
   }
   if (modo === 'entrar') return <AcessoLayout publico="cliente" formularioLogin>
@@ -141,24 +158,18 @@ export function AcessoCliente({ modo }: { modo: 'entrar' | 'cadastro' | 'recuper
     </div>
   </AcessoLayout>;
   return <main className="portal-cliente"><header><Link to="/cliente/entrar"><MarcaEstabelecimento /></Link><Link to="/login">Acesso da equipe</Link></header>
-    <section className="portal-cartao"><p className="portal-sobrancelha">Seu espaço na {estabelecimento.nome}</p><h1>{titulos[modo]}</h1>
+    <section className="portal-cartao"><p className="portal-sobrancelha">Seu espaço na {estabelecimento.nome}</p><h1>Confirme seu e-mail</h1>
       {mensagem && <p role="status">{mensagem}</p>}{erro && <p role="alert">{erro}</p>}
-      {modo === 'recuperar' && <p>Informe seu e-mail. A resposta será a mesma independentemente da existência de uma conta.</p>}
-      {confirma && <p>O código tem seis dígitos, expira em dez minutos e só pode ser usado uma vez. Não compartilhe com ninguém.</p>}
+      <p>O código tem seis dígitos, expira em dez minutos e só pode ser usado uma vez. Não compartilhe com ninguém.</p>
       <form onSubmit={e => void enviar(e)}><fieldset disabled={ocupado || incerto}>
         <legend className="portal-sr">Dados de acesso</legend>
-        {!confirma && <label>E-mail<input required type="email" maxLength={255} autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} /></label>}
-        {confirma && <><label>Identificador do pedido<input required value={id} onChange={e => setId(e.target.value)} autoComplete="off" /></label><label>Código recebido<input required inputMode="numeric" pattern="[0-9]{6}" maxLength={6} autoComplete="one-time-code" value={codigo} onChange={e => setCodigo(e.target.value)} /></label></>}
-        {modo === 'redefinir' && <NovaSenha minimo={8} valor={senha} alterar={setSenha} />}
-        <button type="submit">{ocupado ? 'Aguarde…' : confirma ? 'Confirmar' : 'Enviar código'}</button>
+        <label>Identificador do pedido<input required value={id} onChange={e => setId(e.target.value)} autoComplete="off" /></label>
+        <label>Código recebido<input required inputMode="numeric" pattern="[0-9]{6}" maxLength={6} autoComplete="one-time-code" value={codigo} onChange={e => setCodigo(e.target.value)} /></label>
+        <button type="submit">{ocupado ? 'Aguarde…' : 'Confirmar'}</button>
       </fieldset></form>
       <nav aria-label="Acesso do cliente"><Link to={'/cliente/entrar' + retorno}>Entrar</Link><Link to={'/cliente/cadastro' + retorno}>Criar conta</Link><Link to={'/cliente/recuperar' + retorno}>Esqueci minha senha</Link>{retorno && <Link to="/agendar?etapa=horario">Voltar às minhas escolhas</Link>}</nav>
       <p className="portal-ajuda">Se o e-mail não chegar ou seus dados estiverem diferentes, procure a recepção. O acesso só é ativado após a confirmação.</p>
     </section></main>;
-}
-
-function falhaIsEntregaIndisponivel(falha: unknown) {
-  return axios.isAxiosError(falha) && falha.response?.status === 503 && typeof falha.response.data?.detail === 'string' && falha.response.data.detail.includes('envio de códigos');
 }
 
 export function InicioCliente() {

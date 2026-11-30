@@ -88,19 +88,21 @@ def alterar_senha(db, usuario, senha):
     sessoes_equipe.revogar_todas(db, usuario.id)
 
 
-def consumir_codigo(pedido, codigo):
+def consumir_codigo(pedido, codigo, *, apenas_conferir=False):
     instante = agora()
     if (pedido.consumida_em is not None or pedido.tentativas >= 5
             or utc(pedido.expira_em) <= instante):
         return False
-    pedido.tentativas += 1
     correto = hmac.compare_digest(pedido.codigo_hash, hash_codigo(pedido.id, codigo))
+    if correto and apenas_conferir:
+        return True
+    pedido.tentativas += 1
     if correto or pedido.tentativas >= 5:
         pedido.consumida_em = instante
     return correto
 
 
-def redefinir(db, dados, ip, finalidade="recuperacao", titular=None, token=None):
+def redefinir(db, dados, ip, finalidade="recuperacao", titular=None, token=None, *, apenas_conferir=False):
     with transacao_escrita(db):
         if not _bucket(db, f'equipe:{finalidade}:tentativas:ip:' + ip, 30, 3600):
             return False
@@ -117,12 +119,14 @@ def redefinir(db, dados, ip, finalidade="recuperacao", titular=None, token=None)
                            .with_for_update().execution_options(populate_existing=True))
         if not pedido or pedido.finalidade != finalidade:
             return False
-        correto = consumir_codigo(pedido, dados.codigo)
+        correto = consumir_codigo(pedido, dados.codigo, apenas_conferir=apenas_conferir)
         elegivel = usuario and usuario.ativo and hmac.compare_digest(
             pedido.credencial_hash, credencial(usuario),
         )
         if not correto or not elegivel:
             return False
+        if apenas_conferir:
+            return bool(usuario.email_confirmado_em)
         if finalidade == "confirmacao":
             usuario.email_confirmado_em = agora()
         elif usuario.email_confirmado_em:
