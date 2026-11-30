@@ -66,6 +66,10 @@ export async function solicitarCodigoEquipe(email: string) {
 export async function redefinirSenhaEquipe(solicitacao_id: string, codigo: string, senha: string) {
   await api.post('/auth/redefinir', { solicitacao_id, codigo, senha });
 }
+
+export async function verificarCodigoEquipe(solicitacao_id: string, codigo: string) {
+  await api.post('/auth/recuperar/verificar', { solicitacao_id, codigo });
+}
 export async function enviarConfirmacaoEmail() {
   return (await api.post<{ solicitacao_id: string; validade_segundos: number; reenvio_segundos: number }>(
     '/auth/confirmacao-email',

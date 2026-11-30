@@ -98,7 +98,14 @@ def solicitar(db, dados, ip, finalidade):
     return {'solicitacao_id': id_, 'mensagem': 'Se o pedido for válido, use o código enviado ao e-mail informado. Confira também o spam.'}
 
 
-def confirmar(db, dados, ip, finalidade):
+def _alvo_recuperacao(db, desafio, conta, payload):
+    if conta and conta.cliente_id == desafio.cliente_id and conta.versao == payload['versao']:
+        cliente = db.get(Cliente, conta.cliente_id)
+        if cliente and _contato_compativel(cliente, desafio.email) and cliente.conta_ativada:
+            return cliente
+
+
+def confirmar(db, dados, ip, finalidade, *, apenas_conferir=False):
     valido = False
     codigo_hash = segredo('codigo', str(dados.solicitacao_id) + ':' + dados.codigo)
     with transacao_escrita(db), db.no_autoflush:
@@ -116,9 +123,14 @@ def confirmar(db, dados, ip, finalidade):
             if utc(desafio.expira_em) <= agora() or desafio.tentativas >= 5:
                 desafio.consumido, desafio.dados = True, None
             else:
-                desafio.tentativas += 1
                 correto = hmac.compare_digest(desafio.codigo_hash, codigo_hash)
-                if correto:
+                if not (correto and apenas_conferir):
+                    desafio.tentativas += 1
+                if correto and apenas_conferir:
+                    valido = bool(desafio.dados and _alvo_recuperacao(
+                        db, desafio, conta_por_email(db, desafio.email), desafio.dados,
+                    ))
+                elif correto:
                     payload = desafio.dados
                     desafio.consumido, desafio.dados = True, None
                     if payload:
@@ -131,9 +143,9 @@ def confirmar(db, dados, ip, finalidade):
                                 db.add(cliente); db.flush()
                                 db.add(Conta(cliente_id=cliente.id, email_confirmado=desafio.email))
                                 valido = True
-                        elif conta and conta.cliente_id == desafio.cliente_id and conta.versao == payload['versao']:
-                            cliente = db.get(Cliente, conta.cliente_id)
-                            if cliente and _contato_compativel(cliente, desafio.email) and cliente.conta_ativada:
+                        else:
+                            cliente = _alvo_recuperacao(db, desafio, conta, payload)
+                            if cliente:
                                 cliente.senha_hash = hash_senha(dados.senha)
                                 conta.versao += 1
                                 valido = True

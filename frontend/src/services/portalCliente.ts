@@ -7,6 +7,9 @@ export interface PedidoCodigo { solicitacao_id: string; mensagem: string }
 export const cadastrarConta = async (dados: { nome: string; telefone: string; email: string; senha: string }) =>
   (await apiPortal.post<PedidoCodigo>('/portal-clientes/cadastro', dados)).data;
 export const recuperarConta = async (email: string) => (await apiPortal.post<PedidoCodigo>('/portal-clientes/recuperar', { email })).data;
+export const verificarCodigoRecuperacao = async (solicitacao_id: string, codigo: string) => {
+  await apiPortal.post('/portal-clientes/recuperar/verificar', { solicitacao_id, codigo });
+};
 export const confirmarConta = async (solicitacao_id: string, codigo: string) =>
   (await apiPortal.post<{ mensagem: string }>('/portal-clientes/ativar', { solicitacao_id, codigo })).data;
 export const redefinirSenhaCliente = async (solicitacao_id: string, codigo: string, senha: string) =>

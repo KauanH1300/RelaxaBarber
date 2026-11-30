@@ -71,6 +71,15 @@ def redefinir(dados: RedefinirPortal, request: Request, db: Session = Depends(ge
     return executar(portal.confirmar, db, dados, ip(request), 'recuperacao')
 
 
+@router.post('/recuperar/verificar', status_code=204, dependencies=[Depends(origem_confiavel)])
+def verificar_recuperacao(dados: ConfirmarPortal, request: Request, db: Session = Depends(get_db)):
+    try:
+        portal.confirmar(db, dados, ip(request), 'recuperacao', apenas_conferir=True)
+    except portal.PortalFalha as exc:
+        raise HTTPException(exc.status, exc.detail) from None
+    return Response(status_code=204, headers={'Cache-Control': 'no-store'})
+
+
 @router.post('/login', dependencies=[Depends(origem_confiavel)])
 def login(dados: LoginPortal, request: Request, response: Response, db: Session = Depends(get_db)):
     token = executar(portal.login, db, dados, ip(request))

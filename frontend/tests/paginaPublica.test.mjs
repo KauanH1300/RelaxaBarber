@@ -90,5 +90,11 @@ for(const modo of ['entrar','cadastro','recuperar','ativar','redefinir'])test(`a
     assert.ok(html.includes('aria-controls="landing-menu"'));
   }
   assert.ok(html.includes('/cliente/entrar?retorno=agendamento'));assert.ok(html.includes('/cliente/cadastro?retorno=agendamento'));
-  assert.ok(html.includes('/cliente/recuperar?retorno=agendamento'));assert.ok(html.includes('/agendar?etapa=horario'));
+  if (modo === 'recuperar' || modo === 'redefinir') {
+    assert.match(html, /class="recuperacao-voltar"/);
+    assert.doesNotMatch(html, /Iniciar recuperação|Alterar código/);
+  } else {
+    assert.ok(html.includes('/cliente/recuperar?retorno=agendamento'));
+  }
+  assert.ok(html.includes('/agendar?etapa=horario'));
 });

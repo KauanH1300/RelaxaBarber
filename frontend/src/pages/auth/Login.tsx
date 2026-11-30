@@ -105,8 +105,8 @@ export function Login() {
   return <AcessoLayout publico="equipe">
     {erro && <p role="alert">{erro}</p>}
     <form className="acesso-form" onSubmit={e => void handleSubmit(e)}><fieldset disabled={carregando}><legend className="acesso-sr">Acesso da equipe</legend>
-      <CamposLogin equipe email={email} senha={senha} onEmail={setEmail} onSenha={setSenha} recuperacao="/recuperar-senha" />
-      <button className="acesso-submit" type="submit" disabled={carregando}>{carregando ? 'Entrando…' : 'Entrar no Sistema'}<Icone nome="arrow_forward" /></button>
+      <CamposLogin email={email} senha={senha} onEmail={setEmail} onSenha={setSenha} recuperacao="/recuperar-senha" />
+      <button className="acesso-submit" type="submit" disabled={carregando}>{carregando ? 'Entrando…' : 'Entrar'}<Icone nome="arrow_forward" /></button>
     </fieldset></form>
     <div className="acesso-footer"><span><Icone nome="group" />Ainda não possui conta?</span><span>Cadastro pela administração.</span></div>
   </AcessoLayout>;

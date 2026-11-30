@@ -1,0 +1,110 @@
+.recuperacao {
+  --rec-ouro: #f2ca50;
+  --rec-texto: #f1f0eb;
+  --rec-suave: #c8bda6;
+  width: 100%;
+  min-height: calc(100dvh - var(--altura-header));
+  padding: 24px var(--acesso-margem);
+  display: grid;
+  place-items: center;
+  color: var(--rec-texto);
+  background: radial-gradient(ellipse at 4% 0%, #24231d, #0c0f11 66%, #181711);
+}
+
+.recuperacao-cartao {
+  width: min(100%, var(--acesso-largura));
+  min-height: var(--acesso-altura);
+  grid-template-columns: 5fr 7fr;
+  overflow: hidden;
+  border: 1px solid #ffffff0b;
+  border-radius: 14px;
+  box-shadow: 0 20px 65px #0005;
+}
+
+.recuperacao-lateral, .recuperacao-painel { min-width: 0; padding: 26px 30px; }
+.recuperacao-lateral { gap: 15px; background: linear-gradient(155deg, #242522, #101317 86%); }
+.recuperacao-marca { gap: 16px; font-size: clamp(14px, 1.5vw, 19px); line-height: 1.3; width: fit-content; }
+.recuperacao-voltar { align-self: start; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 650; color: var(--rec-texto); }
+.recuperacao-voltar .icone { width: 16px; height: 16px; }
+.recuperacao-marca img { width: 48px; height: 48px; object-fit: contain; border: 3px solid #111419; border-radius: 11px; background: #080909; }
+.recuperacao-selo { color: var(--rec-ouro); text-transform: uppercase; font-size: 12px; font-weight: 750; letter-spacing: .05em; margin-bottom: 12px; }
+.recuperacao-selo::before, .recuperacao-lateral-rodape span::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 7px; border-radius: 100%; background: var(--rec-ouro); }
+.recuperacao-intro h2, .recuperacao-titulo h1 { font-size: clamp(23px, 2.4vw, 30px); line-height: 1.13; font-weight: 750; letter-spacing: -.045em; }
+.recuperacao-intro p:last-child, .recuperacao-titulo p { color: var(--rec-suave); font-size: 14px; line-height: 1.65; margin-top: 8px; }
+.recuperacao-destaque { color: var(--rec-ouro); font-weight: 700; }
+.recuperacao-intro .recuperacao-destaque { margin-top: 5px; }
+.recuperacao-orientacoes { gap: 8px; }
+.recuperacao-orientacoes li { gap: 10px; border-radius: 10px; padding: 9px 11px; background: #1b1e20; }
+.recuperacao-orientacoes strong { font-size: 14px; }
+.recuperacao-orientacoes p { color: var(--rec-suave); font-size: 12px; margin-top: 3px; line-height: 1.45; }
+.recuperacao-icone { width: 34px; height: 34px; display: inline-grid; place-items: center; flex-shrink: 0; border-radius: 8px; background: #2b2e31; color: var(--rec-ouro); }
+.recuperacao-lateral-rodape { margin-top: auto; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; color: var(--rec-suave); font-size: 12px; }
+.recuperacao-lateral-rodape span { color: #eddb9f; font-weight: 650; }
+
+.recuperacao-painel { background: #1c1f22; }
+.recuperacao-etapa-1 { background: #0d1013; }
+.recuperacao-progresso { gap: 10px; margin-bottom: 19px; }
+.recuperacao-progresso li { display: flex; align-items: center; gap: 7px; padding-bottom: 9px; border-bottom: 2px solid #383a3c; color: var(--rec-suave); font-size: clamp(11px, 1vw, 14px); }
+.recuperacao-numero { width: 26px; height: 26px; display: inline-grid; place-items: center; border-radius: 100%; background: #303338; color: var(--rec-texto); flex-shrink: 0; font-weight: 750; }
+.recuperacao-numero .icone { width: 15px; height: 15px; }
+.recuperacao-progresso [aria-current] { border-color: var(--rec-ouro); color: var(--rec-ouro); font-weight: 700; }
+.recuperacao-progresso [aria-current] .recuperacao-numero { background: var(--rec-ouro); color: #231a04; }
+.recuperacao-progresso .completa { border-color: #75c29b; color: var(--rec-texto); }
+.recuperacao-progresso .completa .recuperacao-numero { background: #75c29b; color: #0c3627; }
+
+.recuperacao-titulo { margin-bottom: 17px; }
+.recuperacao-titulo .recuperacao-icone { margin-bottom: 11px; }
+.recuperacao-etapa-0 .recuperacao-titulo h1 { font-size: clamp(24px, 2.2vw, 31px); }
+.recuperacao-etapa-1 .recuperacao-titulo { text-align: center; margin-inline: auto; max-width: 470px; }
+.recuperacao-etapa-1 .recuperacao-titulo .recuperacao-icone { width: 55px; height: 55px; border-radius: 50%; }
+.recuperacao-etapa-1 form { width: min(100%, 470px); margin-inline: auto; }
+.recuperacao fieldset { border: 0; min-width: 0; gap: 13px; }
+.recuperacao-campo { display: grid; gap: 7px; font-size: 13px; font-weight: 650; }
+.recuperacao-input { border-radius: 9px; padding: 0 15px; gap: 10px; width: 100%; min-height: 50px; background: #0c0f12; color: var(--rec-texto); }
+.recuperacao-input .icone, .recuperacao-senha button { color: var(--rec-suave); }
+.recuperacao-input input, .recuperacao-senha input { width: 100%; min-width: 0; min-height: 50px; background: transparent; border: 0; color: inherit; }
+.recuperacao-input:focus-within { outline: 2px solid var(--rec-ouro); outline-offset: 2px; }
+.recuperacao-input input:focus-visible { outline: none; }
+
+.recuperacao-codigo { position: relative; gap: clamp(4px, 1vw, 12px); border-radius: 10px; }
+.recuperacao-codigo input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: text; }
+.recuperacao-codigo:focus-within { outline: 2px solid var(--rec-ouro); outline-offset: 4px; }
+.recuperacao-codigo span { display: grid; place-items: center; min-height: clamp(42px, 5.5vw, 62px); background: #1b1e21; border-radius: 10px; color: var(--rec-ouro); font-size: clamp(18px, 2vw, 24px); font-weight: 750; }
+.recuperacao-reenvio { gap: 8px; flex-wrap: wrap; font-size: 12px; color: var(--rec-suave); }
+.recuperacao-reenvio button, .recuperacao-links { color: var(--rec-ouro); font-weight: 700; }
+.recuperacao-reenvio .icone { width: 15px; }
+.recuperacao button:disabled, .recuperacao fieldset:disabled .recuperacao-enviar { opacity: .68; cursor: not-allowed; }
+.recuperacao-enviar { gap: 10px; min-height: 50px; padding: 10px; border-radius: 10px; color: #211804; background: var(--rec-ouro); font-weight: 750; font-size: 14px; }
+.recuperacao-etapa-0 .recuperacao-enviar { background: #d4af37; box-shadow: 0 6px 18px #d4af3730; }
+.recuperacao-enviar:hover:not(:disabled) { background: #ffe083; }
+.recuperacao-rodape { display: flex; justify-content: center; gap: 16px; flex-wrap: wrap; padding-top: 15px; margin-top: 16px; font-weight: 650; font-size: 13px; }
+.recuperacao-etapa-1 .recuperacao-rodape { margin-top: auto; justify-content: space-between; border-bottom: 1px solid transparent; border-top: 1px solid #ffffff16; }
+.recuperacao-etapa-1 form { margin-bottom: 24px; }
+.recuperacao-ajuda { margin-top: 16px; padding: 10px; text-align: center; border-radius: 10px; background: #14171a; color: var(--rec-suave); font-size: 12px; }
+.recuperacao-ajuda a { display: inline-block; margin-top: 6px; color: var(--rec-ouro); font-weight: 750; }
+.recuperacao-links { display: flex; justify-content: center; flex-wrap: wrap; gap: 12px; margin-top: 10px; font-size: 12px; }
+.recuperacao-erro { color: #ffb4ab; background: #ffb4ab0e; border: 1px solid #ffb4ab4a; border-radius: 9px; padding: 12px; margin-bottom: 16px; font-size: 13px; }
+.recuperacao a:hover, .recuperacao button:not(.recuperacao-enviar):hover:not(:disabled) { text-decoration: underline; }
+.recuperacao :is(a,button,input):focus-visible { outline: 2px solid var(--rec-ouro); outline-offset: 3px; }
+.recuperacao-senha { gap: 6px; }
+.recuperacao-senha label { font-size: 13px; font-weight: 650; }
+.recuperacao-senha small { color: var(--rec-suave); font-size: 12px; }
+.recuperacao-senha button { padding: 8px; }
+.recuperacao-senha meter { display: block; width: 100%; height: .65rem; accent-color: var(--rec-ouro); }
+.recuperacao-senha meter::-webkit-meter-bar { background: #373a3e; border: 0; }
+.recuperacao-senha meter::-webkit-meter-optimum-value { background: var(--rec-ouro); }
+
+@media (max-width: 800px) {
+  .recuperacao { place-items: start center; }
+  .recuperacao-cartao { grid-template-columns: minmax(0, 1fr); width: min(100%, var(--acesso-largura-movel)); min-height: 0; }
+  .recuperacao-lateral { padding: 18px 22px; gap: 12px; }
+  .recuperacao-marca img { width: 44px; height: 44px; border-radius: 9px; }
+  .recuperacao-intro, .recuperacao-orientacoes, .recuperacao-lateral-rodape { display: none; }
+  .recuperacao-painel { padding: 24px clamp(14px, 5vw, 28px) 30px; }
+  .recuperacao-etapa-1 .recuperacao-rodape { margin-top: 12px; }
+}
+@media (max-width: 375px) {
+  .recuperacao-progresso { gap: 5px; }
+  .recuperacao-progresso li { gap: 4px; }
+  .recuperacao-numero { width: 20px; height: 20px; }
+}

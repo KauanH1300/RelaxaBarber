@@ -26,6 +26,14 @@ export function escritaIncerta(erro: unknown): boolean {
   return axios.isAxiosError(erro) && (!erro.response || erro.response.status === 408 || erro.response.status >= 500);
 }
 
+export function pedidoCodigoIncerto(falha: unknown) {
+  if (!axios.isAxiosError(falha) || (falha.response && falha.response.status < 500)) return false;
+  const detalhe = falha.response?.data?.detail;
+  return !(falha.response?.status === 503 && typeof detalhe === 'string' && detalhe.includes('envio de códigos'));
+}
+
+export const avisoPedidoCodigoIncerto = 'O resultado não foi confirmado. Confira seu e-mail ou tente entrar antes de reiniciar o pedido.';
+
 export function escritaAgendaIncerta(erro: unknown): boolean {
   return escritaIncerta(erro);
 }

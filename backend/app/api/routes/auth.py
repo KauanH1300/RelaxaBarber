@@ -164,6 +164,14 @@ def redefinir(dados: NovaSenhaEquipe, request: Request, db: Session = Depends(ge
     return response
 
 
+@router.post('/recuperar/verificar', status_code=204)
+def verificar_recuperacao(dados: ConfirmarPortal, request: Request, db: Session = Depends(get_db)):
+    cookies.csrf(request)
+    if not recuperacao.redefinir(db, dados, ip(request), apenas_conferir=True):
+        raise HTTPException(400, recuperacao.CODIGO_INVALIDO)
+    return Response(status_code=204, headers={'Cache-Control': 'no-store'})
+
+
 @router.post('/trocar-senha', status_code=204)
 def trocar_senha(dados: TrocarSenhaEquipe, request: Request, token: str = Depends(oauth2),
                  usuario: Usuario = Depends(get_session_user), db: Session = Depends(get_db)):
