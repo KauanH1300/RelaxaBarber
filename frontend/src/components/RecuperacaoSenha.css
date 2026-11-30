@@ -1,4 +1,8 @@
 .recuperacao {
+  --acesso-largura: 960px;
+  --acesso-altura: 560px;
+  --acesso-largura-movel: 560px;
+  --acesso-margem: clamp(12px, 3vw, 24px);
   --rec-ouro: #f2ca50;
   --rec-texto: #f1f0eb;
   --rec-suave: #c8bda6;

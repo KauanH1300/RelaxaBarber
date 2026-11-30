@@ -1,0 +1,77 @@
+.cadastro-cliente legend {
+  width: 100%;
+  padding: 0 0 10px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid #323539;
+  color: var(--color-primary);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.cadastro-cliente-campos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.cadastro-cliente-nome {
+  grid-column: 1 / -1;
+}
+
+.cadastro-cliente-seguranca {
+  display: grid;
+  gap: 4px;
+  color: #d0c5af;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.cadastro-cliente-seguranca > div {
+  display: grid;
+  gap: 6px;
+}
+
+.cadastro-cliente-seguranca meter {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 6px;
+  border: 0;
+  border-radius: 999px;
+  background: #323539;
+}
+
+.cadastro-cliente-seguranca meter::-webkit-meter-bar {
+  height: 6px;
+  border: 0;
+  border-radius: 999px;
+  background: #323539;
+}
+
+.cadastro-cliente-seguranca meter::-webkit-meter-optimum-value {
+  border-radius: 999px;
+  background: var(--color-primary);
+  box-shadow: none;
+}
+
+.cadastro-cliente-seguranca meter::-moz-meter-bar {
+  border-radius: 999px;
+  background: var(--color-primary);
+}
+
+@media (min-width: 1024px) {
+  .cadastro-cliente legend {
+    padding-bottom: 5px;
+    margin-bottom: 8px;
+  }
+
+  .cadastro-cliente-campos { gap: 8px 12px; }
+  .cadastro-cliente-seguranca { gap: 2px; }
+  .cadastro-cliente-seguranca > div { gap: 4px; }
+}
+
+@media (max-width: 520px) {
+  .cadastro-cliente-campos {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

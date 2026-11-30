@@ -72,7 +72,7 @@ export function Login() {
     }, 'Não foi possível reenviar o código.');
   }
 
-  if (verificando) return <AcessoLayout publico="equipe" titulo="Verifique seu e-mail">
+  if (verificando) return <AcessoLayout publico="equipe" titulo="Verifique seu e-mail" mostrarSelo>
     <p className="acesso-nota">Digite o código de 6 dígitos enviado ao seu e-mail. Ele vale por 5 minutos.</p>
     {erro && <p role="alert">{erro}</p>}
     {aviso && <p role="status">{aviso}</p>}
@@ -102,11 +102,11 @@ export function Login() {
       </fieldset>
     </form>
   </AcessoLayout>;
-  return <AcessoLayout publico="equipe">
+  return <AcessoLayout publico="equipe" formularioLogin>
     {erro && <p role="alert">{erro}</p>}
     <form className="acesso-form" onSubmit={e => void handleSubmit(e)}><fieldset disabled={carregando}><legend className="acesso-sr">Acesso da equipe</legend>
-      <CamposLogin email={email} senha={senha} onEmail={setEmail} onSenha={setSenha} recuperacao="/recuperar-senha" />
-      <button className="acesso-submit" type="submit" disabled={carregando}>{carregando ? 'Entrando…' : 'Entrar'}<Icone nome="arrow_forward" /></button>
+      <CamposLogin equipe email={email} senha={senha} onEmail={setEmail} onSenha={setSenha} recuperacao="/recuperar-senha" />
+      <button className="acesso-submit" type="submit" disabled={carregando}>{carregando ? 'Entrando…' : 'Entrar no Sistema'}<Icone nome="arrow_forward" /></button>
     </fieldset></form>
     <div className="acesso-footer"><span><Icone nome="group" />Ainda não possui conta?</span><span>Cadastro pela administração.</span></div>
   </AcessoLayout>;
