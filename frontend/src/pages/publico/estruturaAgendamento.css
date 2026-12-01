@@ -19,6 +19,9 @@
 .agendar-icone svg { width: 1em; height: 1em; }
 .agendar-navegacao { position: relative; z-index: 20; font-family: var(--font-sans), system-ui, sans-serif; line-height: 1.5; }
 .agendar-navegacao .landing-header { position: relative; }
+@media (min-width: 941px) {
+  .agendar-navegacao .landing-nav { margin-inline-start: auto; }
+}
 .agendar-rodape .agendar-largura { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .agendar-rodape a:hover { color: var(--agendar-ouro); }
 
