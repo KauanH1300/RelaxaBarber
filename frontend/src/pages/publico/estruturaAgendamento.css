@@ -1,0 +1,323 @@
+.publico.agendar-fluxo {
+  --agendar-fundo: #111418;
+  --agendar-painel: #191c20;
+  --agendar-controle: #272a2e;
+  --agendar-borda: #ffffff16;
+  --agendar-texto: #e1e2e8;
+  --agendar-secundario: #d0c5af;
+  --agendar-ouro: var(--color-primary, #f2ca50);
+  --agendar-escuro: #241a00;
+  background: var(--agendar-fundo);
+  color: var(--agendar-texto);
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+
+.agendar-largura { width: min(100%, 1360px); margin-inline: auto; padding-inline: clamp(16px, 2.5vw, 36px); }
+.agendar-icone { display: inline-flex; flex: none; font-size: 19px; }
+.agendar-icone svg { width: 1em; height: 1em; }
+.agendar-cabecalho { border-bottom: 1px solid var(--agendar-borda); }
+.agendar-cabecalho .agendar-largura,
+.agendar-rodape .agendar-largura { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.agendar-cabecalho .agendar-largura { min-height: 76px; padding-block: 12px; }
+.agendar-cabecalho .marca-estabelecimento { color: var(--agendar-ouro); }
+.agendar-cabecalho nav { display: flex; gap: clamp(12px, 2vw, 28px); align-items: center; color: var(--agendar-secundario); font-size: .875rem; }
+.agendar-cabecalho nav a { display: inline-flex; gap: 6px; align-items: center; min-height: 44px; white-space: nowrap; }
+.agendar-cabecalho nav a:hover, .agendar-rodape a:hover { color: var(--agendar-ouro); }
+.agendar-cabecalho nav .agendar-conta {
+  justify-content: center;
+  width: 44px;
+  border: 1px solid var(--agendar-borda);
+  border-radius: 50%;
+  background: var(--agendar-controle);
+  color: var(--agendar-ouro);
+}
+
+.agendar-indicador { background: #0d1014; border-bottom: 1px solid var(--agendar-borda); }
+.agendar-indicador ol {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  list-style: none;
+  max-width: 760px;
+  padding: 14px 8px;
+  margin: auto;
+}
+.agendar-indicador li { position: relative; min-width: 0; }
+.agendar-indicador li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  height: 2px;
+  background: #ffffff25;
+  top: 21px;
+  left: calc(50% + 25px);
+  width: calc(100% - 50px);
+}
+.agendar-indicador li[data-estado="concluida"]::after { background: var(--agendar-ouro); }
+.agendar-indicador button {
+  width: 100%;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  border: 0;
+  background: transparent;
+  color: var(--agendar-secundario);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.publico .agendar-indicador button:disabled { opacity: 1; }
+.agendar-passo-icone {
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--agendar-controle);
+  border: 1px solid var(--agendar-borda);
+}
+.agendar-passo-nome { font-size: .75rem; line-height: 1.25; text-transform: uppercase; }
+.agendar-indicador [data-estado="atual"] button,
+.agendar-indicador [data-estado="concluida"] button { color: var(--agendar-ouro); }
+.agendar-indicador [data-estado="atual"] .agendar-passo-icone { color: var(--agendar-escuro); background: var(--agendar-ouro); }
+.agendar-indicador [data-estado="concluida"] .agendar-passo-icone { border-color: var(--agendar-ouro); }
+
+.agendar-conteudo { flex: 1; padding-block: clamp(26px, 4vw, 46px) 48px; }
+.agendar-conteudo h1 {
+  margin: 0;
+  font-size: clamp(1.85rem, 3.25vw, 2.65rem);
+  line-height: 1.15;
+  letter-spacing: -.035em;
+  font-weight: 700;
+}
+.agendar-descricao { margin: 7px 0 24px; color: var(--agendar-secundario); font-size: 1rem; }
+.agendar-colunas { display: grid; grid-template-columns: minmax(0, 2fr) minmax(285px, 1fr); align-items: start; gap: 24px; }
+.agendar-principal { display: grid; gap: 22px; min-width: 0; }
+.agendar-unidade, .agendar-servico, .agendar-resumo {
+  border: 1px solid var(--agendar-borda);
+  border-radius: 14px;
+  background: var(--agendar-painel);
+}
+.agendar-unidade { display: flex; align-items: center; gap: 12px; padding: 14px 16px; }
+.agendar-unidade-icone {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  background: color-mix(in srgb, var(--agendar-ouro) 12%, transparent);
+  color: var(--agendar-ouro);
+  border-radius: 9px;
+}
+.agendar-unidade-dados { display: grid; flex: 1; min-width: 0; line-height: 1.4; overflow-wrap: anywhere; }
+.agendar-unidade-dados > span { color: var(--agendar-secundario); font-size: .75rem; text-transform: uppercase; font-weight: 700; }
+.agendar-unidade-dados strong { font-size: .9375rem; }
+.agendar-unidade-dados small { color: var(--agendar-secundario); font-size: .8125rem; }
+.agendar-unidade-controle { position: relative; color: var(--agendar-ouro); }
+.agendar-unidade-controle span:first-child { display: flex; align-items: center; gap: 5px; }
+.agendar-unidade-controle > span {
+  background: var(--agendar-controle);
+  border: 1px solid var(--agendar-borda);
+  border-radius: 9px;
+  padding: 10px 12px;
+  font-size: .875rem;
+}
+.agendar-unidade-controle select { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; color-scheme: dark; }
+.agendar-unidade-controle:has(select:focus-visible) { outline: 2px solid var(--agendar-ouro); outline-offset: 3px; border-radius: 9px; }
+
+.agendar-filtros { display: flex; flex-wrap: wrap; gap: 8px; }
+.agendar-filtros button {
+  min-height: 36px;
+  padding: 6px 15px;
+  border-radius: 999px;
+  border: 1px solid var(--agendar-borda);
+  background: var(--agendar-controle);
+  color: var(--agendar-secundario);
+  font: inherit;
+  font-size: .875rem;
+  cursor: pointer;
+}
+.agendar-filtros button:hover { border-color: var(--agendar-ouro); }
+.agendar-filtros [aria-pressed="true"] { background: var(--agendar-ouro); color: var(--agendar-escuro); font-weight: 700; }
+.agendar-servicos { border: 0; padding: 0; margin: 0; min-inline-size: 0; }
+.agendar-servicos legend { display: flex; align-items: center; gap: 8px; font-size: 1.125rem; font-weight: 700; margin-bottom: 12px; }
+.agendar-servicos legend .agendar-icone { color: var(--agendar-ouro); }
+.agendar-lista { display: grid; gap: 12px; }
+.agendar-servico {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 106px;
+  padding: 16px;
+  cursor: pointer;
+}
+.agendar-servico:hover { border-color: #d0c5af70; }
+.agendar-servico:has(:checked) { border-color: var(--agendar-ouro); background: color-mix(in srgb, var(--agendar-painel) 96%, var(--agendar-ouro)); }
+.agendar-servico:has(:focus-visible) { outline: 2px solid var(--agendar-ouro); outline-offset: 3px; }
+.agendar-servico input { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
+.agendar-servico-texto { min-width: 0; display: grid; gap: 4px; overflow-wrap: anywhere; }
+.agendar-servico-info { display: grid; gap: 4px; }
+.agendar-servico-texto > strong { font-size: 1.05rem; line-height: 1.4; }
+.agendar-servico-descricao { color: var(--agendar-secundario); font-size: .875rem; }
+.agendar-servico-detalhes { display: flex; align-items: center; flex-wrap: wrap; column-gap: 14px; }
+.agendar-servico-detalhes b { color: var(--agendar-ouro); font-size: 1.25rem; }
+.agendar-servico-detalhes > span { display: inline-flex; align-items: center; gap: 4px; color: var(--agendar-secundario); font-size: .875rem; }
+.agendar-servico-detalhes .agendar-icone { font-size: 15px; }
+.agendar-servico-acao {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  padding: 7px 11px;
+  border: 1px solid var(--agendar-borda);
+  border-radius: 8px;
+  background: var(--agendar-controle);
+  white-space: nowrap;
+  font-size: .8125rem;
+  font-weight: 700;
+}
+.agendar-servico-acao .agendar-icone { color: var(--agendar-ouro); }
+.agendar-servico:has(:checked) .agendar-servico-acao { background: var(--agendar-ouro); color: var(--agendar-escuro); }
+.agendar-servico:has(:checked) .agendar-servico-acao .agendar-icone { color: inherit; }
+
+.agendar-resumo {
+  position: sticky;
+  top: 16px;
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  min-width: 0;
+  padding: 23px;
+  border-top-color: #f2ca5070;
+}
+.publico .agendar-resumo h2 { margin: 0; font: inherit; font-size: 1.175rem; font-weight: 700; }
+.agendar-resumo-unidade, .agendar-resumo-vazio { color: var(--agendar-secundario); font-size: .875rem; margin: 3px 0 0; overflow-wrap: anywhere; }
+.publico .agendar-resumo h3 {
+  margin: 12px 0 7px;
+  padding-top: 11px;
+  border-top: 1px solid var(--agendar-borda);
+  color: var(--agendar-secundario);
+  font-size: .75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+}
+.agendar-resumo-itens { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
+.agendar-resumo-itens li { display: flex; justify-content: space-between; gap: 8px; padding: 7px 9px; background: #ffffff05; border-radius: 7px; }
+.agendar-resumo-itens li div { min-width: 0; font-size: .875rem; }
+.agendar-resumo-itens li div:first-child { overflow-wrap: anywhere; }
+.agendar-resumo-itens li div:last-child { text-align: right; flex: none; }
+.agendar-resumo-itens li div:last-child strong { color: var(--agendar-ouro); }
+.agendar-resumo-itens small { display: block; color: var(--agendar-secundario); font-size: .75rem; }
+.agendar-resumo-itens button { display: block; margin-left: auto; color: var(--agendar-secundario); font: inherit; text-decoration: underline; }
+.agendar-resumo-totais { margin: 12px 0; padding-top: 10px; border-top: 1px solid var(--agendar-borda); }
+.agendar-resumo-totais > div { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; font-size: .875rem; }
+.agendar-resumo-totais dt { color: var(--agendar-secundario); }
+.agendar-resumo-totais dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.agendar-voltar {
+  display: block;
+  width: 100%;
+  min-height: 42px;
+  margin-top: 7px;
+  border-radius: 6px;
+  color: var(--agendar-secundario);
+  font-size: .8125rem;
+  cursor: pointer;
+}
+.agendar-voltar:hover:not(:disabled) { background: var(--agendar-controle); color: var(--agendar-texto); }
+.agendar-resumo-total dt { color: var(--agendar-texto); font-size: 1rem; font-weight: 700; }
+.agendar-resumo-total dd { color: var(--agendar-ouro); font-weight: 700; font-size: clamp(1.4rem, 2.6vw, 2rem); }
+.publico .agendar-avancar { width: 100%; min-height: 46px; border-radius: 9px; padding: 10px 14px; }
+.agendar-rodape { background: #0d1014; border-top: 1px solid var(--agendar-borda); color: var(--agendar-secundario); font-size: .8125rem; }
+.agendar-rodape .agendar-largura { padding-block: 20px; }
+.agendar-barra { display: none; }
+
+@media (min-width: 831px) {
+  .agendar-largura { width: min(100%, 1020px); padding-inline: clamp(18px, 2.5vw, 27px); }
+  .agendar-cabecalho .agendar-largura { min-height: 57px; padding-block: 9px; }
+  .agendar-cabecalho .marca-estabelecimento { gap: 9px; }
+  .agendar-cabecalho .marca-estabelecimento img { width: 32px; height: 32px; }
+  .agendar-cabecalho nav { gap: 18px; font-size: .8125rem; }
+  .agendar-cabecalho nav a { min-height: 36px; }
+  .agendar-cabecalho nav .agendar-conta { width: 36px; }
+  .agendar-indicador ol { max-width: 570px; padding-block: 11px; }
+  .agendar-indicador li:not(:last-child)::after { top: 17px; left: calc(50% + 21px); width: calc(100% - 42px); }
+  .agendar-passo-icone { width: 34px; height: 34px; }
+  .agendar-passo-nome { font-size: .6875rem; }
+  .agendar-conteudo { padding-block: 35px 36px; }
+  .agendar-conteudo h1 { font-size: 2rem; }
+  .agendar-descricao { margin: 5px 0 18px; font-size: .8125rem; }
+  .agendar-colunas { grid-template-columns: minmax(0, 2fr) minmax(240px, 1fr); gap: 18px; }
+  .agendar-principal { gap: 16px; }
+  .agendar-unidade, .agendar-servico, .agendar-resumo { border-radius: 11px; }
+  .agendar-unidade { min-height: 65px; gap: 9px; padding: 9px 12px; }
+  .agendar-unidade-icone { width: 30px; height: 30px; border-radius: 7px; }
+  .agendar-unidade-dados > span { font-size: .625rem; }
+  .agendar-unidade-dados strong { font-size: .75rem; }
+  .agendar-unidade-dados small { font-size: .6875rem; }
+  .agendar-unidade-controle > span { padding: 7px 10px; font-size: .75rem; }
+  .agendar-filtros { gap: 6px; }
+  .agendar-filtros button { min-height: 30px; padding: 4px 11px; font-size: .75rem; }
+  .agendar-servicos legend { gap: 6px; margin-bottom: 9px; font-size: .875rem; }
+  .agendar-lista { gap: 9px; }
+  .agendar-servico { min-height: 80px; padding: 11px 12px; }
+  .agendar-servico-texto, .agendar-servico-info { gap: 3px; }
+  .agendar-servico-texto > strong { font-size: .875rem; }
+  .agendar-servico-descricao { font-size: .75rem; }
+  .agendar-servico-detalhes { column-gap: 10px; }
+  .agendar-servico-detalhes b { font-size: 1rem; }
+  .agendar-servico-detalhes > span { font-size: .6875rem; }
+  .agendar-servico-acao { gap: 4px; min-height: 28px; padding: 4px 8px; border-radius: 6px; font-size: .6875rem; }
+  .agendar-servicos .agendar-icone, .agendar-unidade .agendar-icone { font-size: 14px; }
+  .agendar-servico-detalhes .agendar-icone { font-size: 12px; }
+  .agendar-resumo { padding: 17px; }
+  .publico .agendar-resumo h2 { font-size: .9375rem; }
+  .agendar-resumo-unidade, .agendar-resumo-vazio { font-size: .75rem; }
+  .publico .agendar-resumo h3 { margin: 9px 0 5px; padding-top: 8px; font-size: .625rem; }
+  .agendar-resumo-itens li { padding: 5px 7px; }
+  .agendar-resumo-itens li div, .agendar-resumo-totais > div { font-size: .75rem; }
+  .agendar-resumo-itens small { font-size: .6875rem; }
+  .agendar-resumo-totais { margin: 9px 0; padding-top: 8px; }
+  .agendar-resumo-total dt { font-size: .8125rem; }
+  .agendar-resumo-total dd { font-size: 1.5625rem; }
+  .publico .agendar-resumo .agendar-avancar { min-height: 40px; padding: 7px 10px; border-radius: 5px; font-size: .75rem; }
+  .agendar-rodape .agendar-largura { padding-block: 15px; }
+}
+
+@media (max-width: 830px) {
+  .publico.agendar-fluxo { padding-bottom: calc(98px + env(safe-area-inset-bottom, 0px)); }
+  :root:has(.agendar-fluxo) { scroll-padding-bottom: calc(98px + env(safe-area-inset-bottom, 0px)); }
+  .agendar-colunas { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .agendar-resumo { position: static; max-height: none; }
+  .agendar-avanco-desktop { display: none; }
+  .agendar-barra {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    position: fixed;
+    z-index: 5;
+    inset: auto 0 0;
+    padding: 11px 16px calc(11px + env(safe-area-inset-bottom, 0px));
+    background: #191c20;
+    border-top: 1px solid var(--agendar-borda);
+  }
+  .agendar-barra p { margin: 0; font-size: .8125rem; }
+  .agendar-barra strong { display: block; color: var(--agendar-ouro); white-space: nowrap; font-size: 1.125rem; }
+  .publico .agendar-barra .agendar-avancar { width: auto; }
+}
+
+@media (max-width: 520px) {
+  .agendar-cabecalho .agendar-largura { flex-wrap: wrap; gap: 4px 12px; }
+  .agendar-cabecalho nav { margin-left: auto; }
+  .agendar-indicador ol { padding-inline: 4px; }
+  .agendar-indicador li:not(:last-child)::after { top: 18px; left: calc(50% + 20px); width: calc(100% - 40px); }
+  .agendar-passo-icone { width: 36px; height: 36px; }
+  .agendar-passo-nome { font-size: .6875rem; text-transform: none; overflow-wrap: anywhere; }
+  .agendar-passo-nome > span { display: none; }
+  .agendar-unidade, .agendar-servico { padding: 12px; }
+  .agendar-servico { align-items: start; }
+  .agendar-servico-acao { padding: 5px 7px; gap: 3px; font-size: .75rem; }
+  .agendar-servico-acao .agendar-icone { font-size: 15px; }
+  .agendar-resumo { padding: 16px; }
+}

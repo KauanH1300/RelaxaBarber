@@ -1,0 +1,80 @@
+.agendar-identificacao {
+  min-width: 0;
+  padding: clamp(16px, 3vw, 36px);
+  border: 1px solid var(--agendar-borda);
+  border-radius: 14px;
+  background: var(--agendar-painel);
+  color: var(--agendar-texto);
+}
+.agendar-identificacao.acesso { min-height: 0; background: var(--agendar-painel); }
+.publico .agendar-identificacao h2 { margin: 0 0 12px; font: inherit; font-size: 1.25rem; font-weight: 700; }
+.agendar-identificacao-opcoes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  margin-bottom: 20px;
+  padding: 4px;
+  border-radius: 9px;
+  background: var(--agendar-fundo);
+}
+.agendar-identificacao-opcoes button {
+  min-height: 44px;
+  padding: 6px 8px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: var(--agendar-secundario);
+  font-weight: 700;
+  cursor: pointer;
+}
+.agendar-identificacao-opcoes button[aria-pressed="true"] {
+  border-bottom-color: var(--agendar-ouro);
+  background: var(--agendar-controle);
+  color: var(--agendar-ouro);
+}
+.agendar-identificacao .acesso-input, .agendar-ativacao input {
+  background: var(--agendar-controle);
+  border-color: var(--agendar-borda);
+}
+.agendar-identificacao .acesso-submit {
+  min-height: 46px;
+  border-radius: 8px;
+  background: var(--agendar-ouro);
+  color: var(--agendar-escuro);
+}
+.agendar-ativacao label { display: grid; gap: 5px; }
+.agendar-ativacao input {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 6px 10px;
+  border-style: solid;
+  border-width: 1px;
+  border-radius: 7px;
+  color: var(--agendar-texto);
+}
+.agendar-identificacao-dados {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  gap: 8px;
+  margin: 0 0 16px;
+}
+.agendar-identificacao-dados div {
+  padding: 10px 12px;
+  border: 1px solid var(--agendar-borda);
+  border-radius: 8px;
+  background: var(--agendar-controle);
+}
+.agendar-identificacao-dados dt, .agendar-identificacao-editar span { color: var(--agendar-secundario); font-size: .8rem; }
+.agendar-identificacao-dados dd { margin: 0; overflow-wrap: anywhere; }
+.publico .agendar-identificacao-editar, .agendar-identificacao-aviso button, .agendar-identificacao-reiniciar {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  text-align: start;
+  color: var(--agendar-ouro);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.agendar-identificacao-aviso { margin-bottom: 12px; }

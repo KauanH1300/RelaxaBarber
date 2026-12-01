@@ -3,7 +3,7 @@ import { barbeirosPublicos, horariosPublicos } from '../../services/agendamentoP
 import type { ProfissionalPublico } from '../../services/agendamentoPublico';
 import { mensagemErro } from '../../services/erros';
 
-export function useAgendaPublica(filial: string, servico: string, barbeiro: string, data: string, revisao = 0) {
+export function useAgendaPublica(filial: string, servico: string, barbeiro: string, data: string, revisao: number | string = 0) {
   const [equipe, setEquipe] = useState<{ key: string; itens: ProfissionalPublico[]; erro?: string }>({ key: '', itens: [] });
   const [agenda, setAgenda] = useState<{ key: string; horarios: string[]; recomendados: string[]; erro?: string }>({ key: '', horarios: [], recomendados: [] });
   const chaveEquipe = `${filial}:${servico}`;

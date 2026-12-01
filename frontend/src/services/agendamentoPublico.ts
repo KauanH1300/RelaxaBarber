@@ -19,7 +19,7 @@ function parametros(filial: string, servicos: string[]) { const p = new URLSearc
 export const barbeirosPublicos = async (filial: string, servicos: string[], signal?: AbortSignal) => (await apiPublica.get<ProfissionalPublico[]>('/publico/barbeiros', { params: parametros(filial, servicos), signal })).data;
 export const horariosPublicos = async (filial: string, servicos: string[], data: string, barbeiro: string, signal?: AbortSignal) => { const p = parametros(filial, servicos); p.set('data', data); if (barbeiro !== 'qualquer') p.set('barbeiro_id', barbeiro); return (await apiPublica.get<HorariosPublicos>('/publico/horarios', { params: p, signal })).data; };
 export const confirmarReserva = async (e: EscolhasAgendamento) => (await apiPortal.post<ReservaConfirmada>('/portal-clientes/reservas', { filial_id: e.filial, servicos_ids: e.servicos, barbeiro_id: e.barbeiro === 'qualquer' ? null : e.barbeiro, data: e.data, hora_inicio: e.hora, chave: e.chave })).data;
-export const consultarReserva = async (chave: string) => (await apiPortal.get<ReservaConfirmada>(`/portal-clientes/reservas/${chave}`)).data;
+export const consultarReserva = async (chave: string, signal?: AbortSignal) => (await apiPortal.get<ReservaConfirmada>(`/portal-clientes/reservas/${chave}`, { signal })).data;
 export interface EscolhasAgendamento { filial: string; servicos: string[]; barbeiro: string; data: string; hora: string; chave?: string }
 export const escolhasVazias: EscolhasAgendamento = { filial: '', servicos: [], barbeiro: '', data: '', hora: '' };
 const chave = 'rb_agendamento_publico_v1';

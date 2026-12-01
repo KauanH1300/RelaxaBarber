@@ -27,6 +27,11 @@ const caminhos: Record<string, string> = {
   calendar_today: 'M4 5h16v16H4z M8 3v4 M16 3v4 M4 10h16',
   group: 'M9 3a3 3 0 1 0 0 6 3 3 0 0 0 0-6 M3 20v-3a6 5 0 0 1 12 0v3 M16 4a3 3 0 0 1 0 6 M18 13a5 4 0 0 1 3 4v3',
   content_cut: 'M5 14a3 3 0 1 0 0 6 3 3 0 0 0 0-6 M5 4a3 3 0 1 0 0 6 3 3 0 0 0 0-6 M8 8l13 12 M8 16L21 4',
+  badge: 'M5 5h14a2 2 0 0 1 2 2v12H3V7a2 2 0 0 1 2-2z M9 3h6v4H9z M8.5 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4z M5 17c1-2 6-2 7 0 M14 11h4 M14 15h4',
+  check_circle: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z M7 12l3 3 7-7',
+  location_on: 'M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0z M12 7a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
+  expand_more: 'M6 9l6 6 6-6',
+  add: 'M12 5v14 M5 12h14',
   logout: 'M9 4H4v16h5 M9 12h12 M16 7l5 5-5 5',
 };
 export function Icone({ nome }: { nome: string }) {
