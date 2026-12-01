@@ -105,6 +105,25 @@ def test_cria_conta_separada_do_cliente_da_recepcao(portal):
     from app.services.portal_cliente import autenticar
     assert autenticar(p.db, token).id != id_
 
+def test_cadastro_com_conta_existente_informa_e_nao_envia_codigo(portal, monkeypatch):
+    from app.models import DesafioPortalCliente
+    from app.services import entrega_codigo_cliente, portal_cliente
+
+    ativar(portal)
+    agora = portal_cliente.agora()
+    monkeypatch.setattr(portal_cliente, 'agora', lambda: agora + timedelta(minutes=2))
+
+    def smtp_indisponivel():
+        raise AssertionError('Cadastro duplicado não deve depender de SMTP')
+
+    monkeypatch.setattr(entrega_codigo_cliente, 'configuracao', smtp_indisponivel)
+    status, resposta, _ = call(portal, 'cadastro', cadastro(email='CLIENTE@example.com'))
+    assert status == 409
+    assert resposta == {'detail': 'Já existe uma conta com este e-mail. Entre na sua conta ou recupere sua senha.'}
+    assert call(portal, 'cadastro', cadastro())[0] == 429
+    assert len(portal.cartas) == 1
+    assert portal.db.query(DesafioPortalCliente).count() == 1
+
 
 @pytest.mark.parametrize('caso',['email_divergente','telefone_divergente','sem_email','duas_pessoas','desativado'])
 def test_dados_pessoais_nao_permitem_assumir_cadastro(portal,caso):
