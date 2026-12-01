@@ -85,7 +85,7 @@ def listar_horarios(db,servico_id,data,barbeiro_id=None,filial_id=None):
 
 def resposta(db,a):
     p=db.get(Usuario,a.barbeiro_id)
-    return ReservaPublicaOut(id=a.id,status=a.status,data=a.data,hora_inicio=a.hora_inicio,hora_fim=a.hora_fim,
+    return ReservaPublicaOut(id=a.id,codigo_publico=a.codigo_publico,status=a.status,data=a.data,hora_inicio=a.hora_inicio,hora_fim=a.hora_fim,
         barbeiro=ProfissionalPublico(id=p.id,nome=p.nome),servico=', '.join(s.servico.nome for s in a.servicos))
 
 

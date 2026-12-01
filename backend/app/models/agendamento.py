@@ -1,4 +1,6 @@
 import uuid
+from secrets import choice
+from sqlalchemy import FetchedValue, event
 from sqlalchemy import Column, String, Date, Time, Text, Integer, Numeric, ForeignKey, DateTime, func, CheckConstraint, ForeignKeyConstraint, UniqueConstraint, Index, text
 from sqlalchemy.dialects.postgresql import UUID, ExcludeConstraint
 from sqlalchemy.orm import relationship
@@ -15,6 +17,7 @@ class Agendamento(Base):
             OR (status <> 'nao_compareceu' AND falta_registrada_em IS NULL
             AND falta_registrada_por IS NULL AND falta_motivo IS NULL)""", name='ck_agendamento_auditoria_falta'),
         UniqueConstraint("id", "filial_id", name="uq_agendamentos_id_filial"),
+        UniqueConstraint("codigo_publico", name="uq_agendamentos_codigo_publico"),
         UniqueConstraint("id", "filial_id", "cliente_id", "barbeiro_id", name="uq_agendamentos_contexto"),
         ForeignKeyConstraint(["barbeiro_id", "filial_id"], ["usuario_filiais.usuario_id", "usuario_filiais.filial_id"], name="fk_agendamentos_profissional_filial"),
         Index("ix_agendamentos_filial_data_inicio", "filial_id", "data", "hora_inicio"),
@@ -30,6 +33,7 @@ class Agendamento(Base):
     )
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    codigo_publico = Column(String(9), nullable=False, server_default=FetchedValue())
     filial_id = Column(UUID(as_uuid=True), ForeignKey("filiais.id", name="fk_agendamentos_filial"), nullable=False)
     filial = relationship("Filial")
     cliente_id = Column(UUID(as_uuid=True), ForeignKey("clientes.id"), nullable=False)
@@ -61,6 +65,13 @@ class Agendamento(Base):
     )
     cliente = relationship("Cliente", foreign_keys=[cliente_id])
     barbeiro = relationship("Usuario", foreign_keys=[barbeiro_id])
+
+@event.listens_for(Agendamento, 'before_insert')
+def atribuir_codigo_sqlite(_mapper, connection, agendamento):
+    if connection.dialect.name == 'sqlite' and not agendamento.codigo_publico:
+        alfabeto = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ'
+        agendamento.codigo_publico = 'RB-' + ''.join(choice(alfabeto) for _ in range(6))
+
 
 class AgendamentoServico(Base):
     __tablename__ = "agendamento_servicos"

@@ -52,6 +52,7 @@ class HorariosPublicos(BaseModel):
 
 
 class ReservaPublicaOut(BaseModel):
+    codigo_publico: str
     id: UUID
     status: str
     data: date

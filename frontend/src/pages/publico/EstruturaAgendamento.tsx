@@ -1,11 +1,10 @@
 import type { ReactNode } from 'react';
-import { Link } from 'react-router-dom';
 import { Icone } from '../../components/Icone';
-import { MarcaEstabelecimento } from '../../components/MarcaEstabelecimento';
 import { estabelecimento } from '../../config/identidade';
 import type { FilialPublica } from '../../services/agendamentoPublico';
 import type { Servico } from '../../services/servico';
 import { precoPublico } from './useCatalogoPublico';
+import { NavegacaoInicio } from './NavegacaoInicio';
 import './estruturaAgendamento.css';
 
 const passos = [
@@ -21,18 +20,9 @@ export function SimboloAgendamento({ nome }: { nome: string }) {
 }
 
 export function CabecalhoAgendamento() {
-  return <header className="agendar-cabecalho">
-    <div className="agendar-largura">
-      <Link to="/" aria-label={`${estabelecimento.nome} · Início`}><MarcaEstabelecimento /></Link>
-      <nav aria-label="Navegação do agendamento">
-        <Link to="/"><SimboloAgendamento nome="arrow_back" /><span>Voltar ao início</span></Link>
-        <a href="/#localizacao">Ajuda</a>
-        <Link to="/cliente/entrar" className="agendar-conta" aria-label="Minha conta" title="Minha conta">
-          <SimboloAgendamento nome="person" />
-        </Link>
-      </nav>
-    </div>
-  </header>;
+  return <div className="landing-acesso agendar-navegacao">
+    <NavegacaoInicio paginaInicial={false} agendamento />
+  </div>;
 }
 
 export function IndicadorAgendamento({ etapa, maximo, bloqueado, navegar, finalizado = false }: {

@@ -16,11 +16,13 @@ import { EditarProduto } from './pages/estoque/EditarProduto';
 import { HorariosFilial } from './pages/horarios/HorariosFilial';
 import { Funcionarios } from './pages/funcionarios/Funcionarios';
 import './index.css';
-import { AcessoCliente, InicioCliente } from './pages/portal/PortalCliente';
+import { AcessoCliente } from './pages/portal/PortalCliente';
 import { TrocaEmailCliente } from './pages/portal/TrocaEmailCliente';
 import { InicioPublico } from './pages/publico/InicioPublico';
 import { AgendamentoPublico } from './pages/publico/AgendamentoPublico';
-import { MeusAgendamentos } from './pages/portal/MeusAgendamentos';
+import { LayoutCliente } from './pages/portal/LayoutCliente';
+import { DetalhesAgendamentoCliente, HistoricoCliente, ListaAgendamentosCliente, VisaoGeralCliente } from './pages/portal/PaginasAgendaCliente';
+import { DadosCliente, SegurancaCliente } from './pages/portal/PaginasPerfilCliente';
 import { Repasses } from './pages/repasses/Repasses';
 import { Gerencial } from './pages/gerencial/GerencialLazy';
 
@@ -37,10 +39,16 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
       <Routes>
         <Route path="/login" element={<App />} />
         <Route path="/cliente/trocar-email" element={<TrocaEmailCliente />} />
-        <Route path="/cliente/agendamentos" element={<MeusAgendamentos />} />
         {(['entrar', 'cadastro', 'recuperar', 'ativar', 'redefinir'] as const).map(modo => <Route key={modo} path={`/cliente/${modo}`} element={<AcessoCliente key={modo} modo={modo} />} />)}
-        <Route path="/cliente" element={<InicioCliente />} />
-        <Route path="/cliente/conta" element={<InicioCliente />} />
+        <Route path="/cliente" element={<LayoutCliente />}>
+          <Route index element={<Navigate to="conta" replace />} />
+          <Route path="conta" element={<VisaoGeralCliente />} />
+          <Route path="agendamentos" element={<ListaAgendamentosCliente />} />
+          <Route path="agendamentos/:id" element={<DetalhesAgendamentoCliente />} />
+          <Route path="historico" element={<HistoricoCliente />} />
+          <Route path="dados" element={<DadosCliente />} />
+          <Route path="seguranca" element={<SegurancaCliente />} />
+        </Route>
         <Route path="/cadastro" element={indisponivel} />
         <Route path="/recuperar-senha" element={<RecuperarSenhaEquipe />} />
         <Route path="/nova-senha" element={indisponivel} />

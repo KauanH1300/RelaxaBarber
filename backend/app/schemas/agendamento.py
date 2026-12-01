@@ -99,6 +99,7 @@ class ServicoAgendamentoOut(BaseModel):
     servico: ServicoResumo
 
 class AgendamentoOut(BaseModel):
+    codigo_publico: str | None = None
     filial_id: UUID
     model_config = ConfigDict(from_attributes=True)
 

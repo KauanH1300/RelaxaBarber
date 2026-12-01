@@ -51,7 +51,7 @@ const server=createServer(async(req,res)=>{
     if(tentativas===2){chaveIncerta=data.chave;return reply(503,{detail:'Confirmação indisponível.'});}
     if(!qualquer)assert.equal(data.chave,chaveIncerta);
     chaveConfirmada=data.chave;
-    reservaConfirmada={id:qualquer?'reserva-simulada-equipe':'reserva-simulada',status:'PENDENTE',data:data.data,hora_inicio:data.hora_inicio,
+    reservaConfirmada={id:qualquer?'reserva-simulada-equipe':'reserva-simulada',codigo_publico:qualquer?'RB-FGHJK2':'RB-ABCDEF',status:'PENDENTE',data:data.data,hora_inicio:data.hora_inicio,
       hora_fim:qualquer?'15:05':'14:45',barbeiro:qualquer?{id:'66666666-6666-4666-8666-666666666666',nome:'Segundo profissional'}:{id:barbeiro,nome:'Rodrigo Relaxa'},
       servico:qualquer?'Corte clássico, Barba':'Corte clássico',fuso:'America/Recife'};
     recibo={...reservaConfirmada,filial:'Unidade Centro',servicos:servicos.filter(s=>data.servicos_ids.includes(s.id)).map(s=>({nome:s.nome,duracao:s.tempo_estimado,valor:String(s.preco)})),
@@ -237,7 +237,8 @@ try{
   await evaluate("[...document.querySelectorAll('button')].find(b=>b.textContent==='Verificar confirmação').click()");
   await text('Nenhuma reserva confirmada para este pedido.');
   await evaluate("(()=>{const b=[...document.querySelectorAll('button')].find(b=>b.textContent==='Confirmar agendamento');b.click();b.click();})()");
-  await text('Agendamento confirmado!');await text('reserva-simulada');
+  await text('Agendamento confirmado!');await text('RB-ABCDEF');
+  assert.ok(await evaluate("!document.querySelector('.agendar-sucesso-protocolo').textContent.includes('reserva-simulada')"));
   assert.equal(tentativas,3,'clique duplo produz somente um pedido');
   await text('Valor estimado');
   assert.match(await evaluate("document.querySelector('.agendar-sucesso-dados').textContent"),/Corte clássico.*Rodrigo Relaxa.*Unidade Centro.*14:15.*14:45.*30 min.*42,00/);
@@ -250,7 +251,7 @@ try{
   await navigate('/agendar?etapa=confirmacao');
   await waitFor(async()=>consultasConfirmadas>consultasAntesDaRecarga,'consulta após recarregar');
   await text('Agendamento confirmado!');
-  await click('.agendar-sucesso-acoes a[href="/cliente/agendamentos"]');await text('Meus Agendamentos');
+  await click('.agendar-sucesso-acoes a[href="/cliente/agendamentos"]');await text('Meus agendamentos');
   const consultasAntesDeVoltar=consultasConfirmadas;
   await evaluate('history.back()');
   await waitFor(async()=>consultasConfirmadas>consultasAntesDeVoltar,'consulta ao voltar do portal');
@@ -261,7 +262,7 @@ try{
   assert.match(await evaluate("document.querySelector('.agendar-revisao').textContent"),/Corte clássico.*Barba.*Qualquer barbeiro/);
   assert.match(await evaluate("document.querySelector('.agendar-resumo').textContent"),/50 min.*65,00/);
   await confirmar();
-  await text('reserva-simulada-equipe');await text('Valor estimado');
+  await text('RB-FGHJK2');await text('Valor estimado');
   assert.match(await evaluate("document.querySelector('.agendar-sucesso-dados').textContent"),/Corte clássico.*Barba.*Segundo profissional.*50 min.*67,00/);
   await evaluate("(()=>{const chave='rb_agendamento_publico_v1';const r=JSON.parse(sessionStorage.getItem(chave));delete r.escolhas.chave;sessionStorage.setItem(chave,JSON.stringify(r));})()");
   sessao=false;await navigate('/agendar?etapa=confirmacao');await text('Suas escolhas estão guardadas');

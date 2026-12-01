@@ -25,10 +25,9 @@ class ContatoPortal(Entrada):
         return str(value).lower()
 
 
-class CadastroPortal(ContatoPortal):
+class DadosPessoaisPortal(Entrada):
     nome: NomeCliente
     telefone: str = Field(min_length=10, max_length=25)
-    senha: SenhaCliente
 
     @field_validator('telefone')
     @classmethod
@@ -39,6 +38,15 @@ class CadastroPortal(ContatoPortal):
         if not 12 <= len(value) <= 15:
             raise ValueError('Informe telefone válido com DDD')
         return value
+
+
+class CadastroPortal(ContatoPortal, DadosPessoaisPortal):
+    senha: SenhaCliente
+
+
+class AlterarSenhaPortal(Entrada):
+    senha_atual: str = Field(min_length=1, max_length=128)
+    nova_senha: SenhaCliente
 
 
 class ConfirmarPortal(Entrada):

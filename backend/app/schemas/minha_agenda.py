@@ -30,6 +30,8 @@ class ServicoMinhaAgenda(BaseModel):
 
 
 class MinhaAgendaOut(BaseModel):
+    codigo_publico: str
+    endereco: str | None = None
     id: UUID
     filial: str
     servicos: list[ServicoMinhaAgenda]

@@ -7,7 +7,7 @@ from app.schemas.portal_cliente import CadastroPortal, ContatoPortal, ConfirmarP
 from app.services import portal_cliente as portal
 from app.services.entrega_codigo_cliente import EntregaIndisponivel
 from app.services import troca_email_cliente
-from app.schemas.portal_cliente import TrocarEmailPortal
+from app.schemas.portal_cliente import AlterarSenhaPortal, DadosPessoaisPortal, TrocarEmailPortal
 
 COOKIE = 'rb_cliente_sessao'
 router = APIRouter(prefix='/portal-clientes', tags=['Portal de clientes'])
@@ -100,3 +100,15 @@ def logout(request: Request, response: Response, db: Session = Depends(get_db)):
     executar(portal.logout, db, request.cookies.get(COOKIE))
     response.delete_cookie(COOKIE, path='/portal-clientes', httponly=True, samesite='strict',
         secure=cookie_seguro())
+
+
+@router.patch('/me', response_model=PerfilPortal, dependencies=[Depends(origem_confiavel)])
+def atualizar_me(dados: DadosPessoaisPortal, request: Request, response: Response, db: Session = Depends(get_db)):
+    response.headers['Cache-Control'] = 'no-store'
+    return executar(portal.atualizar_dados, db, dados, request.cookies.get(COOKIE))
+
+
+@router.post('/senha', status_code=204, dependencies=[Depends(origem_confiavel)])
+def trocar_senha(dados: AlterarSenhaPortal, request: Request, db: Session = Depends(get_db)):
+    executar(portal.alterar_senha, db, dados, request.cookies.get(COOKIE), ip(request))
+    return Response(status_code=204, headers={'Cache-Control': 'no-store'})

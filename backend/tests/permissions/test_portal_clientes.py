@@ -92,6 +92,27 @@ def test_cadastro_ativacao_login_logout(portal):
     assert call(p,'me',method='GET',cookie=token)[0]==401
 
 
+def test_cliente_edita_os_proprios_dados_e_altera_senha(portal):
+    dados, _ = ativar(portal)
+    token = logar(portal, dados)
+    outro_token = logar(portal, dados)
+    perfil = {'nome': 'Cliente Atualizado', 'telefone': '(11) 99999-4321'}
+    assert call(portal, 'me', perfil, method='PATCH')[0] == 401
+    assert call(portal, 'me', perfil, method='PATCH', cookie=token, origin='https://externo.example')[0] == 403
+    assert call(portal, 'me', {**perfil, 'email': 'outro@example.com'}, method='PATCH', cookie=token)[0] == 422
+    status, resposta, _ = call(portal, 'me', perfil, method='PATCH', cookie=token)
+    assert status == 200
+    assert resposta['nome'] == perfil['nome'] and resposta['telefone'] == '5511999994321'
+    assert resposta['email'] == dados['email']
+    nova = 'Outra-senha-ficticia-123'
+    assert call(portal, 'senha', {'senha_atual': 'incorreta', 'nova_senha': nova}, cookie=token)[0] == 422
+    assert call(portal, 'senha', {'senha_atual': dados['senha'], 'nova_senha': nova}, cookie=token)[0] == 204
+    assert call(portal, 'me', method='GET', cookie=token)[0] == 200
+    assert call(portal, 'me', method='GET', cookie=outro_token)[0] == 401
+    assert call(portal, 'login', {'email': dados['email'], 'senha': dados['senha']})[0] == 401
+    assert logar(portal, {**dados, 'senha': nova})
+
+
 def test_cria_conta_separada_do_cliente_da_recepcao(portal):
     from app.models import Cliente
     p=portal

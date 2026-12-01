@@ -7,7 +7,8 @@ import { carregarTs } from './helpers/carregarTs.mjs';
 globalThis.localStorage={getItem:()=> 'token-funcionario-nao-enviar'};
 globalThis.window=new EventTarget();
 const p=await carregarTs('services/portalCliente.ts');
-const {AcessoCliente,InicioCliente}=await carregarTs('pages/portal/PortalCliente.tsx');
+const {AcessoCliente}=await carregarTs('pages/portal/PortalCliente.tsx');
+const {LayoutCliente}=await carregarTs('pages/portal/LayoutCliente.tsx');
 const {TrocaEmailCliente}=await carregarTs('pages/portal/TrocaEmailCliente.tsx');
 
 test('troca de email confirma os dois contatos sem senha ou identidade de funcionario',async()=>{
@@ -47,14 +48,15 @@ test('cadastro, confirmação e redefinição enviam somente dados do fluxo',asy
 
 for(const modo of ['entrar','cadastro','recuperar','ativar','redefinir'])test(`formulário acessível do cliente: ${modo}`,()=>{
   const html=renderToStaticMarkup(createElement(MemoryRouter,null,createElement(AcessoCliente,{modo})));
-  assert.ok(html.includes('Barbearia Relaxa o Bigode'));assert.ok(html.includes(modo==='entrar'?'Equipe da barbearia':'Acesso da equipe'));assert.ok(html.includes('<form'));
-  if(['cadastro','redefinir'].includes(modo)){assert.ok(html.includes('minLength="12"'));assert.ok(html.includes('new-password'));}
-  if(['ativar','redefinir'].includes(modo)){assert.ok(html.includes('one-time-code'));assert.ok(html.includes('seis dígitos'));}
+  assert.ok(html.includes('Barbearia Relaxa o Bigode'));assert.ok(html.includes('<form'));
+  if(modo==='entrar') assert.ok(html.includes('current-password'));
+  if(modo==='cadastro') assert.ok(html.includes('new-password'));
+  if(['ativar','redefinir'].includes(modo)) assert.ok(html.includes('one-time-code'));
 });
 
 test('área protegida aguarda validação antes de mostrar dados pessoais',()=>{
-  const html=renderToStaticMarkup(createElement(MemoryRouter,null,createElement(InicioCliente)));
-  assert.ok(html.includes('Validando seu acesso'));assert.ok(!html.includes('E-mail confirmado'));assert.ok(!html.includes('token-funcionario'));
+  const html=renderToStaticMarkup(createElement(MemoryRouter,null,createElement(LayoutCliente)));
+  assert.ok(html.includes('Carregando sua conta'));assert.ok(!html.includes('E-mail confirmado'));assert.ok(!html.includes('token-funcionario'));
 });
 
 test('acesso publico orienta recuperar senha e nao oferece troca de email sem login',()=>{

@@ -402,14 +402,18 @@ def registrar_falta(db, agendamento, comanda, dados, ator_id, quitada):
     comissoes.registrar(db, comanda, Decimal('0.00'), 'nao_comparecimento', ator_id)
 
 
-def listar_agenda(data: date, barbeiro_id: UUID | None, db: Session, usuario: Usuario, filial_id: UUID | None = None, incluir_cancelados: bool = False):
+def listar_agenda(data: date, barbeiro_id: UUID | None, db: Session, usuario: Usuario, filial_id: UUID | None = None,
+                 incluir_cancelados: bool = False, codigo_publico: str | None = None):
     usuario = filiais.usuario_atual(db, usuario)
     filial = filiais.resolver_filial(db, usuario, filial_id)
     profissional_id = escopo_consulta(usuario, barbeiro_id)
-    query = db.query(Agendamento).filter(
-        Agendamento.filial_id == filial.id, Agendamento.data == data,
-        *([] if incluir_cancelados else [Agendamento.status != 'cancelado']),
-    )
+    query = db.query(Agendamento).filter(Agendamento.filial_id == filial.id)
+    if codigo_publico:
+        query = query.filter(Agendamento.codigo_publico == codigo_publico)
+    else:
+        query = query.filter(Agendamento.data == data)
+        if not incluir_cancelados:
+            query = query.filter(Agendamento.status != 'cancelado')
     if profissional_id is not None:
         query = query.filter(Agendamento.barbeiro_id == profissional_id)
     return query.options(selectinload(Agendamento.divergencias_insumos)).order_by(Agendamento.hora_inicio).all()
