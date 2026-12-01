@@ -9,6 +9,7 @@ const p=await carregarTs('services/agendamentoPublico.ts');
 const {apiPortal}=await carregarTs('services/portalCliente.ts');
 const {InicioPublico}=await carregarTs('pages/publico/InicioPublico.tsx');
 const {AgendamentoPublico}=await carregarTs('pages/publico/AgendamentoPublico.tsx');
+const {SelecaoBarbeiroAgendamento}=await carregarTs('pages/publico/SelecaoBarbeiroAgendamento.tsx');
 const {AcessoCliente}=await carregarTs('pages/portal/PortalCliente.tsx');
 function storage(){const map=new Map();globalThis.sessionStorage={getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v)};return map;}
 const draft={filial:'33333333-3333-4333-8333-333333333333',servicos:['44444444-4444-4444-8444-444444444444'],barbeiro:'11111111-1111-4111-8111-111111111111',data:'2099-05-20',hora:'13:45'};
@@ -58,8 +59,11 @@ test('inicio tem apresentacao, servicos, equipe e acesso secundario separado par
 
 test('agendamento publico apresenta as cinco etapas sem exigir login no inicio',()=>{
   storage();const html=renderToStaticMarkup(createElement(MemoryRouter,{initialEntries:['/agendar']},createElement(AgendamentoPublico)));
-  for(const label of ['Serviço','Barbeiro','Data e horário','Seu acesso','Confirmação'])assert.ok(html.includes(label));
-  assert.ok(html.includes('Escolha seu serviço'));assert.ok(!html.includes('Entrar para revisar'));assert.ok(html.includes('America/Recife'));
+  for(const label of ['Serviços','Barbeiro','Data e hora','Identificação','Confirmação'])assert.ok(html.includes(label));
+  assert.ok(html.includes('Escolha seus serviços'));
+  assert.ok(html.includes('Seu agendamento'));
+  assert.ok(html.includes('Escolher barbeiro'));
+  assert.ok(!html.includes('Entrar para revisar') && !html.includes('#vitrine'));
 });
 
 test('consulta publica de equipe e horarios nao envia cookie ou credencial de funcionario',async()=>{
@@ -68,6 +72,14 @@ test('consulta publica de equipe e horarios nao envia cookie ou credencial de fu
   assert.equal(calls[0].url,'/publico/barbeiros');assert.equal(calls[1].url,'/publico/horarios');
   assert.equal(calls[1].params.get('barbeiro_id'),null);
   for(const c of calls){assert.equal(c.withCredentials,false);assert.equal(c.headers.Authorization,undefined);}
+});
+
+test('selecao de barbeiro preserva estados de consulta, erro e equipe vazia',()=>{
+  const render=equipe=>renderToStaticMarkup(createElement(SelecaoBarbeiroAgendamento,{equipe,escolhido:'',selecionar:()=>{}}));
+  assert.match(render(null),/role="status".*Consultando profissionais/);
+  assert.match(render({itens:[],erro:'Consulta indisponível.'}),/role="alert".*Consulta indisponível/);
+  assert.match(render({itens:[]}),/Nenhum profissional habilitado/);
+  assert.doesNotMatch(render({itens:[]}),/Qualquer barbeiro/);
 });
 
 test('confirmacao usa sessao do cliente sem aceitar cliente_id, preco ou duracao',async()=>{

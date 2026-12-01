@@ -1,0 +1,96 @@
+.agendar-data-painel {
+  border: 1px solid var(--agendar-borda);
+  border-radius: 14px;
+  background: var(--agendar-painel);
+  padding: clamp(14px, 2.1vw, 24px);
+}
+
+.agendar-data-painel + .agendar-data-painel { margin-top: 18px; }
+.agendar-data-cabecalho { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.publico .agendar-data-painel h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font: inherit;
+  font-size: clamp(1rem, 2vw, 1.25rem);
+  font-weight: 700;
+}
+.agendar-data-painel h2 .agendar-icone, .agendar-data-calendario .agendar-icone { color: var(--agendar-ouro); }
+.agendar-data-navegacao { display: flex; gap: 6px; }
+.agendar-data-navegacao button, .agendar-data-dias button, .agendar-horario-card {
+  border: 1px solid var(--agendar-borda);
+  border-radius: 9px;
+  background: var(--agendar-controle);
+  color: var(--agendar-texto);
+  cursor: pointer;
+}
+.agendar-data-navegacao button { display: grid; place-items: center; min-width: 44px; min-height: 44px; }
+.agendar-data-periodo { margin: 5px 0 14px; color: var(--agendar-secundario); font-size: .875rem; }
+.agendar-data-periodo::first-letter { text-transform: uppercase; }
+.agendar-data-dias { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+.agendar-data-dias button { display: grid; place-content: center; min-height: 88px; padding: 5px; text-align: center; }
+.agendar-data-dias span { text-transform: capitalize; font-size: .75rem; }
+.agendar-data-dias strong { font-size: 1.5rem; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.agendar-data-dias small, .agendar-horario-card small { font-size: .7rem; }
+.agendar-data-navegacao button:disabled, .agendar-data-dias button[aria-disabled="true"] {
+  color: var(--agendar-secundario);
+  background: transparent;
+  cursor: default;
+}
+.agendar-data-dias button[aria-disabled="true"] { border-style: dashed; }
+.agendar-data-dias button[aria-pressed="true"]:not([aria-disabled="true"]), .agendar-horario-card:has(:checked) {
+  color: var(--agendar-escuro);
+  background: var(--agendar-ouro);
+  border-color: var(--agendar-ouro);
+}
+.agendar-data-navegacao button:focus-visible, .agendar-data-dias button:focus-visible,
+.agendar-data-calendario :is(summary, input):focus-visible, .agendar-horario-card:has(:focus-visible) {
+  outline: 2px solid var(--agendar-ouro);
+  outline-offset: 3px;
+}
+.agendar-data-navegacao button:hover:not(:disabled), .agendar-data-dias button:hover:not([aria-disabled="true"]),
+.agendar-horario-card:hover { border-color: var(--agendar-ouro); }
+.agendar-data-calendario { margin-top: 10px; }
+.agendar-data-calendario summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  gap: 8px;
+  color: var(--agendar-ouro);
+  cursor: pointer;
+}
+.agendar-data-calendario label { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: .875rem; }
+.agendar-data-calendario input {
+  min-height: 44px;
+  max-width: 100%;
+  padding: 6px 10px;
+  border: 1px solid var(--agendar-borda);
+  border-radius: 8px;
+  color: var(--agendar-texto);
+  background: var(--agendar-controle);
+  color-scheme: dark;
+}
+.agendar-horarios { min-width: 0; padding: 0; margin: 0; border: 0; }
+.agendar-horarios-turno { border-top: 1px solid var(--agendar-borda); padding-top: 12px; }
+.agendar-horarios-turno + .agendar-horarios-turno { margin-top: 16px; }
+.publico .agendar-horarios-turno h3 { margin: 0 0 8px; color: var(--agendar-ouro); font-size: .875rem; font-weight: 700; }
+.agendar-horarios-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(94px, 1fr)); gap: 8px; }
+.agendar-horario-card { display: grid; place-content: center; min-height: 62px; padding: 4px; text-align: center; }
+.agendar-horario-card strong { font-size: 1rem; font-variant-numeric: tabular-nums; }
+.agendar-resumo-totais > .agendar-resumo-horario {
+  display: grid;
+  gap: 3px;
+  margin: 9px 0;
+  padding: 7px 10px;
+  border-inline-start: 2px solid var(--agendar-ouro);
+  background: #ffffff05;
+}
+.agendar-resumo-horario dd { font-weight: 700; }
+.agendar-data-painel > p[role] { margin-top: 8px; }
+
+@media (max-width: 540px) {
+  .agendar-data-dias { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .agendar-data-dias button { min-height: 68px; }
+  .agendar-horarios-grade { grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); }
+}

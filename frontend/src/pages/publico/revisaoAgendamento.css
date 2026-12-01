@@ -1,0 +1,34 @@
+.agendar-revisao { display: grid; gap: 16px; }
+.agendar-revisao-card, .agendar-revisao-detalhes {
+  min-width: 0;
+  padding: clamp(12px, 2vw, 20px);
+  border: 1px solid var(--agendar-borda);
+  border-radius: 12px;
+  background: var(--agendar-painel);
+}
+.agendar-revisao-cliente .agendar-revisao-card { border-inline-start: 3px solid var(--agendar-ouro); }
+.agendar-revisao-grade { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.agendar-revisao-grade .agendar-revisao-card { background: var(--agendar-controle); }
+.publico .agendar-revisao-detalhes h2 { margin: 0 0 14px; font: inherit; font-size: 1.2rem; font-weight: 700; }
+.agendar-revisao-card-cabecalho { display: flex; justify-content: space-between; flex-wrap: wrap; align-items: center; gap: 0 12px; margin-bottom: 5px; }
+.publico .agendar-revisao-card :is(h2, h3) { display: flex; align-items: center; gap: 7px; margin: 0; font: inherit; font-weight: 700; }
+.agendar-revisao-card .agendar-icone, .agendar-revisao-card-cabecalho button, .agendar-revisao-acoes button { color: var(--agendar-ouro); }
+.agendar-revisao-card-cabecalho button, .agendar-revisao-acoes button {
+  min-height: 44px;
+  text-align: start;
+  font-size: .8125rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.agendar-revisao-card p, .agendar-revisao-card dd { margin: 0; overflow-wrap: anywhere; }
+.agendar-revisao-card small, .agendar-revisao-card dt, .agendar-revisao-servicos span { color: var(--agendar-secundario); font-size: .8125rem; }
+.agendar-revisao-card dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr)); gap: 8px 14px; margin: 0; }
+.agendar-revisao-servicos { list-style: none; display: grid; gap: 8px; padding: 0; margin: 0; }
+.agendar-revisao-servicos li { display: grid; overflow-wrap: anywhere; }
+.agendar-revisao-acoes { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.agendar-revisao-acoes p { flex-basis: 100%; margin: 0; }
+
+@media (max-width: 570px) {
+  .agendar-revisao-grade { grid-template-columns: 1fr; }
+}

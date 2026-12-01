@@ -45,6 +45,17 @@ function SenhaCadastro({ id, rotulo, placeholder, valor, alterar, orientacao }: 
 
 type ModoAcesso = 'entrar' | 'cadastro' | 'ativar';
 
+type AcessoEmAgendamento = {
+  pedido?: portal.PedidoCodigo;
+  mensagem?: string;
+  aoOcupar: (ocupado: boolean) => void;
+  preservarEscolhas: () => boolean;
+  aoEntrar: () => void;
+  aoCadastrar: (pedido: portal.PedidoCodigo) => void;
+  aoAtivar: (mensagem: string) => void;
+  reiniciarCadastro: () => void;
+};
+
 export function AcessoCliente({ modo }: { modo: ModoAcesso | 'recuperar' | 'redefinir' }) {
   return modo === 'recuperar' || modo === 'redefinir'
     ? <RecuperarCliente direto={modo === 'redefinir'} />
@@ -55,21 +66,24 @@ function RecuperarCliente({ direto }: { direto: boolean }) {
   const location = useLocation();
   const navigate = useNavigate();
   const retorno = sufixoRetorno(location.search);
-  const login = '/cliente/entrar' + retorno;
+  const identificacao = new URLSearchParams(location.search).get('retorno') === 'identificacao';
+  const login = identificacao ? '/agendar?etapa=autenticacao' : '/cliente/entrar' + retorno;
   return <RecuperacaoSenha publico="cliente" login={login} retornoAgendamento={Boolean(retorno)}
+    voltarAgendamento={identificacao ? login : undefined}
+    cadastroCliente={identificacao ? login + '&modo=cadastro' : undefined}
     entrada={{ direto, pedido: direto ? location.state as portal.PedidoCodigo | undefined : undefined }}
     solicitar={portal.recuperarConta} verificar={portal.verificarCodigoRecuperacao} redefinir={portal.redefinirSenhaCliente}
     aoConcluir={resposta => navigate(login, { state: resposta, replace: true })} />;
 }
 
-function EntrarOuAtivarCliente({ modo }: { modo: ModoAcesso }) {
+export function EntrarOuAtivarCliente({ modo, agendamento }: { modo: ModoAcesso; agendamento?: AcessoEmAgendamento }) {
   const navigate = useNavigate(); const location = useLocation();
   const retorno = sufixoRetorno(location.search);
   const [nome, setNome] = useState(''); const [telefone, setTelefone] = useState('');
   const [email, setEmail] = useState(''); const [senha, setSenha] = useState(''); const [codigo, setCodigo] = useState('');
   const [confirmacao, setConfirmacao] = useState('');
   const [id, setId] = useState((location.state as { solicitacao_id?: string } | null)?.solicitacao_id ?? '');
-  const [erro, setErro] = useState(''); const [mensagem, setMensagem] = useState((location.state as { mensagem?: string } | null)?.mensagem ?? '');
+  const [erro, setErro] = useState(''); const [mensagem, setMensagem] = useState(agendamento ? agendamento.pedido?.mensagem ?? agendamento.mensagem ?? '' : (location.state as { mensagem?: string } | null)?.mensagem ?? '');
   const [ocupado, setOcupado] = useState(false); const [incerto, setIncerto] = useState(false); const trava = useRef(false);
   async function enviar(e: React.FormEvent) {
     e.preventDefault(); if (trava.current || incerto) return;
@@ -84,35 +98,49 @@ function EntrarOuAtivarCliente({ modo }: { modo: ModoAcesso }) {
         return;
       }
     }
-    trava.current = true; setOcupado(true); setErro(''); setMensagem('');
+    trava.current = true; setOcupado(true); agendamento?.aoOcupar(true); setErro(''); setMensagem('');
     try {
-      if (modo === 'entrar') { await portal.entrarCliente(email, senha); navigate(destinoAposLogin(location.search), { replace: true }); }
+      if (modo === 'entrar') {
+        await portal.entrarCliente(email, senha);
+        if (agendamento) agendamento.aoEntrar();
+        else navigate(destinoAposLogin(location.search), { replace: true });
+      }
       else if (modo === 'cadastro') {
         const resposta = await portal.cadastrarConta({ nome, telefone, email, senha });
         setSenha('');
-        navigate('/cliente/ativar' + retorno, { state: resposta });
+        if (agendamento) agendamento.aoCadastrar(resposta);
+        else navigate('/cliente/ativar' + retorno, { state: resposta });
       } else {
-        const resposta = await portal.confirmarConta(id, codigo);
-        setSenha(''); setCodigo(''); navigate('/cliente/entrar' + retorno, { state: resposta, replace: true });
+        const resposta = await portal.confirmarConta(agendamento?.pedido?.solicitacao_id ?? id, codigo);
+        setSenha(''); setCodigo('');
+        if (agendamento) agendamento.aoAtivar(resposta.mensagem);
+        else navigate('/cliente/entrar' + retorno, { state: resposta, replace: true });
       }
     } catch (falha) {
       const desconhecido = pedidoCodigoIncerto(falha);
       // Não repetir automaticamente pedidos de código, confirmação ou redefinição.
       setIncerto(desconhecido);
       setErro(mensagemErro(falha, 'Não foi possível concluir. Tente novamente mais tarde.') + (desconhecido ? ' ' + avisoPedidoCodigoIncerto : ''));
-    } finally { trava.current = false; setOcupado(false); }
+    } finally { trava.current = false; setOcupado(false); agendamento?.aoOcupar(false); }
   }
-  if (modo === 'entrar') return <AcessoLayout publico="cliente" formularioLogin>
+  if (modo === 'entrar') {
+    const formulario = <>
     {mensagem && <p role="status">{mensagem}</p>}{erro && <p role="alert">{erro}</p>}
     <form className="acesso-form" onSubmit={e => void enviar(e)}><fieldset disabled={ocupado || incerto}><legend className="acesso-sr">Entre na sua conta · {estabelecimento.nome}</legend>
-      <CamposLogin email={email} senha={senha} onEmail={setEmail} onSenha={setSenha} recuperacao={'/cliente/recuperar' + retorno} />
+      <CamposLogin email={email} senha={senha} onEmail={setEmail} onSenha={setSenha}
+        recuperacao={agendamento ? '/cliente/recuperar?retorno=identificacao' : '/cliente/recuperar' + retorno}
+        aoRecuperar={agendamento && (evento => { if (!agendamento.preservarEscolhas()) evento.preventDefault(); })} />
       <button className="acesso-submit" type="submit" disabled={ocupado || incerto}>{ocupado ? 'Aguarde…' : 'Entrar na minha conta'}<Icone nome="arrow_forward" /></button>
-    </fieldset></form>
+    </fieldset></form></>;
+    if (agendamento) return formulario;
+    return <AcessoLayout publico="cliente" formularioLogin>
+    {formulario}
     <div className="acesso-footer"><span><Icone nome="person" />Ainda não possui conta?</span><Link to={'/cliente/cadastro' + retorno}>Criar Nova Conta<Icone nome="chevron_right" /></Link></div>
     {retorno === '?retorno=agendamento' && <p className="acesso-nota"><Link to="/agendar?etapa=horario">Voltar às minhas escolhas</Link></p>}
   </AcessoLayout>;
-  if (modo === 'cadastro') return <AcessoLayout publico="cliente" titulo="Cadastro de cliente" mostrarAlternancia={false}
-    descricao="Confirme seu e-mail. Você pode usar o telefone cadastrado na recepção.">
+  }
+  if (modo === 'cadastro') {
+    const formulario = <>
     {erro && <p role="alert">{erro}</p>}
     <form className="acesso-form cadastro-cliente" onSubmit={e => void enviar(e)}>
       <fieldset disabled={ocupado || incerto}>
@@ -151,22 +179,42 @@ function EntrarOuAtivarCliente({ modo }: { modo: ModoAcesso }) {
           {ocupado ? 'Aguarde…' : 'Concluir cadastro'}<Icone nome="arrow_forward" />
         </button>
       </fieldset>
-    </form>
+    </form></>;
+    if (agendamento) return formulario;
+    return <AcessoLayout publico="cliente" titulo="Cadastro de cliente" mostrarAlternancia={false}
+      descricao="Confirme seu e-mail. Você pode usar o telefone cadastrado na recepção.">
+    {formulario}
     <div className="acesso-footer"><span><Icone nome="person" />Já tem uma conta?</span>
       <Link to={'/cliente/entrar' + retorno}>Fazer login<Icone nome="chevron_right" /></Link>
       {retorno && <Link to="/agendar?etapa=horario">Voltar às minhas escolhas</Link>}
     </div>
   </AcessoLayout>;
-  return <main className="portal-cliente"><header><Link to="/cliente/entrar"><MarcaEstabelecimento /></Link><Link to="/login">Acesso da equipe</Link></header>
-    <section className="portal-cartao"><p className="portal-sobrancelha">Seu espaço na {estabelecimento.nome}</p><h1>Confirme seu e-mail</h1>
+  }
+  const formulario = <>
       {mensagem && <p role="status">{mensagem}</p>}{erro && <p role="alert">{erro}</p>}
       <p>O código tem seis dígitos, expira em dez minutos e só pode ser usado uma vez. Não compartilhe com ninguém.</p>
-      <form onSubmit={e => void enviar(e)}><fieldset disabled={ocupado || incerto}>
+      <form className={agendamento ? 'acesso-form agendar-ativacao' : undefined} onSubmit={e => void enviar(e)}><fieldset disabled={ocupado || incerto}>
         <legend className="portal-sr">Dados de acesso</legend>
-        <label>Identificador do pedido<input required value={id} onChange={e => setId(e.target.value)} autoComplete="off" /></label>
+        {!agendamento && <label>Identificador do pedido<input required value={id} onChange={e => setId(e.target.value)} autoComplete="off" /></label>}
         <label>Código recebido<input required inputMode="numeric" pattern="[0-9]{6}" maxLength={6} autoComplete="one-time-code" value={codigo} onChange={e => setCodigo(e.target.value)} /></label>
-        <button type="submit">{ocupado ? 'Aguarde…' : 'Confirmar'}</button>
-      </fieldset></form>
+        <button className={agendamento ? 'acesso-submit' : undefined} type="submit">{ocupado ? 'Aguarde…' : 'Confirmar'}</button>
+      </fieldset></form></>;
+  if (agendamento) return <>
+    <h2>Confirme seu e-mail</h2>
+    {formulario}
+    {erro && <p>Se já tem uma conta, entre com seu e-mail ou{' '}
+      <Link className="agendar-identificacao-reiniciar" to="/cliente/recuperar?retorno=identificacao"
+        onClick={evento => { if (!agendamento.preservarEscolhas()) evento.preventDefault(); }}>
+        recupere sua senha
+      </Link>.
+    </p>}
+    <button className="agendar-identificacao-reiniciar" type="button" onClick={agendamento.reiniciarCadastro} disabled={ocupado}>
+      Solicitar outro código
+    </button>
+  </>;
+  return <main className="portal-cliente"><header><Link to="/cliente/entrar"><MarcaEstabelecimento /></Link><Link to="/login">Acesso da equipe</Link></header>
+    <section className="portal-cartao"><p className="portal-sobrancelha">Seu espaço na {estabelecimento.nome}</p><h1>Confirme seu e-mail</h1>
+      {formulario}
       <nav aria-label="Acesso do cliente"><Link to={'/cliente/entrar' + retorno}>Entrar</Link><Link to={'/cliente/cadastro' + retorno}>Criar conta</Link><Link to={'/cliente/recuperar' + retorno}>Esqueci minha senha</Link>{retorno && <Link to="/agendar?etapa=horario">Voltar às minhas escolhas</Link>}</nav>
       <p className="portal-ajuda">Se o e-mail não chegar ou seus dados estiverem diferentes, procure a recepção. O acesso só é ativado após a confirmação.</p>
     </section></main>;

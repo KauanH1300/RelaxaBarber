@@ -20,6 +20,8 @@ type Props = {
   publico: 'equipe' | 'cliente';
   login: string;
   retornoAgendamento?: boolean;
+  voltarAgendamento?: string;
+  cadastroCliente?: string;
   entrada?: { pedido?: PedidoCodigo; direto: boolean };
   solicitar: (email: string) => Promise<PedidoCodigo>;
   verificar: (id: string, codigo: string) => Promise<void>;
@@ -27,7 +29,7 @@ type Props = {
   aoConcluir?: (resposta: { mensagem: string }) => void;
 };
 
-export function RecuperacaoSenha({ publico, login, retornoAgendamento, entrada, solicitar, verificar, redefinir, aoConcluir }: Props) {
+export function RecuperacaoSenha({ publico, login, retornoAgendamento, voltarAgendamento, cadastroCliente, entrada, solicitar, verificar, redefinir, aoConcluir }: Props) {
   const [etapa, setEtapa] = useState(entrada?.direto ? 1 : 0);
   const [email, setEmail] = useState('');
   const [pedido, setPedido] = useState(entrada?.pedido?.solicitacao_id ?? '');
@@ -242,8 +244,8 @@ export function RecuperacaoSenha({ publico, login, retornoAgendamento, entrada, 
             : <p className="recuperacao-destaque">Procure a administração da barbearia.</p>}
         </div>}
         {publico === 'cliente' && <nav className="recuperacao-links" aria-label="Acesso do cliente">
-          <Link to={'/cliente/cadastro' + (retornoAgendamento ? '?retorno=agendamento' : '')}>Criar conta</Link>
-          {retornoAgendamento && <Link to="/agendar?etapa=horario">Voltar às minhas escolhas</Link>}
+          <Link to={cadastroCliente ?? ('/cliente/cadastro' + (retornoAgendamento ? '?retorno=agendamento' : ''))}>Criar conta</Link>
+          {(voltarAgendamento || retornoAgendamento) && <Link to={voltarAgendamento ?? '/agendar?etapa=horario'}>Voltar às minhas escolhas</Link>}
         </nav>}
       </section>
     </div>
