@@ -63,32 +63,39 @@ def _contato_compativel(cliente, email):
 
 
 def solicitar(db, dados, ip, finalidade):
-    # Ausência de SMTP nunca é disfarçada como verificação funcional.
-    entrega.configuracao()
+    if finalidade != 'cadastro':
+        entrega.configuracao()
     id_, codigo = uuid4(), f'{secrets.randbelow(1000000):06d}'
     admitido = False
+    conta_existente = False
     with transacao_escrita(db):
         if _bucket(db, 'codigo:ip:' + ip, 10, 3600) and _bucket(db, 'codigo:email:' + dados.email, 5, 3600, 60):
-            admitido = True
             conta = conta_por_email(db, dados.email)
-            payload, cliente_id = None, None
-            if finalidade == 'cadastro':
-                senha_hash = hash_senha(dados.senha)
-                if conta is None:
+            conta_existente = finalidade == 'cadastro' and conta is not None
+            if not conta_existente:
+                admitido = True
+                payload, cliente_id = None, None
+                if finalidade == 'cadastro':
+                    entrega.configuracao()
+                    senha_hash = hash_senha(dados.senha)
                     payload = dict(nome=dados.nome, telefone=dados.telefone, senha_hash=senha_hash)
-            elif conta:
-                cliente = db.get(Cliente, conta.cliente_id)
-                if cliente and _contato_compativel(cliente, dados.email) and cliente.conta_ativada:
-                    payload, cliente_id = {'versao': conta.versao}, cliente.id
-            db.execute(update(Desafio).where(
-                Desafio.email == dados.email, Desafio.finalidade == finalidade,
-                Desafio.consumido.is_(False),
-            ).values(consumido=True, dados=None))
-            db.add(Desafio(id=id_, finalidade=finalidade, codigo_hash=segredo('codigo', str(id_) + ':' + codigo),
-                email=dados.email, cliente_id=cliente_id, dados=payload, expira_em=agora() + timedelta(minutes=10)))
+                elif conta:
+                    cliente = db.get(Cliente, conta.cliente_id)
+                    if cliente and _contato_compativel(cliente, dados.email) and cliente.conta_ativada:
+                        payload, cliente_id = {'versao': conta.versao}, cliente.id
+                db.execute(update(Desafio).where(
+                    Desafio.email == dados.email, Desafio.finalidade == finalidade,
+                    Desafio.consumido.is_(False),
+                ).values(consumido=True, dados=None))
+                db.add(Desafio(id=id_, finalidade=finalidade, codigo_hash=segredo('codigo', str(id_) + ':' + codigo),
+                    email=dados.email, cliente_id=cliente_id, dados=payload, expira_em=agora() + timedelta(minutes=10)))
+    if conta_existente:
+        raise PortalFalha(409, 'Já existe uma conta com este e-mail. Entre na sua conta ou recupere sua senha.')
+    if finalidade == 'cadastro' and not admitido:
+        raise PortalFalha(429, 'Limite de pedidos de cadastro atingido. Aguarde antes de tentar novamente.')
     if admitido:
         try:
-            # Mesmo e-mail genérico para pedidos elegíveis e inelegíveis: sem enumeração por tempo de SMTP.
+            # Recuperação mantém o mesmo envio para pedidos elegíveis e inelegíveis.
             entrega.enviar(dados.email, codigo)
         except entrega.EntregaIndisponivel:
             with transacao_escrita(db):
