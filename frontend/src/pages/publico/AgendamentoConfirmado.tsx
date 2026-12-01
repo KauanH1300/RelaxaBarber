@@ -42,7 +42,7 @@ export function AgendamentoConfirmado({ reserva }: { reserva: ReservaConfirmada 
           <span className="agendar-sucesso-icone" aria-hidden="true"><SimboloAgendamento nome="check" /></span>
           <h1 id="agendar-sucesso-titulo" ref={titulo} tabIndex={-1}>Agendamento confirmado!</h1>
           <p>Seu atendimento está reservado. Esperamos você na barbearia!</p>
-          {reserva.id && <p className="agendar-sucesso-protocolo">Código do agendamento <strong>{reserva.id}</strong></p>}
+          {reserva.codigo_publico && <p className="agendar-sucesso-protocolo">Código do agendamento <strong>{reserva.codigo_publico}</strong></p>}
         </div>
         <section className="agendar-sucesso-card" aria-labelledby="agendar-sucesso-detalhes">
           <h2 id="agendar-sucesso-detalhes">Detalhes do atendimento</h2>

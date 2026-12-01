@@ -17,6 +17,9 @@ import { podeReagendar } from '../../services/reagendamento';
 
 interface Agendamento {
   id: string;
+  codigoPublico?: string;
+  data: string;
+  barbeiroNome: string;
   horario: string;
   termino: string;
   terminoCompleto: string;
@@ -36,6 +39,8 @@ interface Agendamento {
 type DivergenciaInsumo = { produto_id: string; nome: string; unidade: string; nao_baixada: string };
 interface AgendamentoApi {
   id: string;
+  codigo_publico?: string;
+  data: string;
   hora_inicio: string;
   hora_fim: string;
   atualizado_em?: string | null;
@@ -66,6 +71,8 @@ export function Agenda() {
   const [cancelamento, setCancelamento] = useState<{ id: string; historico: boolean } | null>(null);
   const [nota, setNota] = useState<{ id: string; texto: string } | null>(null);
   const [incluirCancelados, setIncluirCancelados] = useState(false);
+  const [codigoDigitado, setCodigoDigitado] = useState('');
+  const [codigoBuscado, setCodigoBuscado] = useState('');
   const [sucesso, setSucesso] = useState('');
   const [falta, setFalta] = useState<{ id: string; motivo: string } | null>(null);
   const usuario = useUsuario();
@@ -112,13 +119,16 @@ useEffect(() => {
   const dia = dataLocal(dataAtual); // formato AAAA-MM-DD
 
   api
-    .get<AgendamentoApi[]>('/agendamentos', { params: { data: dia, incluir_cancelados: incluirCancelados } })
+    .get<AgendamentoApi[]>('/agendamentos', { params: { data: dia, incluir_cancelados: incluirCancelados, codigo_publico: codigoBuscado || undefined } })
     .then((resposta) => {
       if (!ativo) return;
       setErroAgenda('');
       setAgendamentos(
-        resposta.data.map((a) => ({
+        resposta.data.filter(a => !codigoBuscado || a.codigo_publico === codigoBuscado).map((a) => ({
           id: a.id,
+          codigoPublico: a.codigo_publico,
+          data: a.data,
+          barbeiroNome: a.barbeiro.nome,
           horario: a.hora_inicio.slice(0, 5),
           termino: a.hora_fim.slice(0, 5),
           terminoCompleto: a.hora_fim,
@@ -146,9 +156,12 @@ useEffect(() => {
       setErroAgenda(mensagemErro(falha, 'Não foi possível carregar os agendamentos'));
     }).finally(() => { if (ativo) setCarregandoAgenda(false); });
   return () => { ativo = false; };
-}, [dataAtual, recarregar, incluirCancelados]);
+}, [dataAtual, recarregar, incluirCancelados, codigoBuscado, filialId]);
 
   const gradeHorarios = horariosAgenda(agendamentos.map((item) => item.horario));
+  const profissionaisVisiveis = codigoBuscado
+    ? agendamentos.map(item => ({ id: item.barbeiroId, nome: item.barbeiroNome }))
+    : barbeiros;
 
   const formatarDataExibicao = (date: Date) =>
     date.toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' });
@@ -246,7 +259,7 @@ const trocarStatus = async (item: Agendamento, motivoFalta?: string) => {
           <button className="btn-novo" disabled={barbeirosCriacao.length === 0} onClick={() => { setSucesso(''); setEncaixe(false); setModalAberto(true); }}>
             Novo agendamento
           </button>
-          <div className="date-picker-badge">
+          {!codigoBuscado && <div className="date-picker-badge">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
               <line x1="16" y1="2" x2="16" y2="6" />
@@ -262,10 +275,25 @@ const trocarStatus = async (item: Agendamento, motivoFalta?: string) => {
                 &gt;
               </button>
             </span>
-          </div>
+          </div>}
         </div>
       </div>
 
+      <form className="agenda-busca-codigo" onSubmit={evento => {
+        evento.preventDefault();
+        setCarregandoAgenda(true);
+        setCodigoBuscado(codigoDigitado.trim().toUpperCase());
+        setRecarregar(n => n + 1);
+      }}>
+        <label>Código do agendamento <input value={codigoDigitado} required maxLength={9}
+          placeholder="RB-XXXXXX" pattern="[Rr][Bb]-[23456789A-HJ-NP-Za-hj-np-z]{6}"
+          onChange={evento => setCodigoDigitado(evento.target.value.toUpperCase())} /></label>
+        <button type="submit" className="btn-novo">Buscar</button>
+        {codigoBuscado && <button type="button" className="btn-bloquear" onClick={() => {
+          setCarregandoAgenda(true); setCodigoDigitado(''); setCodigoBuscado('');
+        }}>Voltar à agenda do dia</button>}
+      </form>
+      {codigoBuscado && !carregandoAgenda && !erroAgenda && !agendamentos.length && <p role="status">Nenhum agendamento encontrado para este código na unidade atual.</p>}
       {filialId && <BloqueiosAgenda key={`${usuario.id}:${filialId}:${dataLocal(dataAtual)}`} data={dataLocal(dataAtual)}
         filialId={filialId} profissionais={barbeiros} usuario={usuario} formulario={bloqueando} onFechar={() => setBloqueando(false)} />}
       {carregandoAgenda && <p role="status">Carregando agenda...</p>}
@@ -279,7 +307,7 @@ const trocarStatus = async (item: Agendamento, motivoFalta?: string) => {
       <div className="barbers-header-row">
         <div className="time-label-header">Horário</div>
         <div className="barber-columns-header">
-          {barbeiros.map((barbeiro) => (
+          {profissionaisVisiveis.map((barbeiro) => (
             <div key={barbeiro.id} className="barber-column-title">
     <div className="barber-avatar">
       {FOTOS[barbeiro.nome] ? (
@@ -300,7 +328,7 @@ const trocarStatus = async (item: Agendamento, motivoFalta?: string) => {
           <div key={horarioBloco} className="time-row">
             <span className="time-label">{horarioBloco}</span>
             <div className="barber-slots-container">
-              {barbeiros.map((barbeiro) => {
+              {profissionaisVisiveis.map((barbeiro) => {
                 const agendamentosDoBarbeiro = obterAgendamentosDoBlocoEBarbeiro(horarioBloco, barbeiro.id);
 
                 return (
@@ -317,6 +345,8 @@ const trocarStatus = async (item: Agendamento, motivoFalta?: string) => {
                           </strong>
                         </div>
                         <p className="card-service">{item.servico}</p>
+                        {item.codigoPublico && <p className="card-contact">{item.codigoPublico}</p>}
+                        {codigoBuscado && <p className="card-contact">{item.data.split('-').reverse().join('/')}</p>}
                         <p className="card-contact">{item.contato}</p>
                         {item.status === 'cancelado' && <><p>Cancelado</p><button type="button" onClick={() => setCancelamento({ id: item.id, historico: true })}>Consultar histórico</button></>}
                         {item.status === 'nao_compareceu' && <details><summary>Não compareceu</summary>

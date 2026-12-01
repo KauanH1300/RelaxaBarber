@@ -1,5 +1,5 @@
 from datetime import date
-from typing import Optional
+from typing import Annotated, Optional
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -87,9 +87,10 @@ def listar_agenda(
     usuario=Depends(get_current_user),
     filial_id: UUID | None = None,
     incluir_cancelados: bool = False,
+    codigo_publico: Annotated[str | None, Query(pattern=r'^RB-[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{6}$')] = None,
 ):
     try:
-        return agendamento_service.listar_agenda(data, barbeiro_id, db, usuario, filial_id, incluir_cancelados)
+        return agendamento_service.listar_agenda(data, barbeiro_id, db, usuario, filial_id, incluir_cancelados, codigo_publico)
     except FilialObrigatoria as exc:
         raise HTTPException(422, str(exc)) from exc
     except SemPermissao as exc:

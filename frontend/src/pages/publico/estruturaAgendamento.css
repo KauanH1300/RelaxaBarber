@@ -17,22 +17,10 @@
 .agendar-largura { width: min(100%, 1360px); margin-inline: auto; padding-inline: clamp(16px, 2.5vw, 36px); }
 .agendar-icone { display: inline-flex; flex: none; font-size: 19px; }
 .agendar-icone svg { width: 1em; height: 1em; }
-.agendar-cabecalho { border-bottom: 1px solid var(--agendar-borda); }
-.agendar-cabecalho .agendar-largura,
+.agendar-navegacao { position: relative; z-index: 20; font-family: var(--font-sans), system-ui, sans-serif; line-height: 1.5; }
+.agendar-navegacao .landing-header { position: relative; }
 .agendar-rodape .agendar-largura { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-.agendar-cabecalho .agendar-largura { min-height: 76px; padding-block: 12px; }
-.agendar-cabecalho .marca-estabelecimento { color: var(--agendar-ouro); }
-.agendar-cabecalho nav { display: flex; gap: clamp(12px, 2vw, 28px); align-items: center; color: var(--agendar-secundario); font-size: .875rem; }
-.agendar-cabecalho nav a { display: inline-flex; gap: 6px; align-items: center; min-height: 44px; white-space: nowrap; }
-.agendar-cabecalho nav a:hover, .agendar-rodape a:hover { color: var(--agendar-ouro); }
-.agendar-cabecalho nav .agendar-conta {
-  justify-content: center;
-  width: 44px;
-  border: 1px solid var(--agendar-borda);
-  border-radius: 50%;
-  background: var(--agendar-controle);
-  color: var(--agendar-ouro);
-}
+.agendar-rodape a:hover { color: var(--agendar-ouro); }
 
 .agendar-indicador { background: #0d1014; border-bottom: 1px solid var(--agendar-borda); }
 .agendar-indicador ol {
@@ -234,12 +222,6 @@
 
 @media (min-width: 831px) {
   .agendar-largura { width: min(100%, 1020px); padding-inline: clamp(18px, 2.5vw, 27px); }
-  .agendar-cabecalho .agendar-largura { min-height: 57px; padding-block: 9px; }
-  .agendar-cabecalho .marca-estabelecimento { gap: 9px; }
-  .agendar-cabecalho .marca-estabelecimento img { width: 32px; height: 32px; }
-  .agendar-cabecalho nav { gap: 18px; font-size: .8125rem; }
-  .agendar-cabecalho nav a { min-height: 36px; }
-  .agendar-cabecalho nav .agendar-conta { width: 36px; }
   .agendar-indicador ol { max-width: 570px; padding-block: 11px; }
   .agendar-indicador li:not(:last-child)::after { top: 17px; left: calc(50% + 21px); width: calc(100% - 42px); }
   .agendar-passo-icone { width: 34px; height: 34px; }
@@ -308,8 +290,6 @@
 }
 
 @media (max-width: 520px) {
-  .agendar-cabecalho .agendar-largura { flex-wrap: wrap; gap: 4px 12px; }
-  .agendar-cabecalho nav { margin-left: auto; }
   .agendar-indicador ol { padding-inline: 4px; }
   .agendar-indicador li:not(:last-child)::after { top: 18px; left: calc(50% + 20px); width: calc(100% - 40px); }
   .agendar-passo-icone { width: 36px; height: 36px; }

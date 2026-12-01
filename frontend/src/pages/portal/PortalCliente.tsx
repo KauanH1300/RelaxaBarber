@@ -1,11 +1,9 @@
 import { RecuperacaoSenha } from '../../components/RecuperacaoSenha';
 import { estabelecimento } from '../../config/identidade';
 import { MarcaEstabelecimento } from '../../components/MarcaEstabelecimento';
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
-import axios from 'axios';
+import { lazy, Suspense, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import * as portal from '../../services/portalCliente';
-import type { PerfilCliente } from '../../services/portalCliente';
 import { avisoPedidoCodigoIncerto, mensagemErro, pedidoCodigoIncerto } from '../../services/erros';
 import { destinoAposLogin, sufixoRetorno } from '../../services/agendamentoPublico';
 import { AcessoLayout, CamposLogin } from '../auth/AcessoLayout';
@@ -217,32 +215,5 @@ export function EntrarOuAtivarCliente({ modo, agendamento }: { modo: ModoAcesso;
       {formulario}
       <nav aria-label="Acesso do cliente"><Link to={'/cliente/entrar' + retorno}>Entrar</Link><Link to={'/cliente/cadastro' + retorno}>Criar conta</Link><Link to={'/cliente/recuperar' + retorno}>Esqueci minha senha</Link>{retorno && <Link to="/agendar?etapa=horario">Voltar às minhas escolhas</Link>}</nav>
       <p className="portal-ajuda">Se o e-mail não chegar ou seus dados estiverem diferentes, procure a recepção. O acesso só é ativado após a confirmação.</p>
-    </section></main>;
-}
-
-export function InicioCliente() {
-  const location = useLocation(); const navigate = useNavigate();
-  const [cliente, setCliente] = useState<PerfilCliente | null>(null); const [semSessao, setSemSessao] = useState(false);
-  const [erro, setErro] = useState(''); const [saindo, setSaindo] = useState(false); const trava = useRef(false);
-  useEffect(() => {
-    const controller = new AbortController();
-    portal.perfilCliente(controller.signal).then(dados => { if (!controller.signal.aborted) setCliente(dados); })
-      .catch(falha => { if (!controller.signal.aborted) { if (axios.isAxiosError(falha) && falha.response?.status === 401) setSemSessao(true); else setErro(mensagemErro(falha, 'Não foi possível consultar sua conta.')); } });
-    return () => controller.abort();
-  }, []);
-  async function sair() {
-    if (trava.current) return;
-    trava.current = true; setSaindo(true); setErro('');
-    try { await portal.sairCliente(); navigate('/cliente/entrar', { replace: true }); }
-    catch (falha) { setErro(mensagemErro(falha, 'Não foi possível encerrar a sessão. Tente novamente.')); }
-    finally { trava.current = false; setSaindo(false); }
-  }
-  if (semSessao) return <Navigate to="/cliente/entrar" replace />;
-  return <main className="portal-cliente"><header><Link to="/cliente"><MarcaEstabelecimento /></Link><button disabled={saindo} onClick={() => void sair()}>{saindo ? 'Saindo…' : 'Sair'}</button></header>
-    <section className="portal-cartao">{erro && <p role="alert">{erro}</p>}{!cliente && !erro && <p role="status">Validando seu acesso…</p>}
-      {cliente && <><nav aria-label="Área do cliente"><Link to="/cliente">Início</Link><Link to="/cliente/agendamentos">Meus Agendamentos</Link><Link to="/cliente/conta">Minha conta</Link><Link to="/agendar">Agendar horário</Link></nav>
-        <p className="portal-sobrancelha">Bem-vindo à {estabelecimento.nome}</p><h1>{location.pathname.endsWith('/conta') ? 'Minha conta' : `Olá, ${cliente.nome}`}</h1>
-        <p>Seu acesso está ativo. Confira os dados do seu cadastro.</p><dl><dt>Nome</dt><dd>{cliente.nome}</dd><dt>E-mail confirmado</dt><dd>{cliente.email}</dd><dt>Telefone</dt><dd>{cliente.telefone}</dd></dl>
-        <p>Para corrigir seus demais dados, procure a recepção.</p>{location.pathname.endsWith('/conta') && <Link to="/cliente/trocar-email">Alterar e-mail</Link>}<Link to="/cliente/recuperar">Redefinir minha senha</Link></>}
     </section></main>;
 }

@@ -70,6 +70,10 @@ html:has(.landing) { scroll-behavior: smooth; }
 :is(.landing, .landing-acesso) .landing-btn-ouro { background: var(--ouro); color: #211a0a; border-color: var(--ouro); }
 :is(.landing, .landing-acesso) .landing-btn-ouro:hover, .landing-conta:hover { background: var(--color-primary-hover); }
 .landing-btn-menor { min-height: 44px; padding: .45rem .8rem; }
+@media (max-width: 360px) {
+  .landing-agendar { flex: none; }
+  .landing-agendar-complemento { display: none; }
+}
 .landing-acoes { @apply flex flex-wrap justify-center; gap: .85rem; margin-top: 2rem; }
 
 .landing-hero {

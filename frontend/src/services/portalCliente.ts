@@ -16,6 +16,11 @@ export const redefinirSenhaCliente = async (solicitacao_id: string, codigo: stri
   (await apiPortal.post<{ mensagem: string }>('/portal-clientes/redefinir', { solicitacao_id, codigo, senha })).data;
 export const entrarCliente = async (email: string, senha: string) => { await apiPortal.post('/portal-clientes/login', { email, senha }); };
 export const perfilCliente = async (signal?: AbortSignal) => (await apiPortal.get<PerfilCliente>('/portal-clientes/me', { signal })).data;
+export const atualizarDadosCliente = async (dados: Pick<PerfilCliente, 'nome' | 'telefone'>) =>
+  (await apiPortal.patch<PerfilCliente>('/portal-clientes/me', dados)).data;
+export const alterarSenhaCliente = async (senha_atual: string, nova_senha: string) => {
+  await apiPortal.post('/portal-clientes/senha', { senha_atual, nova_senha });
+};
 export const sairCliente = async () => { await apiPortal.post('/portal-clientes/logout'); };
 export const solicitarTrocaEmail = async (email_novo: string) =>
   (await apiPortal.post<PedidoCodigo>('/portal-clientes/troca-email', { email_novo })).data;

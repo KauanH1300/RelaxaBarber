@@ -529,3 +529,6 @@
   padding: 0;
   border: 0;
 }
+.agenda-busca-codigo { display: flex; align-items: end; flex-wrap: wrap; gap: 8px; margin-block: 10px; }
+.agenda-busca-codigo label { display: grid; gap: 4px; }
+.agenda-busca-codigo input { min-height: 40px; width: 13ch; padding: 6px 8px; border: 1px solid #8887; border-radius: 6px; }

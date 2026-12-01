@@ -218,3 +218,40 @@ def logout(db, token):
     with transacao_escrita(db):
         if token and len(token) <= 128:
             db.execute(delete(Sessao).where(Sessao.token_hash == segredo('sessao', token)))
+
+
+def _cliente_autenticado_para_edicao(db, token):
+    perfil = autenticar(db, token)
+    cliente = db.scalar(select(Cliente).where(Cliente.id == perfil.id)
+                        .with_for_update().execution_options(populate_existing=True))
+    sessao = db.scalar(select(Sessao).where(Sessao.token_hash == segredo('sessao', token))
+                       .with_for_update().execution_options(populate_existing=True))
+    autenticar(db, token)
+    return cliente, sessao
+
+
+def atualizar_dados(db, dados, token):
+    with transacao_escrita(db):
+        cliente, _ = _cliente_autenticado_para_edicao(db, token)
+        cliente.nome = dados.nome
+        cliente.telefone = dados.telefone
+        db.flush()
+        return PerfilPortal.model_validate(cliente)
+
+
+def alterar_senha(db, dados, token, ip):
+    erro = None
+    with transacao_escrita(db):
+        cliente, sessao = _cliente_autenticado_para_edicao(db, token)
+        if not (_bucket(db, 'troca-senha:ip:' + ip, 30, 900)
+                and _bucket(db, 'troca-senha:cliente:' + str(cliente.id), 10, 900)):
+            erro = PortalFalha(429, 'Muitas tentativas. Aguarde antes de tentar novamente.')
+        elif not verificar_senha(dados.senha_atual, cliente.senha_hash):
+            erro = PortalFalha(422, 'A senha atual está incorreta.')
+        else:
+            conta = db.get(Conta, cliente.id)
+            cliente.senha_hash = hash_senha(dados.nova_senha)
+            conta.versao += 1
+            sessao.versao = conta.versao
+    if erro:
+        raise erro
