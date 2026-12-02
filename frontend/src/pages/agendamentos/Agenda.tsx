@@ -505,7 +505,7 @@ const trocarStatus = async (item: Agendamento, motivoFalta?: string) => {
               </button>;
             })}
           </div>)}
-          {linhaAgora && <div className="agenda-linha-agora" style={{ gridColumn: '1 / -1', gridRow: 2, marginBlockStart: posicaoGrade(agoraEmMinutos) }}>
+          {linhaAgora && <div className="agenda-linha-agora" style={{ insetBlockStart: posicaoGrade(agoraEmMinutos) }}>
             <span>Agora {horaAtual}</span>
           </div>}
         </div>
