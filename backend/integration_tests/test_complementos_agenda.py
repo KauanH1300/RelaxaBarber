@@ -64,7 +64,9 @@ def test_bloqueios_isolados_autorizacao_disponibilidade_e_revogacao(api, pg, age
     assert code == 200 and '09:00' not in slots['horarios'] and '09:30' in slots['horarios']
     with Session(agenda['engine']) as db:
         publico = listar_horarios(db, s['service'], date.fromisoformat(data_bloqueio), s['user'], s['filial'])
-        assert publico['horarios'] == slots['horarios']
+        assert '09:00' not in publico['horarios'] and '09:30' in publico['horarios']
+        assert {hora for hora in publico['horarios'] if hora.endswith((':00', ':30'))} == {
+            hora for hora in slots['horarios'] if hora.endswith((':00', ':30'))}
         assert set(publico['recomendados']) <= set(publico['horarios'])
         assert 'motivo' not in publico
     remover = path + '/' + item['id']
@@ -76,6 +78,21 @@ def test_bloqueios_isolados_autorizacao_disponibilidade_e_revogacao(api, pg, age
         for role in ('anon', 'authenticated', 'service_role'):
             assert not conn.scalar(text("SELECT has_table_privilege(:role,'public.bloqueios_agenda','SELECT')"), {'role': role})
         assert not conn.scalar(text("SELECT has_column_privilege('relaxabarber_runtime','public.bloqueios_agenda','motivo','UPDATE')"))
+
+
+def test_disponibilidade_interna_inclui_fim_de_reserva_fora_da_grade(api, duas_filiais):
+    s = duas_filiais
+    dados = payload(s, s['filial']).model_dump(mode='json') | {'duracao_min': 37}
+    codigo, reserva = requisitar(api, '/agendamentos', s['admin'], method='POST', dados=dados)
+    assert codigo == 201 and reserva['hora_fim'] == '09:37:00'
+
+    rota = f"/filiais/{s['filial']}/barbeiros/{s['user']}/disponibilidade"
+    for incluir_fins in (False, True):
+        codigo, slots = requisitar(api, rota, s['admin'], data=dados['data'], duracao=30,
+                                   incluir_fins=str(incluir_fins).lower())
+        assert codigo == 200
+        assert ('09:37' in slots['horarios']) is incluir_fins
+        assert '09:30' not in slots['horarios']
 
 
 def test_bloqueio_confere_e_repete_operacoes_sem_duplicar(api, pg, duas_filiais):
