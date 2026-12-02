@@ -4,6 +4,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter, Outlet, Routes, Route } from 'react-router-dom';
 import { carregarTs } from './helpers/carregarTs.mjs';
+import { comCsrfEquipe } from './helpers/csrfEquipe.mjs';
 
 globalThis.localStorage = { getItem: () => null };
 globalThis.window = new EventTarget();
@@ -20,7 +21,7 @@ test('editor explica todos por padrao e nao permite salvar antes da consulta',()
   assert.ok(!html.includes('<form'));assert.ok(html.includes('Aguardando consulta'));
 });
 test('contrato de excecoes explicitas e isolado por filial e barbeiro',async()=>{
-  const calls=[];api.defaults.adapter=async config=>{calls.push(config);return {status:200,data:{servicos:[],restricoes:[]},config};};
+  const calls=[];api.defaults.adapter=comCsrfEquipe(async config=>{calls.push(config);return {status:200,data:{servicos:[],restricoes:[]},config};});
   await service.consultarRestricoesServicos('filial','barbeiro');
   await service.salvarRestricoesServicos('filial','barbeiro',['corte']);
   await service.salvarRestricoesServicos('outra','barbeiro',[]);
@@ -59,7 +60,7 @@ test('rota administrativa nega perfis sem permissão antes de consultar filiais'
 });
 test('contratos de cadastro, edição e vínculos usam APIs reais sem campos privados', async () => {
   const calls = [];
-  api.defaults.adapter = async config => { calls.push(config); return { data: [], status: 200, statusText: 'OK', headers: {}, config }; };
+  api.defaults.adapter = comCsrfEquipe(async config => { calls.push(config); return { data: [], status: 200, statusText: 'OK', headers: {}, config }; });
   const dados = { nome: 'Pessoa', email: 'pessoa@example.com', telefone: null, perfil: 'recepcao', ativo: true };
   await service.listarFuncionarios(); await service.cadastrarFuncionario(dados, 'senha-ficticia', ['filial']);
   await service.atualizarFuncionario('pessoa', dados); await service.listarVinculos('filial'); await service.definirVinculo('filial', 'pessoa', false);

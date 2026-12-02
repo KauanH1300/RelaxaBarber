@@ -4,17 +4,19 @@ import axios from 'axios';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { carregarTs } from './helpers/carregarTs.mjs';
+import { comCsrfEquipe } from './helpers/csrfEquipe.mjs';
 
 globalThis.localStorage = { getItem: () => 'jwt-horarios' };
 globalThis.window = new EventTarget();
 const h = await carregarTs('services/horarios.ts');
+const { obterToken, iniciarSessao } = await carregarTs('services/sessao.ts');
 const { default: api } = await carregarTs('services/api.ts');
 const contexto = await carregarTs('services/filialAtiva.ts');
 const { SemanaExpediente } = await carregarTs('pages/horarios/SemanaExpediente.tsx');
 const admin = { perfil: 'admin', ativo: true };
 const semana = () => h.semanaInicial().map((d) => ({ ...d, hora_inicio: '08:00', hora_fim: '18:00' }));
 const resposta = (dias = semana()) => ({ filial_id: 'filial-a', configurado: true, dias });
-function iniciar() { contexto.mudarContexto('jwt-horarios', 'filial-a'); }
+function iniciar() { iniciarSessao(); contexto.mudarContexto(obterToken(), 'filial-a'); }
 
 test('semana não configurada mantém sete dias em branco, sem supor fechamento', () => {
   const dias = h.diasDaResposta({ filial_id: 'filial-a', configurado: false, dias: [] });
@@ -57,10 +59,10 @@ test('somente ADMIN ativo pode editar e salvar; outros perfis não enviam requis
 });
 test('GET e PUT usam rota, token e payload reais, sem filial_id no corpo', async () => {
   iniciar(); const requests = [];
-  api.defaults.adapter = async (config) => { requests.push(config); return { config, status: 200, headers: {}, data: resposta() }; };
+  api.defaults.adapter = comCsrfEquipe(async (config) => { requests.push(config); return { config, status: 200, headers: {}, data: resposta() }; });
   await h.consultarHorarios('filial-a'); await h.salvarHorarios('filial-a', semana(), admin);
   assert.equal(requests[0].url, '/filiais/filial-a/horarios');
-  assert.equal(requests[1].method, 'put'); assert.equal(requests[1].headers.Authorization, 'Bearer jwt-horarios');
+  assert.equal(requests[1].method, 'put'); assert.equal(requests[1].headers.get('X-Equipe-CSRF'), 'csrf-fixture');
   assert.deepEqual(JSON.parse(requests[1].data), { dias: semana() });
 });
 test('validação local e contexto incorreto impedem envio', async () => {
@@ -74,14 +76,14 @@ test('resposta tardia de outra filial é descartada', async () => {
   const waiting = new Promise((r) => { started = r; });
   api.defaults.adapter = (config) => new Promise((resolve) => { release = () => resolve({ config, status: 200, headers: {}, data: resposta() }); started(); });
   const request = h.consultarHorarios('filial-a'); await waiting;
-  contexto.mudarContexto('jwt-horarios', 'filial-b'); release();
+  contexto.mudarContexto(obterToken(), 'filial-b'); release();
   await assert.rejects(request, axios.isCancel);
 });
 for (const status of [401, 403, 404, 409, 422]) {
   test(`erro HTTP ${status} é propagado e apresentado`, async () => {
     iniciar();
     const error = new axios.AxiosError('erro', undefined, { url: '/filiais/filial-a/horarios' }, undefined, { status, data: {}, headers: {} });
-    api.defaults.adapter = async () => { throw error; };
+    api.defaults.adapter = comCsrfEquipe(async () => { throw error; });
     await assert.rejects(h.salvarHorarios('filial-a', semana(), admin), (e) => e === error);
     assert.match(h.erroHorarios(error), { 401: /Sessão expirada/, 403: /Sem permissão/, 404: /Filial não encontrada/, 409: /conflita/, 422: /Revise os sete/ }[status]);
   });
