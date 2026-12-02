@@ -90,7 +90,7 @@ button.agenda-controle, .agenda-alertas-estoque > summary { cursor: pointer; }
   overflow: auto; max-height: clamp(230px, calc(100dvh - 175px), 900px); border: 1px solid var(--agenda-borda);
   border-radius: 12px; background: var(--agenda-fundo); scrollbar-color: #76663a transparent;
 }
-.agenda-grade { --agenda-passo: 48px; display: grid; }
+.agenda-grade { --agenda-passo: 48px; display: grid; position: relative; }
 .agenda-grade-cabecalho, .agenda-grade-profissional, .agenda-hora { border-inline-end: 1px solid var(--agenda-borda); }
 .agenda-grade-cabecalho {
   position: sticky; top: 0; z-index: 4; background: var(--agenda-painel); border-bottom: 1px solid var(--agenda-borda);
@@ -165,7 +165,7 @@ button.agenda-controle, .agenda-alertas-estoque > summary { cursor: pointer; }
 }
 .agenda-reserva small { color: var(--agenda-suave); font-variant-numeric: tabular-nums; }
 .agenda-status { display: inline-block; width: fit-content; border-radius: 999px; padding: 2px 7px; color: var(--agenda-status-cor); background: #ffffff0c; font-size: .7rem; font-weight: 700; }
-.agenda-linha-agora { position: relative; z-index: 3; align-self: start; height: 0; border-top: 1px solid #f38e9b; pointer-events: none; }
+.agenda-linha-agora { position: absolute; grid-column: 1 / -1; grid-row: 2 / 3; inset-inline: 0; z-index: 3; height: 0; border-top: 1px solid #f38e9b; pointer-events: none; }
 .agenda-linha-agora span { position: sticky; left: 0; display: inline-block; transform: translateY(-50%); color: #261118; background: #f38e9b; padding: 2px 5px; border-radius: 4px; font-size: .65rem; font-weight: 700; }
 .agenda-detalhes {
   position: fixed; z-index: 75; inset: 0 0 0 auto; width: min(100%, 420px);
