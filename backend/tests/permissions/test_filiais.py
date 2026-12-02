@@ -2,7 +2,7 @@
 from conftest import versao_agendamento
 import asyncio
 import json
-from datetime import date
+from datetime import date, datetime, timezone
 from types import SimpleNamespace
 from urllib.parse import urlsplit
 from uuid import UUID
@@ -13,7 +13,8 @@ from sqlalchemy import select, text
 
 
 @pytest.fixture
-def unidades(memory_session, models, schemas):
+def unidades(memory_session, models, schemas, monkeypatch):
+    from app.services import comissoes
     from app.services.agendamento import criar_agendamento
     db = memory_session
     empresa = models.Empresa(nome='RelaxaBarber')
@@ -22,6 +23,7 @@ def unidades(memory_session, models, schemas):
     users = {}
     for role in ('admin', 'recepcao', 'barbeiro_chefe', 'barbeiro', 'itinerante', 'outro'):
         users[role] = models.Usuario(nome=role, email=f'{role}@example.test', senha_hash='ficticio', perfil=role if role not in ('itinerante','outro') else 'barbeiro')
+    users['admin'].email_confirmado_em = datetime(2026, 1, 1, tzinfo=timezone.utc)
     client = models.Cliente(nome='Cliente global', telefone='000001')
     service = models.Servico(nome='Corte', preco=30, tempo_estimado=30, comissao_padrao=10)
     db.add_all([empresa,a,b,client,service,*users.values()])
@@ -35,8 +37,11 @@ def unidades(memory_session, models, schemas):
             filial_id=filial.id if filial else None, data=date(2099,1,1), hora_inicio=hora,
             servicos=[{'servico_id':service.id}], **changes)
     bookings = {}
-    for role,filial,hora in [('barbeiro',a,'09:00'),('barbeiro_chefe',a,'09:00'),('itinerante',a,'09:00'),('outro',b,'09:00'),('itinerante',b,'10:00')]:
-        bookings[(role,filial.nome)] = criar_agendamento(payload(role,filial,hora),db,users['admin'])
+    with monkeypatch.context() as fixture:
+        # SQLite não gera a coluna Identity usada pelo histórico de comissões no PostgreSQL.
+        fixture.setattr(comissoes, 'registrar', lambda *args: None)
+        for role,filial,hora in [('barbeiro',a,'09:00'),('barbeiro_chefe',a,'09:00'),('itinerante',a,'09:00'),('outro',b,'09:00'),('itinerante',b,'10:00')]:
+            bookings[(role,filial.nome)] = criar_agendamento(payload(role,filial,hora),db,users['admin'])
     return SimpleNamespace(db=db,a=a,b=b,users=users,client=client,service=service,payload=payload,bookings=bookings)
 
 

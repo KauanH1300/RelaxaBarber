@@ -58,10 +58,25 @@ test('card sem itens não inventa serviços', () => {
   assert.match(render(CardComanda, { comanda: { ...comanda, itens: [], total: '0.00' }, aoDetalhar() {} }), /Nenhum item registrado/);
 });
 
+test('card resume quatro itens e mantém saldo separado do total', () => {
+  const itens = Array.from({ length: 6 }, (_, i) => ({ ...comanda.itens[0], id: String(i), descricao: `Item ${i + 1}` }));
+  const atual = { ...comanda, itens, saldo_financeiro: '7.10', status_apresentacao: 'pagamento_pendente' };
+  const html = render(CardComanda, { comanda: atual, aoDetalhar() {} });
+  assert.match(html, /Item 4/);
+  assert.doesNotMatch(html, /Item 5/);
+  assert.match(html, /\+2 itens nos detalhes/);
+  assert.match(html, /Saldo pendente: R\$\s*7,10/);
+  assert.match(html, /Total dos itens<\/span><strong>R\$\s*25,00/);
+  assert.doesNotMatch(render(CardComanda, { comanda: { ...atual, status_apresentacao: 'restrito' }, aoDetalhar() {} }), /7,10/);
+});
+
 test('indicadores usam agregado financeiro verificado do servidor', () => {
-  const dados = { contagens: { aberta: 9, pendente: 2, fechada: 7, cancelada: 1 }, valor_abertas: '1200.50', pagamentos_disponiveis: true, abertas_verificadas:9, fechadas_periodo:7, aguardando_pagamento:2 };
+  const dados = { contagens: { aberta: 9, pendente: 2, fechada: 7, cancelada: 1 }, valor_abertas: '1200.50', recebido_no_periodo: '425.75', pagamentos_disponiveis: true, abertas_verificadas:9, fechadas_periodo:7, aguardando_pagamento:2 };
   const html = render(Indicadores, { dados, carregando: false });
-  for (const text of ['>9<', '>7<', '1.200,50', '>2<', 'Quitação comprovada']) assert.ok(html.includes(text), text);
+  assert.deepEqual([...html.matchAll(/<h2>([^<]+)<\/h2>/g)].map(match => match[1]), [
+    'Comandas abertas', 'Aguardando pagamento', 'Saldo a receber', 'Recebido no período',
+  ]);
+  for (const text of ['>9<', '>2<', '1.200,50', '425,75']) assert.ok(html.includes(text), text);
   const loading = render(Indicadores, { dados: null, carregando: true });
   assert.match(loading, /aria-busy="true"/);
   assert.ok(loading.includes('—') && !loading.includes('>0<'));
@@ -145,7 +160,8 @@ test('detalhe mantém pessoas no cabeçalho sem repetição nem aviso longo', ()
   assert.ok(!html.includes('Consulte o financeiro verificado.'));
   assert.equal(html.split('Unidade A').length - 1, 1);
   assert.ok(!html.includes('America/Recife'));
-  assert.ok(html.includes('aria-label="Status do atendimento"'));
+  assert.match(html, /<dt>Atendimento<\/dt><dd>Concluído<\/dd>/);
+  assert.match(html, /<th scope="col">Descrição<\/th><th scope="col">Qtd\.<\/th><th scope="col">Valor<\/th>/);
   const principal = html.split('<details class="comanda-identificadores">')[0];
   for (const campo of ['Estado operacional histórico', 'Fechamento operacional histórico', 'Fechamento financeiro comprovado', 'Pagamento não verificado']) assert.ok(!principal.includes(campo), campo);
   assert.ok(html.includes('<summary>Histórico e identificação</summary>'));

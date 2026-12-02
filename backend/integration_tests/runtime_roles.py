@@ -33,7 +33,7 @@ def conceder_runtime_legado(engine):
         'servicos': 'nome, preco, tempo_estimado, comissao_padrao, ativo, atualizado_em',
         'agendamentos': 'status, cancelado_em, cancelado_por, motivo_cancelamento, atualizado_em, data, hora_inicio, hora_fim, barbeiro_id, '
                         'falta_registrada_em, falta_registrada_por, falta_motivo, observacoes',
-        'comandas': 'status, data_abertura, data_fechamento, updated_at, versao_itens, valor_total, desconto_tipo, desconto_valor',
+        'comandas': 'status, data_abertura, data_fechamento, updated_at, versao_itens, valor_total, desconto_tipo, desconto_valor, cliente_id',
         'itens_comanda': 'quantidade, servico_id, descricao, preco_unitario, ativo, desconto_tipo, desconto_valor',
     }
     with engine.begin() as conn:

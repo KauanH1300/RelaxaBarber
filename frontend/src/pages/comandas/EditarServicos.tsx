@@ -1,3 +1,5 @@
+import { RegistroHistorico } from './ComponentesComanda';
+import { SeletorOpcoes } from '../portal/SeletoresReagendamento';
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import type { Comanda } from '../../services/comandas';
@@ -54,7 +56,7 @@ export function EditarServicos({ comanda, bloqueado, aoBloqueio, aoAtualizar }: 
   }
   function cancelar() { setItemId(''); setPrevisualizacao(null); setConferido(false); setErro(''); }
   async function preparar(event: FormEvent) {
-    event.preventDefault(); if (trava.current || desabilitado || !permitido || !alvo) return;
+    event.preventDefault(); if (trava.current || desabilitado || !permitido || !alvo || (acao === 'substituir' && !servico)) return;
     trava.current = true; setOcupado(true); setErro('');
     const payload: Ajuste = { acao, versao: comanda.versao_itens ?? 0, motivo: motivo.trim(), ...(acao !== 'remover' ? { quantidade: Number(quantidade) } : {}), ...(acao === 'substituir' ? { servico_id: servico } : {}) };
     try {
@@ -96,10 +98,12 @@ export function EditarServicos({ comanda, bloqueado, aoBloqueio, aoAtualizar }: 
     {itemId && !pendente && !previsualizacao && <form onSubmit={preparar}><fieldset disabled={desabilitado || !permitido}>
       <legend>{acao === 'remover' ? 'Remover serviço' : acao === 'substituir' ? 'Substituir serviço' : 'Editar quantidade'}: {alvo?.descricao}</legend>
       {acao !== 'remover' && <label>Nova quantidade<input required type="number" min="1" max="999" step="1" value={quantidade} onChange={e => setQuantidade(e.target.value)} /></label>}
-      {acao === 'substituir' && <label>Novo serviço<select required value={servico} onChange={e => setServico(e.target.value)}><option value="">Selecione</option>{catalogo.map(s => <option key={s.id} value={s.id}>{s.nome} · {moeda(String(s.preco))}</option>)}</select></label>}
+      {acao === 'substituir' && <SeletorOpcoes rotulo="Novo serviço" selecionado={servico} alterar={setServico} painelFixo
+        desabilitado={desabilitado || !permitido}
+        opcoes={[{ id: '', nome: 'Selecione um serviço' }, ...catalogo.map(s => ({ id: s.id, nome: `${s.nome} · ${moeda(String(s.preco))}` }))]} />}
       <p>{acao === 'quantidade' ? 'O preço unitário histórico será preservado e os benefícios serão recalculados.' : acao === 'substituir' ? 'O preço do novo serviço será validado pelo catálogo. Ao trocar de serviço, o benefício individual anterior será removido.' : 'O serviço será removido do total, preservando seu histórico. O desconto geral será recalculado.'}</p>
       <label>Motivo do ajuste<textarea required maxLength={1000} value={motivo} onChange={e => setMotivo(e.target.value)} /></label>
-      <button type="submit">Consultar prévia do ajuste</button>
+      <button type="submit" disabled={acao === 'substituir' && !servico}>Consultar prévia do ajuste</button>
     </fieldset><button type="button" disabled={ocupado} onClick={cancelar}>Cancelar ajuste</button></form>}
     {previsualizacao && !pendente && <div role="group" aria-label="Revisão do ajuste">
       <p>{previsualizacao.previa.anterior.descricao} → {previsualizacao.previa.posterior.ativo === false ? 'Removido' : previsualizacao.previa.posterior.descricao}</p>
@@ -108,9 +112,9 @@ export function EditarServicos({ comanda, bloqueado, aoBloqueio, aoAtualizar }: 
       <button type="button" disabled={desabilitado || !permitido || (previsualizacao.previa.exige_fechamento && !conferido)} onClick={() => void enviar({ itemId, chave: crypto.randomUUID(), payload: { ...previsualizacao.payload, conferencia: previsualizacao.previa.conferencia, confirmar_fechamento: previsualizacao.previa.exige_fechamento && conferido } })}>{previsualizacao.previa.exige_fechamento ? 'Confirmar ajuste e fechamento' : 'Confirmar ajuste'}</button>
       <button type="button" disabled={ocupado} onClick={cancelar}>Cancelar ajuste</button>
     </div>}
-    {consultaPermitida && <details><summary>Histórico de ajustes dos serviços</summary>{erroHistorico && <><p role="alert">{erroHistorico}</p><button onClick={() => setRevisao(n => n + 1)}>Atualizar histórico de ajustes</button></>}
+    {consultaPermitida && <RegistroHistorico><details><summary>Histórico de ajustes dos serviços</summary>{erroHistorico && <><p role="alert">{erroHistorico}</p><button onClick={() => setRevisao(n => n + 1)}>Atualizar histórico de ajustes</button></>}
       {!erroHistorico && !historico.length && <p>Nenhum ajuste registrado.</p>}
       <ol>{historico.map(h => <li key={h.chave_idempotencia}>{instanteRecife(h.registrado_em)} · Responsável: {h.registrado_por} · {h.motivo}<p>{h.anterior.descricao}: {h.anterior.quantidade} × {moeda(h.anterior.preco_unitario)} → {h.posterior.ativo === false ? 'Removido' : `${h.posterior.descricao}: ${h.posterior.quantidade} × ${moeda(h.posterior.preco_unitario)}`}. Total: {moeda(h.total_anterior)} → {moeda(h.total)}.{h.fechado ? ' Fechamento financeiro confirmado, sem novo pagamento.' : ''}</p></li>)}</ol>
-    </details>}
+    </details></RegistroHistorico>}
   </section>;
 }

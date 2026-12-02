@@ -1,12 +1,13 @@
+import { InclusaoProdutoDetalhe } from './InclusaoProdutoDetalhe';
 import { useEffect, useRef, useState } from 'react';
 import api from '../../services/api';
 import { useUsuario } from '../../services/usuario';
 import { erroFinanceiro } from '../../services/financeiro';
 import type { ResumoFinanceiro } from '../../services/financeiro';
-import { moeda } from '../../services/comandas';
 import type { Comanda } from '../../services/comandas';
 import { confirmacaoProduto, enviar, lerPendente, versaoProdutoDesatualizada } from '../../services/operacaoProduto';
 import type { Operacao } from '../../services/operacaoProduto';
+import { AcoesProdutoDetalhe, ListaItensDetalhe, RegistroHistorico } from './ComponentesComanda';
 
 type Produto = { id: string; nome: string; saldo: string; preco_venda: string | null; ativo: boolean; venda: boolean };
 type Movimento = { item_id: string; acao: string; quantidade: number; saldo: string };
@@ -29,6 +30,7 @@ export function ProdutosAgendados({ comanda, bloqueado, aoBloqueio, aoAtualizar 
   const [revisao, setRevisao] = useState(0);
   const [erro, setErro] = useState(inicial.erro);
   const [sucesso, setSucesso] = useState('');
+  const [inclusaoAberta, setInclusaoAberta] = useState(false);
   const trava = useRef(false);
   useEffect(() => { aoBloqueio(ocupado || !!pendente || !!inicial.erro); }, [ocupado, pendente, inicial.erro, aoBloqueio]);
   useEffect(() => {
@@ -42,7 +44,7 @@ export function ProdutosAgendados({ comanda, bloqueado, aoBloqueio, aoAtualizar 
     ]).then(([estoque, resumo, movimentos, equipe]) => { if (!controller.signal.aborted) { setProdutos(estoque.data.filter(p => p.ativo && p.venda)); setConsulta({ comanda, financeiro: resumo.data }); setHistorico(movimentos.data); setProfissionais(equipe.data); } }).catch(() => { if (!controller.signal.aborted) { setConsulta(null); setErro('Não foi possível consultar produtos e financeiro.'); } });
     return () => controller.abort();
   }, [comanda, gestor, revisao]);
-  if (!gestor) return null;
+  if (!gestor) return <ListaItensDetalhe comanda={comanda} />;
   const movimentado = !!financeiro && (financeiro.historico.pagamentos.length > 0 || financeiro.historico.estornos.length > 0);
   const travado = bloqueado || ocupado || !!pendente || !!inicial.erro || !financeiro || financeiro.situacao !== 'aberto' || comanda.status !== 'aberta' || comanda.atendimento.status === 'cancelado' || movimentado;
   async function executar(op: Operacao) {
@@ -57,17 +59,21 @@ export function ProdutosAgendados({ comanda, bloqueado, aoBloqueio, aoAtualizar 
     finally { trava.current = false; setOcupado(false); }
   }
   function nova(metodo: Operacao['metodo'], caminho: string, dados?: unknown) { if (!travado) void executar({ chave: crypto.randomUUID(), metodo, caminho, versao: comanda.versao_itens, ...(dados === undefined ? {} : { dados }) }); }
-  return <section className="comanda-adicionar-servico avulsa-painel" aria-label="Produtos da comanda"><h4>Produtos</h4>
+  return <section className="comanda-adicionar-servico avulsa-painel comanda-pdv-produtos" aria-label="Produtos da comanda">
     {ocupado && <p role="status">Confirmando alteração de produto…</p>}{sucesso && <p role="status">{sucesso}</p>}
     {erro && <p role="alert">{erro}</p>}{movimentado && <p>Produtos bloqueados após pagamento. Estorno financeiro não devolve estoque.</p>}
     {pendente && <aside role="status"><p>Há uma operação aguardando confirmação.</p><button disabled={ocupado} onClick={() => void executar(pendente)}>Recuperar operação</button></aside>}
-    <form onSubmit={e => { e.preventDefault(); nova('post', `/comandas/${comanda.id}/produtos`, { produto_id: produto, quantidade, profissional_id: profissional || null }); }}>
-      <label>Produto<select required value={produto} disabled={travado} onChange={e => setProduto(e.target.value)}><option value="">Selecione</option>{produtos.map(p => <option key={p.id} value={p.id}>{p.nome} · disponível {p.saldo} · {p.preco_venda ? moeda(p.preco_venda) : 'sem preço'}</option>)}</select></label>
-      <label>Quantidade<input type="number" min="1" max="999" required value={quantidade} disabled={travado} onChange={e => setQuantidade(Number(e.target.value))} /></label>
-      <label>Profissional para comissão<select value={profissional} disabled={travado} onChange={e => setProfissional(e.target.value)}><option value="">Nenhum · sem comissão</option>{profissionais.map(p => <option key={p.id} value={p.id}>{p.nome}</option>)}</select></label>
-      <button type="submit" disabled={travado || !produto}>Adicionar produto</button>
-    </form>
-    <ul>{comanda.itens.filter(i => i.tipo === 'produto' && i.ativo !== false && i.produto_id).map(i => <li key={i.id}>{i.descricao} · {i.quantidade} × {moeda(i.preco_unitario)} <button disabled={travado || i.quantidade <= 1} aria-label={`Diminuir ${i.descricao}`} onClick={() => nova('put', `/comandas/${comanda.id}/produtos/${i.id}`, { quantidade: i.quantidade - 1 })}>−</button><button disabled={travado || i.quantidade >= 999} aria-label={`Aumentar ${i.descricao}`} onClick={() => nova('put', `/comandas/${comanda.id}/produtos/${i.id}`, { quantidade: i.quantidade + 1 })}>+</button><button disabled={travado} onClick={() => nova('delete', `/comandas/${comanda.id}/produtos/${i.id}`)}>Remover</button></li>)}</ul>
-    <details><summary>Histórico de produtos</summary><ol>{historico.map((h, i) => <li key={`${h.item_id}-${i}`}>{h.acao} · quantidade {h.quantidade} · saldo {h.saldo}</li>)}</ol></details>
+    <ListaItensDetalhe comanda={comanda}
+      adicionar={<button type="button" aria-expanded={inclusaoAberta} disabled={travado}
+        onClick={() => setInclusaoAberta(aberta => !aberta)}>{inclusaoAberta ? 'Fechar inclusão' : 'Adicionar produto'}</button>}
+      inclusao={inclusaoAberta && <InclusaoProdutoDetalhe produtos={produtos} profissionais={profissionais}
+        produto={produto} quantidade={quantidade} profissional={profissional} bloqueado={travado}
+        selecionarProduto={setProduto} atualizarQuantidade={setQuantidade} selecionarProfissional={setProfissional}
+        aoCancelar={() => setInclusaoAberta(false)}
+        aoAdicionar={() => nova('post', `/comandas/${comanda.id}/produtos`, { produto_id: produto, quantidade, profissional_id: profissional || null })} />}
+      acoes={item => item.tipo === 'produto' && item.ativo !== false && item.produto_id && <AcoesProdutoDetalhe item={item} bloqueado={travado}
+        ajustar={quantidade => nova('put', `/comandas/${comanda.id}/produtos/${item.id}`, { quantidade })}
+        remover={() => nova('delete', `/comandas/${comanda.id}/produtos/${item.id}`)} />} />
+    <RegistroHistorico><details><summary>Histórico de produtos</summary><ol>{historico.map((h, i) => <li key={`${h.item_id}-${i}`}>{h.acao} · quantidade {h.quantidade} · saldo {h.saldo}</li>)}</ol></details></RegistroHistorico>
   </section>;
 }

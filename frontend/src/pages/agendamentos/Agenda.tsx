@@ -1,6 +1,6 @@
 import { useLocation, useNavigate } from 'react-router-dom';
 import { SeletorOpcoes, SeletorDataReagendamento } from '../portal/SeletoresReagendamento';
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
 import type { CSSProperties } from 'react';
 import api from '../../services/api';
 import { contextoAtual, contextoValido } from '../../services/filialAtiva';
@@ -107,6 +107,9 @@ export function Agenda() {
   const [filtroStatus, setFiltroStatus] = useState('');
   const incluirCancelados = filtroStatus === 'cancelado' || filtroStatus === 'todos-com-cancelados';
   const botaoSelecionado = useRef<HTMLButtonElement>(null);
+  const gradeRolavel = useRef<HTMLDivElement>(null);
+  const indicadorAgora = useRef<HTMLDivElement>(null);
+  const rolagemInicialFeita = useRef(false);
   useEffect(() => {
     const timer = window.setInterval(() => setAgora(new Date()), 30_000);
     return () => window.clearInterval(timer);
@@ -220,7 +223,7 @@ useEffect(() => {
     const { signal } = controller;
     const elegiveis = profissionaisParaCriacao({ id: usuario.id, perfil: usuario.perfil }, barbeiros);
     void Promise.allSettled(elegiveis.map(async p =>
-      [p.id, await consultarHorariosAgenda(filialId, p.id, dia, 1, signal)] as const
+      [p.id, await consultarHorariosAgenda(filialId, p.id, dia, 1, signal, true)] as const
     )).then(resultados => {
       if (signal.aborted) return;
       setConsultaGrade({
@@ -264,17 +267,25 @@ useEffect(() => {
   const unidade = filiais.find(f => f.id === filialId)?.nome ?? 'Unidade atual';
 
   const colunas = profissionaisVisiveis.map(p => {
-    const eventos: EventoGrade[] = [
+    const ocupados: EventoGrade[] = [
       ...visiveis.filter(a => a.barbeiroId === p.id).map((item): EventoGrade => ({
         tipo: 'reserva', item, inicio: minutoAgenda(item.horarioCompleto), fim: minutoAgenda(item.terminoCompleto),
       })),
       ...bloqueiosAtuais.filter(b => b.barbeiro_id === p.id).map((item): EventoGrade => ({
         tipo: 'bloqueio', item, inicio: minutoAgenda(item.hora_inicio), fim: minutoAgenda(item.hora_fim),
       })),
-      ...(horariosLivres?.[p.id] ?? []).filter(hora => dia > diaAtual || (dia === diaAtual && minutoAgenda(hora) > agoraEmMinutos))
-        .map((hora): EventoGrade => ({ tipo: 'livre', hora, inicio: minutoAgenda(hora), fim: minutoAgenda(hora) + intervaloGrade })),
     ];
-    return { ...p, eventos: posicionarEventos(eventos) };
+    const limites = ocupados.filter(evento => evento.tipo === 'bloqueio' ||
+      (evento.tipo === 'reserva' && !['cancelado', 'nao_compareceu'].includes(evento.item.status)));
+    const livres = (horariosLivres?.[p.id] ?? []).flatMap((hora): EventoGrade[] => {
+      const inicio = minutoAgenda(hora);
+      if (dia < diaAtual || (dia === diaAtual && inicio <= agoraEmMinutos)) return [];
+      if (limites.some(evento => evento.inicio <= inicio && evento.fim > inicio)) return [];
+      const proximaMarcacao = (Math.floor(inicio / intervaloGrade) + 1) * intervaloGrade;
+      const fim = Math.min(proximaMarcacao, ...limites.filter(evento => evento.inicio > inicio).map(evento => evento.inicio));
+      return [{ tipo: 'livre', hora, inicio, fim }];
+    });
+    return { ...p, eventos: posicionarEventos([...ocupados, ...livres]) };
   });
   const eventos = colunas.flatMap(p => p.eventos.map(({ evento }) => evento));
   const inicioGrade = Math.floor(Math.min(8 * 60, ...eventos.map(e => e.inicio)) / intervaloGrade) * intervaloGrade;
@@ -282,6 +293,17 @@ useEffect(() => {
   const marcacoes = Array.from({ length: (fimGrade - inicioGrade) / intervaloGrade }, (_, i) => inicioGrade + i * intervaloGrade);
   const linhaAgora = !codigoBuscado && dia === diaAtual && agoraEmMinutos >= inicioGrade && agoraEmMinutos < fimGrade;
   const posicaoGrade = (minuto: number) => `calc(var(--agenda-passo) * ${(minuto - inicioGrade) / intervaloGrade})`;
+
+  useLayoutEffect(() => {
+    const grade = gradeRolavel.current;
+    const indicador = indicadorAgora.current;
+    if (rolagemInicialFeita.current || carregandoAgenda || !grade || !indicador) return;
+    const cabecalho = grade.querySelector('.agenda-grade-cabecalho');
+    const alturaCabecalho = cabecalho?.getBoundingClientRect().height ?? 0;
+    const distancia = indicador.getBoundingClientRect().top - grade.getBoundingClientRect().top;
+    grade.scrollTop += distancia - alturaCabecalho - 24;
+    rolagemInicialFeita.current = true;
+  }, [carregandoAgenda, colunas.length, linhaAgora, inicioGrade]);
 
   function abrirNovoHorario(barbeiroId?: string, hora?: string) {
     navegar('/agendamentos/novo', { state: { dia, filialId, barbeiroId, hora } });
@@ -444,7 +466,7 @@ const trocarStatus = async (item: Agendamento, motivoFalta?: string) => {
       {!carregandoAgenda && !erroAgenda && !visiveis.length && <p className="agenda-mensagem" role="status">
         {codigoBuscado ? 'Nenhum agendamento encontrado para este código na unidade atual.' : 'Nenhum agendamento para os filtros selecionados.'}
       </p>}
-      {!!colunas.length && <div className="agenda-grade-scroll" tabIndex={0} role="region" aria-label="Grade de agendamentos por horário e profissional">
+      {!!colunas.length && <div ref={gradeRolavel} className="agenda-grade-scroll" tabIndex={0} role="region" aria-label="Grade de agendamentos por horário e profissional">
         <div className="agenda-grade" style={{ gridTemplateColumns: `4.25rem repeat(${colunas.length}, minmax(11rem, 17rem))` }}>
           <div className="agenda-grade-cabecalho agenda-hora">Horário</div>
           {colunas.map(p => <div className="agenda-grade-cabecalho" key={p.id}>
@@ -465,10 +487,10 @@ const trocarStatus = async (item: Agendamento, motivoFalta?: string) => {
                 inlineSize: `calc(${largura}% - 6px)`,
               };
               if (evento.tipo === 'livre') return <button type="button" key={evento.hora} className="agenda-horario-livre" style={estilo}
+                data-curto={duracao < 10 || undefined}
+                title={`Novo agendamento às ${evento.hora}`}
                 aria-label={`Disponível, ${p.nome}, ${evento.hora}. Novo agendamento`}
-                onClick={() => abrirNovoHorario(p.id, evento.hora)}>
-                <Icone nome="add_circle" /><span>Disponível</span>
-              </button>;
+                onClick={() => abrirNovoHorario(p.id, evento.hora)} />;
               if (evento.tipo === 'bloqueio') {
                 const b = evento.item;
                 const intervalo = `${b.hora_inicio.slice(0, 5)}–${b.hora_fim.slice(0, 5)}`;
@@ -505,7 +527,7 @@ const trocarStatus = async (item: Agendamento, motivoFalta?: string) => {
               </button>;
             })}
           </div>)}
-          {linhaAgora && <div className="agenda-linha-agora" style={{ insetBlockStart: posicaoGrade(agoraEmMinutos) }}>
+          {linhaAgora && <div ref={indicadorAgora} className="agenda-linha-agora" style={{ insetBlockStart: posicaoGrade(agoraEmMinutos) }}>
             <span>Agora {horaAtual}</span>
           </div>}
         </div>

@@ -29,7 +29,10 @@ export async function enviar(storage: string, filial: string, operacao: Operacao
   } catch (erro) {
     const status = (erro as { response?: { status?: number } })?.response?.status;
     const codigo = (erro as { response?: { data?: { detail?: { codigo?: string } } } })?.response?.data?.detail?.codigo;
-    if ((!anterior || codigo === 'versao_itens_desatualizada') && status && status >= 400 && status < 500 &&
+    const dadosAbertura = operacao.dados as { produto?: unknown; produtos?: unknown } | undefined;
+    const aberturaAntigaSemVenda = operacao.caminho === '/comandas/avulsas' &&
+      !dadosAbertura?.produto && !dadosAbertura?.produtos && status === 422 && codigo === 'entrada_financeira_invalida';
+    if ((!anterior || aberturaAntigaSemVenda || codigo === 'versao_itens_desatualizada') && status && status >= 400 && status < 500 &&
       status !== 408 && status !== 429 && codigo !== 'conflito_idempotencia' && JSON.stringify(lerPendente(storage)) === JSON.stringify(operacao)) localStorage.removeItem(storage);
     throw erro;
   }

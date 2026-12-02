@@ -111,6 +111,7 @@ class IndicadoresComanda(BaseModel):
     abertas_verificadas: int = 0
     aguardando_pagamento: int = 0
     fechadas_periodo: int = 0
+    recebido_no_periodo: Decimal
     escopo_financeiro: Literal['filial', 'proprias'] = 'proprias'
 
 

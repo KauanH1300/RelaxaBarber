@@ -14,12 +14,15 @@ const initialItem=()=>({id:item,tipo:'servico',servico_id:id,descricao:'Serviço
 const state=()=>({itens:empty?[]:[initialItem()],desconto_tipo:generalType,desconto_valor:generalValue,total_bruto:empty?'0.00':'30.00',desconto_itens:empty?'0.00':String((30-Number(itemTotal)).toFixed(2)),subtotal:itemTotal,desconto_geral:(Number(itemTotal)-Number(total)).toFixed(2),total});
 const detail=()=>({id,filial_id:unit,agendamento_id:id,cliente_id:id,barbeiro_id:user,status:closed?'fechada':'aberta',versao_itens:version,desconto_tipo:generalType,desconto_valor:generalValue,data_abertura:'2026-11-17T10:00:00Z',data_fechamento:closed?'2026-11-17T12:00:00Z':null,itens:state().itens,total,status_apresentacao:closed?'fechada':total===received?'aguardando_fechamento':'aberta',cliente:{id,nome:'Cliente fictício'},profissional:{id:user,nome:'Profissional fictício'},filial:{id:unit,nome:'Unidade fictícia'},atendimento:{id,data:new Intl.DateTimeFormat('en-CA',{timeZone:'America/Recife'}).format(new Date()),hora_inicio:'10:00:00',hora_fim:'10:30:00',status:'em_atendimento'},descontos:state()});
 const server=createServer(async(req,res)=>{
- res.setHeader('Access-Control-Allow-Origin','*');res.setHeader('Access-Control-Allow-Headers','Authorization, Content-Type, Idempotency-Key');
+ res.setHeader('Access-Control-Allow-Origin','http://127.0.0.1:5179');
+ res.setHeader('Access-Control-Allow-Credentials','true');
+ res.setHeader('Access-Control-Allow-Headers','Authorization, Content-Type, Idempotency-Key, X-Equipe-CSRF');
  if(req.method==='OPTIONS')return res.writeHead(204).end();
  const url=new URL(req.url,'http://localhost');let raw='';for await(const chunk of req)raw+=chunk;const body=raw?JSON.parse(raw):null;
  requests.push({method:req.method,path:url.pathname,body,key:req.headers['idempotency-key']});
  const reply=(code,data)=>{res.writeHead(code,{'Content-Type':'application/json'});res.end(JSON.stringify(data));};
  if(url.pathname==='/auth/me')return reply(200,{id:user,nome:'Operador fictício',email:'fixture@example.com',perfil:role,ativo:true});
+ if(url.pathname==='/auth/csrf')return reply(200,{csrf:'fixture'});
  if(url.pathname==='/filiais')return reply(200,[{id:unit,nome:'Unidade fictícia',fuso_horario:'America/Recife'}]);
  if(url.pathname==='/usuarios/barbeiros')return reply(200,[{id:user,nome:'Profissional fictício'}]);
  if(url.pathname==='/comandas/painel')return reply(200,{itens:[detail()],total:1,pagina:1,tamanho:6,indicadores:{contagens:{aberta:closed?0:1,fechada:closed?1:0,pendente:0,cancelada:0},valor_abertas:closed?'0.00':total,pagamentos_disponiveis:true}});
@@ -66,39 +69,50 @@ try{
   await cmd('browsingContext.navigate',{context,url:'http://127.0.0.1:5179/comandas',wait:'complete'});
   await wait(()=>ev(`!!document.querySelector('.comanda-card footer button')`),'Card');await ev(`document.querySelector('.comanda-card footer button').click()`);
   await wait(()=>ev(`!!document.querySelector('${section}')`),'Beneficios');
+  await ev(`[...document.querySelectorAll('.pdv-acao-contextual > button')].find(b=>b.textContent.trim()==='Descontos e cortesias')?.click()`);
  }
+ const escolher=async (rotulo,opcao)=>{
+  await ev(`[...document.querySelectorAll('${section} button[aria-expanded][aria-labelledby]')].find(b=>document.getElementById(b.getAttribute('aria-labelledby').split(' ')[0]).textContent.trim()===${JSON.stringify(rotulo)}).click()`);
+  await wait(()=>ev(`[...document.querySelectorAll('.agenda-profissionais-opcoes button')].some(b=>b.textContent.trim()===${JSON.stringify(opcao)})`),opcao);
+  await ev(`[...document.querySelectorAll('.agenda-profissionais-opcoes button')].find(b=>b.textContent.trim()===${JSON.stringify(opcao)}).click()`);
+ };
+ const rotulos={valor:'Desconto em R$',percentual:'Desconto em %',cortesia:'Cortesia integral'};
+ const revisao='.pdv-revisao-beneficio';
+ const linhasHistorico=()=>ev(`[...document.querySelectorAll('.pdv-historicos details')].find(d=>d.querySelector('summary')?.textContent==='Histórico de benefícios e gratuidades')?.querySelectorAll('li').length`);
  async function preview(tipo,valor){
-  await button('Conceder ou alterar benefício');await set(`${section} select`,item);await set(`${section} label:nth-child(3) select`,tipo);
+  await button('Conceder ou alterar benefício');await escolher('Aplicar em','Serviço fictício');await escolher('Tipo de benefício',rotulos[tipo]);
   if(valor!==null)await set(`${section} input[type=number]`,valor);
   await set(`${section} textarea`,'Benefício fictício autorizado');await button('Consultar prévia do benefício');
-  await wait(()=>ev(`!!document.querySelector('${section} [aria-label="Revisão do benefício"]')`),'Previa');
+  await wait(()=>ev(`!!document.querySelector('${revisao}')`),'Previa');
  }
  await open();await preview('percentual','10');assert.equal(version,0);assert.ok(await ev(`document.querySelector('${section}').textContent.includes('27,00')`));
- await button('Cancelar benefício');assert.equal(version,0);
- await preview('percentual','10');await button('Confirmar benefício');await wait(()=>version===1,'Confirmacao');
- await wait(()=>ev(`document.querySelectorAll('${section} details li').length===1`),'Historico');assert.equal(total,'27.00');
+ await button('Cancelar revisão');assert.equal(version,0);
+ await preview('percentual','10');await button('Confirmar desconto');await wait(()=>version===1,'Confirmacao');
+ await wait(async()=>await linhasHistorico()===1,'Historico');assert.equal(total,'27.00');
  console.log('PASS Firefox: percentual, previa/cancelamento, confirmacao e historico');
  for(const [tipo,valor,expected] of [['valor','7','20.00'],['percentual','10','24.30']]){
-  const count=history.length;await button('Conceder ou alterar benefício');await set(`${section} label:nth-child(3) select`,tipo);await set(`${section} input[type=number]`,valor);await set(`${section} textarea`,'Desconto geral fictício');await button('Consultar prévia do benefício');
-  await wait(()=>ev(`!!document.querySelector('${section} [aria-label="Revisão do benefício"]')`),'Desconto geral');await button('Confirmar benefício');await wait(()=>history.length===count+1,'Aplicar geral');assert.equal(total,expected);
-  await wait(()=>ev(`document.querySelectorAll('${section} details li').length===${count+1}`),'Historico geral');assert.equal(requests.filter(r=>r.method==='POST'&&r.path.endsWith('/beneficios')).at(-1).body.acao,'comanda');
+  const count=history.length;await button('Conceder ou alterar benefício');await escolher('Tipo de benefício',rotulos[tipo]);await set(`${section} input[type=number]`,valor);await set(`${section} textarea`,'Desconto geral fictício');await button('Consultar prévia do benefício');
+  await wait(()=>ev(`!!document.querySelector('${revisao}')`),'Desconto geral');await button('Confirmar desconto');await wait(()=>history.length===count+1,'Aplicar geral');assert.equal(total,expected);
+  await wait(async()=>await linhasHistorico()===count+1,'Historico geral');assert.equal(requests.filter(r=>r.method==='POST'&&r.path.endsWith('/beneficios')).at(-1).body.acao,'comanda');
  }
  console.log('PASS Firefox: descontos gerais em R$ e percentual apos beneficio individual');
  total=itemTotal='30.00';received='10.00';version=0;history=[];type='nenhum';value='0.00';generalType='nenhum';generalValue='0.00';await open();
- await preview('valor','20');assert.ok(await ev(`[...document.querySelectorAll('${section} button')].find(b=>b.textContent==='Confirmar benefício e encerramento').disabled`));
- await button('Cancelar benefício');assert.equal(version,0);assert.equal(closed,false);
- await preview('valor','20');await ev(`document.querySelector('${section} input[type=checkbox]').click()`);await button('Confirmar benefício e encerramento');await wait(()=>closed,'OPCAO B');assert.equal(received,'10.00');assert.equal(history.length,1);
+ await preview('percentual','10');assert.ok(await ev(`document.querySelector('${revisao} .pdv-beneficio-saldo dd').textContent.includes('17,00')`));
+ await button('Cancelar revisão');
+ await preview('valor','20');assert.ok(await ev(`document.querySelector('${revisao} .comandas-botao-dourado').disabled`));
+ await button('Cancelar revisão');assert.equal(version,0);assert.equal(closed,false);
+ await preview('valor','20');await ev(`document.querySelector('${section} input[type=checkbox]').click()`);await button('Confirmar e fechar comanda');await wait(()=>closed,'OPCAO B');assert.equal(received,'10.00');assert.equal(history.length,1);
  console.log('PASS Firefox: OPCAO B exige confirmacao; cancelar nao persiste; confirmar encerra sem pagamento');
- total=itemTotal='30.00';received='0.00';version=0;closed=false;history=[];type='nenhum';value='0.00';await open();await preview('cortesia',null);await button('Confirmar benefício');await wait(()=>version===1,'Cortesia');assert.equal(closed,false);assert.equal(total,'0.00');
+ total=itemTotal='30.00';received='0.00';version=0;closed=false;history=[];type='nenhum';value='0.00';await open();await preview('cortesia',null);await button('Confirmar cortesia');await wait(()=>version===1,'Cortesia');assert.equal(closed,false);assert.equal(total,'0.00');
  await button('Encerrar comanda gratuita');await set(`${section} textarea`,'Encerramento gratuito fictício');await button('Consultar prévia do benefício');
  await wait(()=>ev(`!!document.querySelector('${section} input[type=checkbox]')`),'Confirmacao gratuidade');
- assert.ok(await ev(`[...document.querySelectorAll('${section} button')].find(b=>b.textContent==='Confirmar benefício e encerramento').disabled`));
- await ev(`document.querySelector('${section} input[type=checkbox]').click()`);await button('Confirmar benefício e encerramento');await wait(()=>closed,'Encerramento gratuito');assert.equal(history.length,2);assert.equal(received,'0.00');
+ assert.ok(await ev(`document.querySelector('${revisao} .comandas-botao-dourado').disabled`));
+ await ev(`document.querySelector('${section} input[type=checkbox]').click()`);await button('Confirmar encerramento');await wait(()=>closed,'Encerramento gratuito');assert.equal(history.length,2);assert.equal(received,'0.00');
  console.log('PASS Firefox: cortesia preserva preco; zero permanece aberto ate encerramento explicito');
  for(const perfil of ['barbeiro','barbeiro_chefe']){role=perfil;closed=false;total='30.00';await open();assert.equal(await ev(`document.querySelectorAll('${section} button').length`),0);}
  role='admin';empty=true;total='0.00';await open();assert.equal(await ev(`[...document.querySelectorAll('${section} button')].filter(b=>b.textContent==='Encerrar comanda gratuita').length`),0);
- assert.ok(requests.filter(r=>r.method==='POST').every(r=>r.path.includes('/beneficios')));
+ assert.ok(requests.filter(r=>r.method==='POST'&&r.path!=='/auth/csrf').every(r=>r.path.includes('/beneficios')));
  console.log('PASS Firefox: perfis sem concessao e comanda vazia sem encerramento');
  if(process.env.BENEFICIOS_SCREENSHOT_DIR){const x=await cmd('browsingContext.captureScreenshot',{context});await writeFile(join(process.env.BENEFICIOS_SCREENSHOT_DIR,'beneficios-firefox.png'),Buffer.from(x.data,'base64'));}
  await cmd('session.end');
-}finally{if(ws)ws.close();if(firefox)firefox.kill();if(vite)vite.kill();server.close();await rm(profile,{recursive:true,force:true});}
+}finally{if(ws)ws.close();if(firefox)firefox.kill();if(vite)vite.kill();server.close();await rm(profile,{recursive:true,force:true,maxRetries:10});}

@@ -58,6 +58,7 @@ function Seletor({ rotulo, valor, icone, desabilitado, compacto, painelFixo, chi
 
   return <div ref={raiz} className="agenda-seletor" data-compacto={compacto || undefined} onKeyDown={evento => {
     if (evento.key === 'Escape' && visivel) {
+      evento.preventDefault();
       evento.stopPropagation();
       fechar();
     }
@@ -102,18 +103,19 @@ export function SeletorProfissionalReagendamento({ selecionado, profissionais, d
     icone="person" desabilitado={desabilitado} alterar={alterar} />;
 }
 
-export function SeletorOpcoes({ rotulo, selecionado, opcoes, icone, compacto, desabilitado = false, alterar }: {
+export function SeletorOpcoes({ rotulo, selecionado, opcoes, icone, compacto, painelFixo, desabilitado = false, alterar }: {
   rotulo: string;
   selecionado?: string;
   opcoes: { id: string; nome: string }[];
   icone?: string;
   compacto?: boolean;
+  painelFixo?: boolean;
   desabilitado?: boolean;
   alterar: (id: string) => void;
 }) {
   const atual = opcoes.find(opcao => opcao.id === selecionado) ?? opcoes[0];
   return <Seletor rotulo={rotulo} valor={atual?.nome ?? 'Selecione uma opção'}
-    icone={icone} compacto={compacto} desabilitado={desabilitado}>
+    icone={icone} compacto={compacto} painelFixo={painelFixo} desabilitado={desabilitado}>
     <div className="agenda-profissionais-opcoes" role="group" aria-label={rotulo} onKeyDown={evento => {
       if (evento.key !== 'ArrowDown' && evento.key !== 'ArrowUp') return;
       evento.preventDefault();
@@ -151,7 +153,8 @@ function dataDoMes(mes: number, dia = 1) {
 function Calendario({ valor, minimo, maximo, hoje, limpar, escolherAno, alterar }: {
   valor: string; minimo: string; maximo: string; hoje: string; limpar: boolean; escolherAno?: boolean; alterar: (data: string) => void;
 }) {
-  const inicial = valor && valor >= minimo ? valor : hoje;
+  const referencia = valor || hoje;
+  const inicial = referencia < minimo ? minimo : referencia > maximo ? maximo : referencia;
   const [mes, setMes] = useState(() => mesDe(inicial));
   const [foco, setFoco] = useState(inicial);
   const grade = useRef<HTMLDivElement>(null);
@@ -218,7 +221,7 @@ function Calendario({ valor, minimo, maximo, hoje, limpar, escolherAno, alterar 
     </div>
     <div className="agenda-calendario-acoes">
       {limpar && <button type="button" disabled={!valor} data-fechar-seletor onClick={() => alterar('')}>Limpar</button>}
-      <button type="button" data-fechar-seletor onClick={() => alterar(hoje)}>Hoje</button>
+      <button type="button" disabled={hoje < minimo || hoje > maximo} data-fechar-seletor onClick={() => alterar(hoje)}>Hoje</button>
     </div>
   </div>;
 }
