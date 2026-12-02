@@ -58,7 +58,7 @@
 .cliente-card-topo .cliente-status { flex: none; }
 .cliente-codigo { display: block; margin-top: 5px; color: var(--cliente-secundario); }
 .cliente-codigo-copiavel { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
-.cliente-secao-titulo { margin-bottom: 10px; }
+.landing.cliente-area .cliente-secao-titulo { margin-bottom: 12px; }
 .cliente-card-topo, .cliente-card-acoes, .cliente-formulario-acoes, .agenda-operacoes {
   display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px;
 }
@@ -85,32 +85,49 @@
   border: 1px solid var(--cliente-borda); border-radius: 7px; color: var(--cliente-ouro);
 }
 .cliente-voltar { margin-bottom: 12px; }
-.cliente-filtro {
+.agenda-operacoes .cliente-acao-cancelar { color: #e4aba6; border-color: #b16e695e; }
+.agenda-operacoes .cliente-acao-cancelar:hover:not(:disabled) { background: #b16e6914; border-color: #b16e6996; }
+.cliente-filtro .agenda-seletor {
   display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: center;
   gap: 10px; width: min(100%, 290px); margin-bottom: 10px;
 }
-.cliente-area .cliente-filtro select { width: 100%; min-width: 0; }
 .cliente-area :is(input:not([type="radio"]), select) {
   width: 100%; max-width: 100%; min-height: 43px; padding: 8px 10px; color: inherit;
   background: var(--cliente-controle); border: 1px solid var(--cliente-borda); border-radius: 7px; color-scheme: dark;
 }
-.cliente-formulario { max-width: 680px; }
+.cliente-formulario { max-width: 540px; }
 .cliente-formulario fieldset, .agenda-operacoes fieldset { display: grid; gap: 12px; min-width: 0; }
 .cliente-formulario legend { margin-bottom: 10px; font-weight: 700; }
-.cliente-formulario label, .agenda-operacoes > label { display: grid; gap: 5px; }
+.cliente-formulario label { display: grid; gap: 5px; min-width: 0; }
 .cliente-campo-email { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: end; }
 .cliente-formulario .recuperacao-input button { min-width: 42px; min-height: 44px; margin-inline-start: 4px; color: var(--cliente-ouro); }
 .cliente-formulario small { color: var(--cliente-secundario); }
 .cliente-formulario [role="alert"], .cliente-card [role="alert"] { color: #f4b7af; }
 .cliente-area button:disabled { opacity: .55; cursor: not-allowed; }
 .cliente-conteudo .landing-btn { min-height: 42px; padding: 7px 12px; font-size: .85rem; }
-.agenda-operacoes > :is(p, label, fieldset) { flex-basis: 100%; }
+.agenda-operacoes > :is(p, fieldset, .agenda-reagendamento-campos) { flex-basis: 100%; }
+.agenda-reagendamento-campos { display: grid; grid-template-columns: minmax(0, 290px) minmax(0, 220px); align-items: end; gap: 10px; }
 .cliente-card-acoes > .agenda-operacoes[data-modo="cancelar"] { display: contents; }
 .cliente-card-acoes > .agenda-operacoes[data-modo="cancelar"] > p { order: -1; flex: 0 0 100%; margin: 0; }
 .cliente-card-acoes > .agenda-operacoes[data-modo="cancelar"] > [role="alert"] { order: -2; }
-.agenda-horarios { display: flex; flex-wrap: wrap; gap: 8px; }
-.agenda-horarios label { padding: 6px 8px; background: var(--cliente-controle); border-radius: 6px; }
-.agenda-horarios input { margin-right: 5px; accent-color: var(--cliente-ouro); }
+.cliente-area .agenda-horarios {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 5rem), 1fr));
+  grid-auto-rows: 2.25rem;
+  gap: 8px;
+}
+.landing.cliente-area .agenda-turno h3 { margin: 0 0 6px; color: var(--cliente-ouro); font-size: .875rem; }
+.cliente-area .agenda-horarios label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  margin: 0;
+  background: var(--cliente-controle);
+  border-radius: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.cliente-area .agenda-horarios input { margin: 0; accent-color: var(--cliente-ouro); }
 
 @media (max-width: 760px) {
   .cliente-layout { grid-template-columns: minmax(0, 1fr); gap: 18px; }
@@ -119,6 +136,7 @@
   .cliente-nav-mobile { display: grid; gap: 5px; font-size: .875rem; }
 }
 @media (max-width: 430px) {
+  .agenda-reagendamento-campos { grid-template-columns: minmax(0, 1fr); }
   .landing-header .landing-header-row { gap: .4rem; }
   .landing-header .landing-header-row > div { gap: .35rem; }
   .landing-header .landing-header-row .landing-btn { max-width: 5.4rem; min-height: 44px; white-space: normal; line-height: 1.15; }

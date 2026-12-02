@@ -7,10 +7,13 @@ import type { MeuAgendamento } from '../../services/minhaAgenda';
 import { mensagemErro } from '../../services/erros';
 import { formatarDataAgendamento } from '../publico/datasAgendamento';
 import { AlterarAgendamento } from './AlterarAgendamento';
+import { SeletorOpcoes } from './SeletoresReagendamento';
 import type { ContextoCliente } from './LayoutCliente';
 
 const situacoes: Record<string, string> = { pendente: 'Pendente', aguardando: 'Aguardando', em_atendimento: 'Em atendimento',
   concluido: 'Concluído', cancelado: 'Cancelado', nao_compareceu: 'Não compareceu' };
+const opcoesSituacao = [{ id: 'todos', nome: 'Todas' }, { id: 'proximos', nome: 'Próximos' },
+  ...Object.entries(situacoes).map(([id, nome]) => ({ id, nome }))];
 const dinheiro = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 const ordem = (a: MeuAgendamento, b: MeuAgendamento) => (a.data + a.hora_inicio).localeCompare(b.data + b.hora_inicio);
 
@@ -114,10 +117,9 @@ export function ListaAgendamentosCliente() {
   return <>
     <Cabecalho titulo="Meus agendamentos" descricao="Consulte os horários e faça alterações quando disponíveis." acao={<NovoAgendamento />} />
     <EstadoAgenda carregando={!itens} erro={erro} tentar={tentar} />
-    {itens && <><label className="cliente-filtro"><span>Situação</span><select value={filtro} onChange={e => setFiltro(e.target.value)}>
-      <option value="todos">Todas</option><option value="proximos">Próximos</option>
-      {Object.entries(situacoes).map(([valor, nome]) => <option key={valor} value={valor}>{nome}</option>)}
-    </select></label>
+    {itens && <><div className="cliente-filtro">
+      <SeletorOpcoes rotulo="Situação" selecionado={filtro} opcoes={opcoesSituacao} alterar={setFiltro} />
+    </div>
       {lista?.length === 0 && <Vazio titulo="Nenhum agendamento encontrado" texto={filtro === 'todos' ? 'Seus agendamentos aparecerão aqui.' : 'Escolha outra situação para ampliar a lista.'} />}
       <div className="cliente-lista">{lista?.map(a => <Cartao key={a.id} a={a} mostrarCodigo>
         <VerDetalhes id={a.id} />
