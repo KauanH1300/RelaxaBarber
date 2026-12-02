@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { agruparHorariosPorTurno } from '../../services/horariosPorTurno';
 import { SimboloAgendamento } from './EstruturaAgendamento';
 import { dataSelecionavel, diaUTC, formatarDataAgendamento } from './datasAgendamento';
 import './selecaoHorarioAgendamento.css';
@@ -7,7 +8,6 @@ const diasPorPeriodo = 6;
 const ultimoDiaRepresentavel = '9999-12-31';
 const mesAno = new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 const diaSemana = new Intl.DateTimeFormat('pt-BR', { weekday: 'short', timeZone: 'UTC' });
-const turnos = ['Manhã', 'Tarde', 'Noite'];
 
 function somarDias(data: string, dias: number) {
   const dia = diaUTC(data);
@@ -30,11 +30,7 @@ export function SelecaoHorarioAgendamento({ hoje, data, hora, agenda, selecionar
   const fim = dias[dias.length - 1];
   const periodo = mesAno.formatRange(diaUTC(primeiroDia), diaUTC(fim));
   const semHorarios = agenda && !agenda.erro && !agenda.horarios.length;
-  const horariosPorTurno: string[][] = [[], [], []];
-  for (const horario of agenda?.horarios ?? []) {
-    const horas = Number(horario.slice(0, 2));
-    horariosPorTurno[horas < 12 ? 0 : horas < 18 ? 1 : 2].push(horario);
-  }
+  const horariosPorTurno = agruparHorariosPorTurno(agenda?.horarios ?? []);
 
   function escolherNoCalendario(valor: string) {
     if (!dataSelecionavel(valor, hoje)) return;
@@ -95,13 +91,15 @@ export function SelecaoHorarioAgendamento({ hoje, data, hora, agenda, selecionar
       {semHorarios && <p role="status">Nenhum horário disponível nesta data. Escolha outro dia ou profissional.</p>}
       {!!agenda?.horarios.length && <fieldset className="agendar-horarios">
         <legend className="publico-sr">Horários disponíveis</legend>
-        {horariosPorTurno.map((horarios, indice) => !!horarios.length && <div key={turnos[indice]} className="agendar-horarios-turno">
-          <h3>{turnos[indice]}</h3>
+        {horariosPorTurno.map(({ nome, horarios }) => <div key={nome} className="agendar-horarios-turno">
+          <h3>{nome}</h3>
           <div className="agendar-horarios-grade">
             {horarios.map(horario => <label key={horario} className="agendar-horario-card">
               <input className="publico-sr" type="radio" name="horario" checked={hora === horario} onChange={() => selecionarHora(horario)} />
               <strong>{horario}</strong>
-              {agenda.recomendados.includes(horario) && <small>Recomendado</small>}
+              {agenda.recomendados.includes(horario) && <small className="agendar-horario-recomendado">
+                <span aria-hidden="true">✦</span> Recomendado
+              </small>}
             </label>)}
           </div>
         </div>)}

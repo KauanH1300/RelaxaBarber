@@ -3,6 +3,7 @@ from decimal import Decimal
 from uuid import UUID
 from pydantic import BaseModel, ConfigDict, field_validator
 from app.schemas.reserva_publica import ProfissionalPublico
+from app.core.horarios import PASSO_AGENDA_PUBLICA
 
 
 class OperacaoAgendaCliente(BaseModel):
@@ -18,7 +19,7 @@ class RemarcarCliente(OperacaoAgendaCliente):
     @field_validator('hora_inicio')
     @classmethod
     def horario_local(cls, v):
-        if v.tzinfo is not None or v.second or v.microsecond or v.minute % 15:
+        if v.tzinfo is not None or v.second or v.microsecond or v.minute % PASSO_AGENDA_PUBLICA:
             raise ValueError('Selecione um horario local da lista')
         return v
 

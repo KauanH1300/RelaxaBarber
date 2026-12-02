@@ -16,6 +16,11 @@ def test_janelas_nao_atravessam_lacunas_e_priorizam_bordas():
     assert resultado[0]=='11:00' and set(resultado)=={'09:00','09:15','09:30','11:00'}
 
 
+def test_janela_publica_reune_horarios_consecutivos_com_passo_de_dez_minutos():
+    candidatos = ot.candidatos_da_disponibilidade('p', ['09:00', '09:10', '09:20', '09:40'], 30, passo=10)
+    assert [(c.janela_inicio, c.janela_fim) for c in candidatos] == [(540, 590)] * 3 + [(580, 610)]
+
+
 @pytest.mark.parametrize('processos',[1,2,4])
 def test_estrategias_equivalentes_e_deterministicas(processos):
     candidatos=amostra()

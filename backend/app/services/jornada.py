@@ -1,4 +1,5 @@
 from sqlalchemy import select, or_, and_, delete
+from app.core.horarios import PASSO_AGENDA_INTERNA, PASSO_AGENDA_PUBLICA
 from app.models import JornadaBarbeiro, Agendamento, PerfilEnum
 from app.schemas.jornada import JornadaUpdate
 from app.services import filiais, horarios_filial, bloqueios_agenda
@@ -92,7 +93,8 @@ def horarios_disponiveis(db, filial_id, barbeiro_id, data, duracao, ignorar_id=N
     minimo, maximo = janela_reserva(politica_portal, agora) if politica_portal is not None else (agora, None)
     inicio = datetime.combine(data, datetime.min.time())
     horarios = []
-    for minuto in range(0, 1440, 15):
+    passo = PASSO_AGENDA_PUBLICA if politica_portal is not None else PASSO_AGENDA_INTERNA
+    for minuto in range(0, 1440, passo):
         if minuto + duracao >= 1440:
             continue
         a = inicio + timedelta(minutes=minuto)
@@ -110,8 +112,9 @@ def candidatos_da_agenda(db, filial_id, profissionais, data, duracao, ignorar_id
     from app.services.otimizacao_agenda import candidatos_da_disponibilidade
 
     candidatos = []
+    passo = PASSO_AGENDA_PUBLICA if politica_portal is not None else PASSO_AGENDA_INTERNA
     for profissional in profissionais:
         horarios = horarios_disponiveis(db, filial_id, profissional.id, data, duracao,
                                         ignorar_id, politica_portal=politica_portal)['horarios']
-        candidatos.extend(candidatos_da_disponibilidade(str(profissional.id), horarios, duracao))
+        candidatos.extend(candidatos_da_disponibilidade(str(profissional.id), horarios, duracao, passo))
     return candidatos
