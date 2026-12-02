@@ -11,6 +11,7 @@ globalThis.window = new EventTarget();
 const service = await carregarTs('services/comandas.ts');
 const { default: api } = await carregarTs('services/api.ts');
 const contexto = await carregarTs('services/filialAtiva.ts');
+const { obterToken } = await carregarTs('services/sessao.ts');
 const operacoes = await carregarTs('services/operacaoProduto.ts');
 const { CardComanda, Indicadores } = await carregarTs('pages/comandas/ComponentesComanda.tsx');
 const { ConteudoDetalhe } = await carregarTs('pages/comandas/DetalheComanda.tsx');
@@ -25,12 +26,13 @@ const comanda = {
 };
 
 test('produto mantém chave, quantidade e versão quando a recuperação da escrita é recusada', async () => {
-  contexto.mudarContexto('jwt-ficticio', 'filial-a');
+  contexto.mudarContexto(obterToken(), 'filial-a');
   const op = { chave: '12345678-0000-4000-8000-123456789abc', metodo: 'post',
     caminho: `/comandas/${comanda.id}/produtos`, dados: { quantidade: 2 }, versao: 3 };
   const chamadas = [];
   const chave = 'operacao-teste';
   api.defaults.adapter = async config => {
+    if (config.url === '/auth/csrf') return { status: 200, data: { csrf: 'fixture' }, config };
     chamadas.push([config.headers.get('Idempotency-Key'), config.params.versao, config.data]);
     if (chamadas.length < 3) throw new axios.AxiosError('fixture', undefined, config, undefined, { status: chamadas.length === 1 ? 408 : 403 });
     return { status: 200, data: { id: 'produto' }, config };
@@ -120,7 +122,7 @@ test('intervalos da paginação incluem páginas finais e vazias', () => {
 });
 
 test('filtros e página são enviados ao servidor com filial autorizada', async () => {
-  contexto.mudarContexto('jwt-ficticio', 'filial-a');
+  contexto.mudarContexto(obterToken(), 'filial-a');
   api.defaults.adapter = async (config) => {
     assert.equal(config.url, '/comandas/painel');
     assert.deepEqual(config.params, { busca: 'cliente', profissional_id: 'profissional', data_inicio: '2099-01-01', data_fim: '2099-01-31', status_financeiro: 'aberta', pagina: 2, tamanho: 6, filial_id: 'filial-a' });
@@ -131,7 +133,7 @@ test('filtros e página são enviados ao servidor com filial autorizada', async 
 });
 
 test('detalhe usa UUID inteiro e descarta resposta antiga após troca de filial', async () => {
-  contexto.mudarContexto('jwt-ficticio', 'filial-a');
+  contexto.mudarContexto(obterToken(), 'filial-a');
   let liberar, iniciou;
   const pronto = new Promise((resolve) => { iniciou = resolve; });
   api.defaults.adapter = (config) => new Promise((resolve) => {
@@ -140,7 +142,7 @@ test('detalhe usa UUID inteiro e descarta resposta antiga após troca de filial'
   });
   const pending = service.detalharComanda(comanda.id);
   await pronto;
-  contexto.mudarContexto('jwt-ficticio', 'filial-b'); liberar();
+  contexto.mudarContexto(obterToken(), 'filial-b'); liberar();
   await assert.rejects(pending, axios.isCancel);
 });
 

@@ -12,6 +12,7 @@ globalThis.window = new EventTarget();
 const f = await carregarTs('services/financeiro.ts');
 const { default: api } = await carregarTs('services/api.ts');
 const contexto = await carregarTs('services/filialAtiva.ts');
+const { obterToken } = await carregarTs('services/sessao.ts');
 const { HistoricoComanda } = await carregarTs('pages/comandas/HistoricoComanda.tsx');
 const comanda = { id: 'comanda', filial_id: 'filial', barbeiro_id: 'barbeiro', status: 'fechada', atendimento: { status: 'concluido' } };
 const resumo = { situacao: 'aberto', total: '30.00', pagamentos: '10.00', estornos: '0.00', recebido_liquido: '10.00', saldo: '20.00' };
@@ -62,12 +63,13 @@ test('pendência é isolada por usuário, filial e comanda; limpa somente chave 
   memoria.delete(storage);
 });
 test('mocks: fechamento integral e retry preservam lista, chave, ordem e payload', async () => {
-  contexto.mudarContexto('token-teste', 'filial');
+  contexto.mudarContexto(obterToken(), 'filial');
   const chamadas = [];
   const registros = new Map();
   let recebimentos = 0;
   let perderResposta = true;
   api.defaults.adapter = async (config) => {
+    if (config.url === '/auth/csrf') return { status: 200, data: { csrf: 'fixture' }, config };
     chamadas.push({ url: config.url, body: config.data, chave: config.headers.get('Idempotency-Key') });
     const escopo = `${config.url}:${config.headers.get('Idempotency-Key')}`;
     if (!registros.has(escopo)) {
@@ -118,7 +120,7 @@ test('histórico associa múltiplos estornos e calcula limite líquido exato por
   assert.deepEqual(historico.pagamentos.map((p) => p.valor), ['10.50', '20.00']);
 });
 test('reabertura usa somente histórico persistido do GET, sem duplicar POSTs locais', async () => {
-  contexto.mudarContexto('token-teste', 'filial');
+  contexto.mudarContexto(obterToken(), 'filial');
   let consultas = 0;
   api.defaults.adapter = async (config) => {
     assert.equal(config.method, 'get');

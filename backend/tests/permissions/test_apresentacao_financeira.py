@@ -2,19 +2,10 @@
 from datetime import date, datetime, timezone
 from decimal import Decimal
 from uuid import uuid4
-from zoneinfo import ZoneInfo
 
 import pytest
 from sqlalchemy import select
 from test_filiais import unidades
-
-
-@pytest.fixture(autouse=True)
-def timezone_sqlite(memory_session):
-    def converter(fuso, instante):
-        if instante is not None:
-            return datetime.fromisoformat(instante).replace(tzinfo=timezone.utc).astimezone(ZoneInfo(fuso)).isoformat()
-    memory_session.connection().connection.driver_connection.create_function('timezone', 2, converter)
 
 
 def caso(s, models, *, legado=False, pago='0.00', fechado=False, inconsistente=False, recebido_em=None):

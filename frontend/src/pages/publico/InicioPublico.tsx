@@ -3,9 +3,11 @@ import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import fotoSobre from '../../assets/landing-sobre.jpg';
 import { Icone } from '../../components/Icone';
-import { NavegacaoInicio, secoesInicio } from './NavegacaoInicio';
+import { NavegacaoInicio } from './NavegacaoInicio';
+import { secoesInicio } from './secoesInicio';
 import { VitrineInicio } from './VitrineInicio';
-import { UnidadeInicio, useFiliaisInicio } from './UnidadeInicio';
+import { UnidadeInicio } from './UnidadeInicio';
+import { useFiliaisInicio } from './useFiliaisInicio';
 import { useCatalogoPublico, precoPublico } from './useCatalogoPublico';
 import './inicioPublico.css';
 

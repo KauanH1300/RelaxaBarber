@@ -3,7 +3,7 @@ import { MarcaEstabelecimento } from '../../components/MarcaEstabelecimento';
 import { estabelecimento, software } from '../../config/identidade';
 import type { FilialPublica } from '../../services/agendamentoPublico';
 import { ContatoInicio, HorariosInicio } from './ContatoInicio';
-import { secoesInicio } from './NavegacaoInicio';
+import { secoesInicio } from './secoesInicio';
 
 export function RodapeInicio({ filial, prefixo = '' }: { filial?: FilialPublica | null; prefixo?: string }) {
   return <footer className="landing-footer">

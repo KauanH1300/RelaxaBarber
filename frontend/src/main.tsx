@@ -1,7 +1,7 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { RecuperarSenhaEquipe } from './pages/auth/RecuperarSenhaEquipe';
-import { BrowserRouter, Routes, Route, Link, Navigate, useLocation } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Link, Navigate } from 'react-router-dom';
 import App from './pages/auth/Login';
 import { ListaServicos } from './pages/servicos/ListaServicos';
 import { FormServico } from './pages/servicos/FormServico';
@@ -27,10 +27,7 @@ import { DadosCliente, SegurancaCliente } from './pages/portal/PaginasPerfilClie
 import { Repasses } from './pages/repasses/Repasses';
 import { Gerencial } from './pages/gerencial/GerencialLazy';
 
-function RedirecionarVitrine() {
-  const { search } = useLocation();
-  return <Navigate replace to={{ pathname: '/', search, hash: '#vitrine' }} />;
-}
+import { RedirecionarVitrine } from './pages/publico/RedirecionarVitrine';
 
 const indisponivel = <main><p>Funcionalidade ainda indisponível.</p><Link to="/login">Voltar ao login</Link></main>;
 
