@@ -38,6 +38,42 @@ body {
 button, input, select, textarea {
   font-family: inherit;
 }
+input[type="checkbox"] {
+  appearance: none;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  box-sizing: border-box;
+  min-inline-size: 16px;
+  max-inline-size: 16px;
+  min-block-size: 16px;
+  max-block-size: 16px;
+  padding: 0;
+  border: 1px solid #8b8067;
+  border-radius: 4px;
+  background: var(--color-surface-container-lowest);
+  vertical-align: middle;
+  cursor: pointer;
+}
+input[type="checkbox"]:hover:not(:disabled) { border-color: var(--color-primary); }
+input[type="checkbox"]:checked {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+}
+input[type="checkbox"]:checked::after {
+  content: '';
+  width: 8px;
+  height: 5px;
+  border: solid var(--color-on-primary);
+  border-width: 0 0 2px 2px;
+  transform: translateY(-1px) rotate(-45deg);
+}
+input[type="checkbox"]:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+input[type="checkbox"]:disabled { opacity: .55; cursor: not-allowed; }
+@media (forced-colors: active) {
+  input[type="checkbox"] { appearance: auto; }
+  input[type="checkbox"]:checked::after { content: none; }
+}
 #root {
   min-height: 100vh;
   width: 100%; 

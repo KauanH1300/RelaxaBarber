@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import { chaveRascunhoCliente, clienteParaDados, consultarCliente, conferirCadastroCliente, dadosClienteAlterados, dadosClienteVazios, dadosRascunhoAlterados, LIMITE_PREFERENCIAS, erroCliente, lerRascunhoCliente, prepararCliente, salvarCliente, serializarRascunhoCliente } from '../../services/clientes';
 import type { Cliente, DadosCliente } from '../../services/clientes';
 import { contextoAtual, contextoValido } from '../../services/filialAtiva';
@@ -8,6 +9,20 @@ import { useProtecaoCliente } from './useProtecaoCliente';
 import { useConferencia } from '../../services/useConferencia';
 import { buscarCoincidencias } from '../../services/clientes';
 import type { CoincidenciaTelefone } from '../../services/clientes';
+import { Icone } from '../../components/Icone';
+import { SeletorDataReagendamento } from '../portal/SeletoresReagendamento';
+
+function mascararTelefone(valor: string) {
+  if (!/^[\d\s()+-]*$/.test(valor)) return valor;
+  const limpo = valor.trimStart();
+  if (limpo.startsWith('+') && !limpo.startsWith('+55')) return valor;
+  const digitos = limpo.replace(/\D/g, '');
+  const internacional = limpo.startsWith('+55') || /^55\d{10,11}$/.test(digitos);
+  const nacional = internacional ? digitos.slice(2) : digitos;
+  if (nacional.length < 3 || nacional.length > 11) return valor;
+  const corte = nacional.length === 11 ? 7 : 6;
+  return `${internacional ? '+55 ' : ''}(${nacional.slice(0, 2)}) ${nacional.slice(2, corte)}${nacional.length > corte ? '-' + nacional.slice(corte) : ''}`;
+}
 
 function Coincidencias({ telefone, filialId, ignorarId, selecionar }: {
   telefone: string; filialId: string; ignorarId?: string; selecionar: (id: string) => void;
@@ -36,9 +51,10 @@ function Coincidencias({ telefone, filialId, ignorarId, selecionar }: {
   </section>;
 }
 
-export function FormCliente({ id, usuarioId, habilitado = true, aoCancelar, aoSalvar, aoSelecionar }: {
+export function FormCliente({ id, usuarioId, habilitado = true, rapido = false, aoCancelar, aoSalvar, aoSelecionar }: {
   id?: string; usuarioId: string; habilitado?: boolean; aoCancelar: () => void; aoSalvar: (cliente: Cliente) => void;
   aoSelecionar?: (id: string) => void;
+  rapido?: boolean;
 }) {
   const [contexto] = useState(contextoAtual);
   const chave = chaveRascunhoCliente(usuarioId, contexto.filialId ?? '', id);
@@ -143,8 +159,50 @@ export function FormCliente({ id, usuarioId, habilitado = true, aoCancelar, aoSa
   }
   const telefoneBusca = dados.telefone.trim();
   const podeBuscar = /^[0-9+().\s-]+$/.test(telefoneBusca) && telefoneBusca.replace(/[^0-9]/g, '').length >= 10;
-  return <form className="cliente-form" onSubmit={enviar} aria-labelledby={tituloId} aria-busy={carregando || salvando}>
-    <h2 id={tituloId}>{id ? 'Editar cliente' : 'Novo cliente'}</h2>
+  const campo = (rotulo: string, icone: string, controle: ReactNode, classe?: string) => <label className={classe}>
+    {rotulo}
+    {rapido ? <span className="cliente-rapido-campo"><Icone nome={icone} />{controle}</span> : controle}
+  </label>;
+  const contato = <>
+    {campo('Nome *', 'person', <input ref={nomeInput} name="nome" autoComplete="name" required maxLength={150}
+      placeholder={rapido ? 'Nome completo' : undefined} value={dados.nome} onChange={e => alterar({ ...dados, nome: e.target.value })} />)}
+    {campo('Telefone *', 'chat', <input name="telefone" type="tel" autoComplete="tel" required maxLength={20}
+      placeholder={rapido ? '(00) 00000-0000' : undefined} value={dados.telefone}
+      onChange={e => alterar({ ...dados, telefone: rapido ? mascararTelefone(e.target.value) : e.target.value })} />)}
+    {aoSelecionar && contexto.filialId && habilitado && !carregando && !erroCarga && !incerto && !salvando &&
+      telefoneBusca !== base.telefone.trim() && podeBuscar &&
+      <Coincidencias key={telefoneBusca} telefone={telefoneBusca} filialId={contexto.filialId}
+        ignorarId={id} selecionar={clienteId => sair(() => aoSelecionar(clienteId))} />}
+  </>;
+  const complementar = <>
+    {campo(rapido ? 'E-mail' : 'E-mail (opcional)', 'mail', <input name="email" type="email" autoComplete="email" maxLength={254}
+      placeholder={rapido ? 'nome@exemplo.com' : undefined} value={dados.email} onChange={e => alterar({ ...dados, email: e.target.value })} />)}
+    {rapido ? <div className="cliente-rapido-nascimento"><span>Data de nascimento</span>
+      <SeletorDataReagendamento rotulo="Data de nascimento" valor={dados.data_nascimento} minimo="0001-01-01" hoje={diaLocal()} maximo={diaLocal()}
+        compacto painelFixo escolherAno alterar={data_nascimento => alterar({ ...dados, data_nascimento })} />
+    </div> : campo('Data de nascimento (opcional)', 'calendar_today',
+      <input name="data_nascimento" type="date" max={diaLocal()} value={dados.data_nascimento}
+        onChange={e => alterar({ ...dados, data_nascimento: e.target.value })} />)}
+    {campo(rapido ? 'Observações e preferências' : 'Observações e preferências (opcional)', 'edit',
+      <textarea name="preferencias" rows={rapido ? 2 : 4} maxLength={LIMITE_PREFERENCIAS} value={dados.preferencias}
+        placeholder={rapido ? 'Preferências do cliente' : undefined} onChange={e => alterar({ ...dados, preferencias: e.target.value })} />,
+      rapido ? 'cliente-rapido-preferencias' : undefined)}
+  </>;
+  const titulo = id ? 'Editar cliente' : 'Novo cliente';
+  const botaoSalvar = <button type="submit" disabled={!habilitado || carregando || !!erroCarga || salvando || incerto || (!!id && !pendente)}>
+      {salvando ? 'Salvando...' : rapido ? 'Cadastrar e selecionar' : 'Salvar cliente'}
+    </button>;
+  const botaoCancelar = <button type="button" disabled={salvando || consultando}
+    onClick={() => sair(aoCancelar)}>{incerto ? 'Fechar e manter pendência' : 'Cancelar'}</button>;
+  const nota = <p className="cliente-nota">{rapido && <Icone nome="info" />}
+    <span>Rascunhos de contato expiram em até 8 horas nesta sessão. Data de nascimento e preferências são guardadas ao salvar o cadastro.</span>
+  </p>;
+  return <form className={rapido ? 'cliente-form cliente-rapido' : 'cliente-form'} onSubmit={enviar} aria-labelledby={tituloId} aria-busy={carregando || salvando}>
+    {rapido ? <header className="cliente-rapido-cabecalho"><span className="cliente-rapido-icone"><Icone nome="person_add" /></span><div>
+      <h2 id={tituloId}>Cadastrar cliente</h2><p>Cadastro rápido para agendamento</p>
+    </div><button type="button" className="cliente-rapido-fechar" aria-label="Fechar cadastro"
+      disabled={salvando || consultando} onClick={() => sair(aoCancelar)}><Icone nome="close" /></button></header> : <h2 id={tituloId}>{titulo}</h2>}
+    <div className={rapido ? 'cliente-rapido-corpo' : 'contents'}>
     {id && <p>O cadastro é compartilhado: alterações também aparecem nas outras unidades vinculadas.</p>}
     {aviso && <p role="status">{aviso}</p>}
     {incerto && <><p role="status">Há um salvamento a conferir. O resultado continua incerto.</p>
@@ -155,22 +213,16 @@ export function FormCliente({ id, usuarioId, habilitado = true, aoCancelar, aoSa
     {erroCarga && <><p role="alert">{erroCarga}</p><button type="button" onClick={() => { setCarregando(true); setErroCarga(''); setTentativa((n) => n + 1); }}>Tentar novamente</button></>}
     {erro && <p role="alert">{erro}</p>}
     <fieldset disabled={!habilitado || carregando || !!erroCarga || salvando || incerto}>
-      <label>Nome *<input ref={nomeInput} name="nome" autoComplete="name" required maxLength={150} value={dados.nome} onChange={(e) => alterar({ ...dados, nome: e.target.value })} /></label>
-      <label>Telefone *<input name="telefone" type="tel" autoComplete="tel" required maxLength={20} value={dados.telefone} onChange={(e) => alterar({ ...dados, telefone: e.target.value })} /></label>
-      {aoSelecionar && contexto.filialId && habilitado && !carregando && !erroCarga && !incerto && !salvando &&
-        telefoneBusca !== base.telefone.trim() && podeBuscar &&
-        <Coincidencias key={telefoneBusca} telefone={telefoneBusca} filialId={contexto.filialId}
-          ignorarId={id} selecionar={clienteId => sair(() => aoSelecionar(clienteId))} />}
-      <label>E-mail (opcional)<input name="email" type="email" autoComplete="email" maxLength={254} value={dados.email} onChange={(e) => alterar({ ...dados, email: e.target.value })} /></label>
-      <label>Data de nascimento (opcional)<input name="data_nascimento" type="date" max={diaLocal()} value={dados.data_nascimento} onChange={(e) => alterar({ ...dados, data_nascimento: e.target.value })} /></label>
-      <label>Observações e preferências (opcional)<textarea name="preferencias" rows={4} maxLength={LIMITE_PREFERENCIAS} value={dados.preferencias} onChange={(e) => alterar({ ...dados, preferencias: e.target.value })} /></label>
+      {rapido ? <>
+        <fieldset className="cliente-rapido-grupo"><legend>Informações de contato</legend>{contato}</fieldset>
+        <fieldset className="cliente-rapido-grupo cliente-rapido-complementar"><legend>Informações complementares <small>opcionais</small></legend>{complementar}</fieldset>
+      </> : <>{contato}{complementar}</>}
     </fieldset>
     {id && rascunho && !carregando && !erroCarga && <details><summary>Dados atuais no servidor</summary><dl><dt>Nome</dt><dd>{base.nome}</dd><dt>Telefone</dt><dd>{base.telefone}</dd><dt>E-mail</dt><dd>{base.email || 'Não informado'}</dd></dl></details>}
     {salvando && <p role="status">Salvando cliente...</p>}
-    <div className="clientes-acoes">
-      <button type="submit" disabled={!habilitado || carregando || !!erroCarga || salvando || incerto || (!!id && !pendente)}>{salvando ? 'Salvando...' : 'Salvar cliente'}</button>
-      <button type="button" disabled={salvando || consultando} onClick={() => sair(aoCancelar)}>{incerto ? 'Fechar e manter pendência' : 'Cancelar'}</button>
     </div>
-    <p className="cliente-nota">Rascunhos de contato expiram em até 8 horas nesta sessão. Data de nascimento e preferências são guardadas ao salvar o cadastro.</p>
+    {rapido ? <footer className="cliente-rapido-rodape">{nota}
+      <div className="clientes-acoes">{botaoCancelar}{botaoSalvar}</div>
+    </footer> : <><div className="clientes-acoes">{botaoSalvar}{botaoCancelar}</div>{nota}</>}
   </form>;
 }

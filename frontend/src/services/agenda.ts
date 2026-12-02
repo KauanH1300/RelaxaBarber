@@ -1,3 +1,5 @@
+import api from './api';
+
 export function dataLocal(data: Date): string {
   return `${data.getFullYear()}-${String(data.getMonth() + 1).padStart(2, '0')}-${String(data.getDate()).padStart(2, '0')}`;
 }
@@ -12,4 +14,25 @@ export function horariosAgenda(inicios: string[]): string[] {
     }
   }
   return [...minutos].sort((a, b) => a - b).map((valor) => `${String(Math.floor(valor / 60)).padStart(2, '0')}:${String(valor % 60).padStart(2, '0')}`);
+}
+export function minutoAgenda(hora: string): number {
+  const [h, m, s = 0] = hora.split(':').map(Number);
+  return h * 60 + m + s / 60;
+}
+
+export async function consultarHorariosAgenda(filialId: string, profissionalId: string, data: string, duracao: number, signal?: AbortSignal) {
+  const { data: resultado } = await api.get<{ horarios: string[] }>(
+    `/filiais/${filialId}/barbeiros/${profissionalId}/disponibilidade`,
+    { params: { data, duracao }, signal },
+  );
+  return resultado.horarios;
+}
+
+export const iniciaisAgenda = (nome: string) => nome.trim().split(/\s+/).slice(0, 2).map(parte => parte[0]).join('').toUpperCase();
+
+export function formatarTelefone(telefone: string) {
+  const digitos = telefone.replace(/\D/g, '');
+  const nacional = /^55\d{10,11}$/.test(digitos) ? digitos.slice(2) : digitos;
+  return /^(\d{2})(\d{4,5})(\d{4})$/.test(nacional)
+    ? nacional.replace(/^(\d{2})(\d{4,5})(\d{4})$/, '($1) $2-$3') : telefone;
 }

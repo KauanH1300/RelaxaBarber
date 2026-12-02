@@ -4,19 +4,42 @@ import { Icone } from '../../components/Icone';
 import { diaUTC, formatarDataAgendamento } from '../publico/datasAgendamento';
 import './seletoresReagendamento.css';
 
-function Seletor({ rotulo, valor, icone, desabilitado, children }: {
+function Seletor({ rotulo, valor, icone, desabilitado, compacto, painelFixo, children }: {
   rotulo: string;
   valor: string;
   icone?: string;
   desabilitado: boolean;
+  compacto?: boolean;
+  painelFixo?: boolean;
   children: ReactNode;
 }) {
   const id = useId();
   const [aberto, setAberto] = useState(false);
   const [acima, setAcima] = useState(false);
+  const [posicao, setPosicao] = useState<{ top?: number; bottom?: number; left: number; width: number; maxHeight: number }>();
   const raiz = useRef<HTMLDivElement>(null);
   const botao = useRef<HTMLButtonElement>(null);
   const visivel = aberto && !desabilitado;
+
+  useEffect(() => {
+    if (!visivel || !painelFixo) return;
+    function posicionar() {
+      const limites = botao.current?.getBoundingClientRect();
+      if (!limites) return;
+      const largura = Math.min(305, window.innerWidth - 16);
+      const subir = window.innerHeight - limites.bottom < 355 && limites.top > window.innerHeight - limites.bottom;
+      setPosicao({ width: largura, left: Math.max(8, Math.min(limites.left, window.innerWidth - largura - 8)),
+        maxHeight: Math.max(0, (subir ? limites.top : window.innerHeight - limites.bottom) - 12),
+        ...(subir ? { bottom: window.innerHeight - limites.top + 4 } : { top: limites.bottom + 4 }) });
+    }
+    posicionar();
+    window.addEventListener('resize', posicionar);
+    window.addEventListener('scroll', posicionar, true);
+    return () => {
+      window.removeEventListener('resize', posicionar);
+      window.removeEventListener('scroll', posicionar, true);
+    };
+  }, [visivel, painelFixo]);
 
   useEffect(() => {
     if (!visivel) return;
@@ -33,7 +56,7 @@ function Seletor({ rotulo, valor, icone, desabilitado, children }: {
     botao.current?.focus({ preventScroll: true });
   }
 
-  return <div ref={raiz} className="agenda-seletor" onKeyDown={evento => {
+  return <div ref={raiz} className="agenda-seletor" data-compacto={compacto || undefined} onKeyDown={evento => {
     if (evento.key === 'Escape' && visivel) {
       evento.stopPropagation();
       fechar();
@@ -41,7 +64,7 @@ function Seletor({ rotulo, valor, icone, desabilitado, children }: {
   }} onBlur={evento => {
     if (evento.relatedTarget && !evento.currentTarget.contains(evento.relatedTarget)) setAberto(false);
   }}>
-    <span id={id + '-rotulo'}>{rotulo}</span>
+    <span id={id + '-rotulo'} className={compacto ? 'acesso-sr' : undefined}>{rotulo}</span>
     <div className="agenda-seletor-ancora">
       <button ref={botao} type="button" className="agenda-seletor-controle" disabled={desabilitado}
         aria-labelledby={id + '-rotulo ' + id + '-valor'} aria-expanded={visivel}
@@ -57,6 +80,8 @@ function Seletor({ rotulo, valor, icone, desabilitado, children }: {
         <span className="agenda-seletor-seta"><Icone nome="chevron_right" /></span>
       </button>
       {visivel && <div className="agenda-seletor-painel" id={id + '-painel'} data-acima={acima || undefined}
+        data-fixo={painelFixo || undefined} style={painelFixo && posicao ? { ...posicao, right: 'auto', position: 'fixed',
+          top: posicao.top ?? 'auto', bottom: posicao.bottom ?? 'auto' } : undefined}
         onClick={evento => {
           if (evento.target instanceof Element && evento.target.closest('[data-fechar-seletor]')) fechar();
         }}>
@@ -77,17 +102,18 @@ export function SeletorProfissionalReagendamento({ selecionado, profissionais, d
     icone="person" desabilitado={desabilitado} alterar={alterar} />;
 }
 
-export function SeletorOpcoes({ rotulo, selecionado, opcoes, icone, desabilitado = false, alterar }: {
+export function SeletorOpcoes({ rotulo, selecionado, opcoes, icone, compacto, desabilitado = false, alterar }: {
   rotulo: string;
   selecionado?: string;
   opcoes: { id: string; nome: string }[];
   icone?: string;
+  compacto?: boolean;
   desabilitado?: boolean;
   alterar: (id: string) => void;
 }) {
   const atual = opcoes.find(opcao => opcao.id === selecionado) ?? opcoes[0];
   return <Seletor rotulo={rotulo} valor={atual?.nome ?? 'Selecione uma opção'}
-    icone={icone} desabilitado={desabilitado}>
+    icone={icone} compacto={compacto} desabilitado={desabilitado}>
     <div className="agenda-profissionais-opcoes" role="group" aria-label={rotulo} onKeyDown={evento => {
       if (evento.key !== 'ArrowDown' && evento.key !== 'ArrowUp') return;
       evento.preventDefault();
@@ -117,14 +143,19 @@ function mesDe(data: string) {
 }
 
 function dataDoMes(mes: number, dia = 1) {
-  return new Date(Date.UTC(Math.floor(mes / 12), mes % 12, dia));
+  const data = new Date(0);
+  data.setUTCFullYear(Math.floor(mes / 12), mes % 12, dia);
+  return data;
 }
 
-function Calendario({ valor, minimo, alterar }: { valor: string; minimo: string; alterar: (data: string) => void }) {
-  const inicial = valor && valor >= minimo ? valor : minimo;
+function Calendario({ valor, minimo, maximo, hoje, limpar, escolherAno, alterar }: {
+  valor: string; minimo: string; maximo: string; hoje: string; limpar: boolean; escolherAno?: boolean; alterar: (data: string) => void;
+}) {
+  const inicial = valor && valor >= minimo ? valor : hoje;
   const [mes, setMes] = useState(() => mesDe(inicial));
   const [foco, setFoco] = useState(inicial);
   const grade = useRef<HTMLDivElement>(null);
+  const campoAno = useRef<HTMLInputElement>(null);
   const focarDia = useRef(false);
   const primeiro = dataDoMes(mes);
   const quantidade = dataDoMes(mes + 1, 0).getUTCDate();
@@ -141,6 +172,14 @@ function Calendario({ valor, minimo, alterar }: { valor: string; minimo: string;
     setFoco(destino === mesDe(minimo) ? minimo : dataDoMes(destino).toISOString().slice(0, 10));
   }
 
+  function selecionarAno() {
+    const campo = campoAno.current;
+    if (!campo?.checkValidity() || !Number.isInteger(campo.valueAsNumber)) { campo?.reportValidity(); return; }
+    const destino = Math.min(mesDe(maximo), Math.max(mesDe(minimo), campo.valueAsNumber * 12 + primeiro.getUTCMonth()));
+    if (destino !== mes) focarDia.current = true;
+    mostrarMes(destino);
+  }
+
   function aoPressionar(evento: KeyboardEvent<HTMLButtonElement>, data: string) {
     const passo = deslocamentos[evento.key];
     if (passo === undefined) return;
@@ -148,7 +187,7 @@ function Calendario({ valor, minimo, alterar }: { valor: string; minimo: string;
     const dia = diaUTC(data);
     dia.setUTCDate(dia.getUTCDate() + passo);
     const destino = dia.getUTCFullYear() > 9999 ? ultimoDia : dia.toISOString().slice(0, 10);
-    const valido = destino < minimo ? minimo : destino;
+    const valido = destino < minimo ? minimo : destino > maximo ? maximo : destino;
     if (valido === data) return;
     focarDia.current = true;
     setMes(mesDe(valido));
@@ -159,33 +198,48 @@ function Calendario({ valor, minimo, alterar }: { valor: string; minimo: string;
     <div className="agenda-calendario-topo">
       <button type="button" aria-label="Mês anterior" disabled={mes <= mesDe(minimo)} onClick={() => mostrarMes(mes - 1)}><Icone nome="chevron_left" /></button>
       <strong aria-live="polite">{formatoMes.format(primeiro)}</strong>
-      <button type="button" aria-label="Próximo mês" disabled={mes >= mesDe(ultimoDia)} onClick={() => mostrarMes(mes + 1)}><Icone nome="chevron_right" /></button>
+      <button type="button" aria-label="Próximo mês" disabled={mes >= mesDe(maximo)} onClick={() => mostrarMes(mes + 1)}><Icone nome="chevron_right" /></button>
     </div>
+    {escolherAno && <div className="agenda-calendario-ano"><label>Ano
+      <input ref={campoAno} type="number" key={primeiro.getUTCFullYear()} min={diaUTC(minimo).getUTCFullYear()}
+        max={diaUTC(maximo).getUTCFullYear()} defaultValue={primeiro.getUTCFullYear()} onKeyDown={e => {
+          if (e.key === 'Enter') { e.preventDefault(); selecionarAno(); }
+        }} />
+    </label><button type="button" onClick={selecionarAno}>Ir</button></div>}
     <div className="agenda-calendario-grade" ref={grade} role="group" aria-label="Dias do mês. Use as setas para navegar.">
       {diasSemana.map(dia => <span key={dia} aria-hidden="true">{dia}</span>)}
       {Array.from({ length: primeiro.getUTCDay() }, (_, i) => <span key={i} aria-hidden="true" />)}
-      {dias.map(dia => <button key={dia} type="button" disabled={dia < minimo} tabIndex={dia === foco ? 0 : -1} data-fechar-seletor
-        data-foco-inicial={dia === inicial ? '' : undefined} aria-current={dia === minimo ? 'date' : undefined}
+      {dias.map(dia => <button key={dia} type="button" disabled={dia < minimo || dia > maximo} tabIndex={dia === foco ? 0 : -1} data-fechar-seletor
+        data-foco-inicial={dia === inicial ? '' : undefined} aria-current={dia === hoje ? 'date' : undefined}
         aria-pressed={dia === valor} aria-label={formatarDataAgendamento(dia)}
         onFocus={() => setFoco(dia)} onKeyDown={evento => aoPressionar(evento, dia)} onClick={() => alterar(dia)}>
         {Number(dia.slice(-2))}
       </button>)}
     </div>
     <div className="agenda-calendario-acoes">
-      <button type="button" disabled={!valor} data-fechar-seletor onClick={() => alterar('')}>Limpar</button>
-      <button type="button" data-fechar-seletor onClick={() => alterar(minimo)}>Hoje</button>
+      {limpar && <button type="button" disabled={!valor} data-fechar-seletor onClick={() => alterar('')}>Limpar</button>}
+      <button type="button" data-fechar-seletor onClick={() => alterar(hoje)}>Hoje</button>
     </div>
   </div>;
 }
 
-export function SeletorDataReagendamento({ valor, minimo, desabilitado, alterar }: {
+export function SeletorDataReagendamento({ rotulo = 'Nova data', valor, minimo = '0100-01-01', maximo = ultimoDia, hoje = minimo,
+  compacto, limpar = true, desabilitado = false, escolherAno, painelFixo, alterar }: {
+  rotulo?: string;
   valor: string;
-  minimo: string;
-  desabilitado: boolean;
+  minimo?: string;
+  maximo?: string;
+  hoje?: string;
+  compacto?: boolean;
+  limpar?: boolean;
+  desabilitado?: boolean;
+  escolherAno?: boolean;
+  painelFixo?: boolean;
   alterar: (data: string) => void;
 }) {
-  return <Seletor rotulo="Nova data" valor={valor ? formatoCurto.format(diaUTC(valor)) : 'Escolher data'}
-    icone="calendar_today" desabilitado={desabilitado}>
-    <Calendario valor={valor} minimo={minimo} alterar={data => { if (data !== valor) alterar(data); }} />
+  return <Seletor rotulo={rotulo} valor={valor ? formatoCurto.format(diaUTC(valor)) : 'Escolher data'}
+    icone="calendar_today" compacto={compacto} desabilitado={desabilitado} painelFixo={painelFixo}>
+    <Calendario valor={valor} minimo={minimo} maximo={maximo} hoje={hoje} limpar={limpar} escolherAno={escolherAno}
+      alterar={data => { if (data !== valor) alterar(data); }} />
   </Seletor>;
 }

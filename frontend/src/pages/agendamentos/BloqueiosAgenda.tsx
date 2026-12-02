@@ -1,3 +1,4 @@
+import { SeletorOpcoes } from '../portal/SeletoresReagendamento';
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import axios from 'axios';
@@ -13,13 +14,17 @@ interface Props {
   usuario: { id: string; perfil: string };
   formulario: boolean;
   onFechar: () => void;
+  bloqueioSelecionado?: string;
+  onFecharDetalhe: () => void;
+  onLista: (data: string, itens: Bloqueio[]) => void;
+  atualizacao: number;
 }
 
 const vazio: EstadoBloqueio = {
   rascunho: { barbeiro_id: '', hora_inicio: '', hora_fim: '', motivo: '' }, operacao: null,
 };
 
-export function BloqueiosAgenda({ data, filialId, profissionais, usuario, formulario, onFechar }: Props) {
+export function BloqueiosAgenda({ data, filialId, profissionais, usuario, formulario, onFechar, bloqueioSelecionado, onFecharDetalhe, onLista, atualizacao }: Props) {
   const chave = chaveBloqueios(usuario.id, filialId, data);
   const [inicial] = useState(() => {
     try { return { estado: lerEstadoBloqueio(chave, vazio), erro: '' }; }
@@ -40,6 +45,7 @@ export function BloqueiosAgenda({ data, filialId, profissionais, usuario, formul
   const podeGerenciar = (id: string) => usuario.perfil === 'admin' || (usuario.perfil !== 'recepcao' && usuario.id === id);
   const elegiveis = profissionais.filter(p => podeGerenciar(p.id));
   const profissional = rascunho.barbeiro_id || (elegiveis.length === 1 ? elegiveis[0].id : '');
+  const detalhe = bloqueios.find(b => b.id === bloqueioSelecionado);
 
   useEffect(() => {
     montado.current = true;
@@ -49,10 +55,10 @@ export function BloqueiosAgenda({ data, filialId, profissionais, usuario, formul
   useEffect(() => {
     const controller = new AbortController();
     listarBloqueios(filialId, data, controller.signal)
-      .then(itens => { if (!controller.signal.aborted) { setBloqueios(itens); setErroLeitura(''); } })
+      .then(itens => { if (!controller.signal.aborted) { setBloqueios(itens); onLista(data, itens); setErroLeitura(''); } })
       .catch((falha: unknown) => { if (!controller.signal.aborted) setErroLeitura(mensagemErro(falha, 'Não foi possível consultar os bloqueios.')); });
     return () => controller.abort();
-  }, [data, filialId, revisao]);
+  }, [data, filialId, revisao, onLista, atualizacao]);
 
   function persistir(proximo: EstadoBloqueio) {
     try {
@@ -82,7 +88,10 @@ export function BloqueiosAgenda({ data, filialId, profissionais, usuario, formul
     setConferido(false);
     setSucesso(criacao ? (item?.revogado_em ? 'O bloqueio foi criado e já consta como removido.' : 'Bloqueio criado com sucesso.')
       : 'Bloqueio removido com sucesso.');
-    if (alvo?.tipo === 'remover') setBloqueios(atuais => atuais.filter(bloqueio => bloqueio.id !== alvo.id));
+    if (alvo?.tipo === 'remover') {
+      setBloqueios(atuais => atuais.filter(bloqueio => bloqueio.id !== alvo.id));
+      onFecharDetalhe();
+    }
     setRevisao(n => n + 1);
     if (criacao) onFechar();
   }
@@ -152,21 +161,43 @@ export function BloqueiosAgenda({ data, filialId, profissionais, usuario, formul
     </button>}
   </div>;
 
+  function remover(item: Bloqueio) {
+    if (!podeGerenciar(item.barbeiro_id) || ocupado || operacao) return;
+    if (window.confirm('Remover este bloqueio e liberar o intervalo?')) {
+      void operar({ ...estado, operacao: { tipo: 'remover', id: item.id } });
+    }
+  }
+
   return <section aria-label="Bloqueios de horários">
     {sucesso && <p role="status">{sucesso}</p>}
     {erroLeitura && <p role="alert">{erroLeitura} <button type="button" onClick={() => setRevisao(n => n + 1)}>Atualizar bloqueios</button></p>}
     {!formulario && erroLocal && <p role="alert">{erroLocal}</p>}
     {!formulario && erroAcao && <p role="alert">{erroAcao}</p>}
     {!formulario && recuperacao}
-    {!!bloqueios.length && <>
-      <h2>Horários bloqueados</h2>
+    {!!bloqueios.length && <details className="agenda-bloqueios-lista">
+      <summary>Horários bloqueados ({bloqueios.length})</summary>
       <ul>{bloqueios.map(b => <li key={b.id}>
         {b.hora_inicio.slice(0, 5)}–{b.hora_fim.slice(0, 5)} · {profissionais.find(p => p.id === b.barbeiro_id)?.nome ?? 'Profissional'} · {b.motivo}
-        {podeGerenciar(b.barbeiro_id) && <button type="button" disabled={ocupado || !!operacao} onClick={() => {
-          if (window.confirm('Remover este bloqueio e liberar o intervalo?')) void operar({ ...estado, operacao: { tipo: 'remover', id: b.id } });
-        }}>Remover bloqueio</button>}
+        {podeGerenciar(b.barbeiro_id) && <button type="button" disabled={ocupado || !!operacao}
+          onClick={() => remover(b)}>Remover bloqueio</button>}
       </li>)}</ul>
-    </>}
+    </details>}
+    {detalhe && <div className="modal-overlay">
+      <section className="modal-box" role="dialog" aria-modal="true" aria-labelledby="agenda-bloqueio-detalhe"
+        onKeyDown={e => { if (e.key === 'Escape') onFecharDetalhe(); }}>
+        <h2 id="agenda-bloqueio-detalhe" className="modal-titulo">Horário indisponível</h2>
+        <p>{profissionais.find(p => p.id === detalhe.barbeiro_id)?.nome ?? 'Profissional'}</p>
+        <p>{data.split('-').reverse().join('/')} · {detalhe.hora_inicio.slice(0, 5)}–{detalhe.hora_fim.slice(0, 5)}</p>
+        <p>Motivo: {detalhe.motivo}</p>
+        {erroAcao && <p role="alert" className="modal-erro">{erroAcao}</p>}
+        {recuperacao}
+        <div className="modal-acoes">
+          <button type="button" className="modal-btn-cancelar" autoFocus onClick={onFecharDetalhe}>Fechar</button>
+          {podeGerenciar(detalhe.barbeiro_id) && <button type="button" className="agenda-controle agenda-controle-bloquear"
+            disabled={ocupado || !!operacao} onClick={() => remover(detalhe)}>Desbloquear horário</button>}
+        </div>
+      </section>
+    </div>}
     {formulario && <div className="modal-overlay">
       <section className="modal-box" role="dialog" aria-modal="true" aria-labelledby="bloqueio-titulo">
         <h2 id="bloqueio-titulo">Bloquear horário</h2>
@@ -175,10 +206,8 @@ export function BloqueiosAgenda({ data, filialId, profissionais, usuario, formul
         {erroAcao && <p role="alert">{erroAcao}</p>}
         <form onSubmit={salvar}>
           <fieldset disabled={ocupado || !!operacao}>
-            <label className="modal-campo">Profissional<select name="profissional" value={profissional}
-              onChange={e => atualizarRascunho('barbeiro_id', e.target.value)} required>
-              <option value="">Selecione…</option>{elegiveis.map(p => <option key={p.id} value={p.id}>{p.nome}</option>)}
-            </select></label>
+            <SeletorOpcoes rotulo="Profissional" selecionado={profissional} opcoes={[{ id: '', nome: 'Selecione…' }, ...elegiveis]}
+              alterar={id => atualizarRascunho('barbeiro_id', id)} />
             <label className="modal-campo">Início<input name="inicio" type="time" value={rascunho.hora_inicio}
               onChange={e => atualizarRascunho('hora_inicio', e.target.value)} required /></label>
             <label className="modal-campo">Fim<input name="fim" type="time" value={rascunho.hora_fim}
