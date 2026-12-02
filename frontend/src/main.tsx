@@ -7,6 +7,7 @@ import { ListaServicos } from './pages/servicos/ListaServicos';
 import { FormServico } from './pages/servicos/FormServico';
 import { Layout } from './components/layout';
 import  Agenda from './pages/agendamentos/Agenda';
+import { NovoAgendamentoPagina, ReagendamentoPagina } from './pages/agendamentos/NovoAgendamentoPagina';
 import { Perfil } from './pages/perfil/Perfil';
 import { SomenteAdministrador } from './components/SomenteAdministrador';
 import { ClientesUnidade } from './pages/unidade/ListasUnidade';
@@ -63,7 +64,9 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
         <Route path="/estoque/:id/editar" element={<EditarProduto />} />
         <Route path="/expediente" element={<HorariosFilial />} />
         <Route path="/perfil" element={<Perfil />} />
-        <Route path="/agendamentos" element={<Agenda />} /> 
+        <Route path="/agendamentos" element={<Agenda />} />
+        <Route path="/agendamentos/novo" element={<NovoAgendamentoPagina />} />
+        <Route path="/agendamentos/:id/reagendar" element={<ReagendamentoPagina />} />
         <Route path="/servicos" element={<ListaServicos />} />
         <Route path="/servicos/novo" element={<SomenteAdministrador><FormServico /></SomenteAdministrador>} />
         <Route path="/servicos/:id/editar" element={<SomenteAdministrador><FormServico /></SomenteAdministrador>} />

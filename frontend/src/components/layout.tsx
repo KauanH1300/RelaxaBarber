@@ -121,8 +121,10 @@ function PainelComConfirmacao({ usuario, token, sair, saindo, erroSaida, atualiz
 function Shell({ usuario, sair, saindo, erroSaida, confirmar, confirmado }: { usuario: UsuarioLogado; sair: () => void; saindo: boolean; erroSaida: string; confirmar?: () => void; confirmado: boolean }) {
   const contexto = useFilial();
   const location = useLocation();
+  const paginaAgenda = location.pathname === '/agendamentos';
+  const novoAgendamento = location.pathname === '/agendamentos/novo' || /^\/agendamentos\/[^/]+\/reagendar$/.test(location.pathname);
   return (
-    <div className="app-shell min-h-screen bg-surface">
+    <div className={`app-shell min-h-screen bg-surface${paginaAgenda ? ' app-shell-agenda' : novoAgendamento ? ' app-shell-agenda app-shell-agenda-formulario' : ''}`}>
       <aside className="app-sidebar fixed left-0 top-0 z-50 flex h-screen w-72 flex-col bg-surface-container-low shadow-[0_1px_8px_rgba(0,0,0,0.3)]">
         <div className="flex h-20 flex-col items-start justify-center px-6">
           <h1 className="text-base font-semibold tracking-tight text-on-surface">
@@ -199,12 +201,12 @@ function Shell({ usuario, sair, saindo, erroSaida, confirmar, confirmado }: { us
         </p>}
         {confirmado && <p role="status" className="mb-4 text-sm">E-mail confirmado com sucesso.</p>}
         {contexto.erro && <p role="alert">{contexto.erro}</p>}
-        {!contexto.carregando && contexto.filialId && ['admin', 'recepcao'].includes(usuario.perfil) &&
+        {!paginaAgenda && !novoAgendamento && !contexto.carregando && contexto.filialId && ['admin', 'recepcao'].includes(usuario.perfil) &&
           <AlertasEstoque key={`${contexto.filialId}:${contexto.versao}`} filialId={contexto.filialId} />}
         {location.pathname === '/perfil' ? <Outlet context={{ usuario }} />
           : contexto.carregando ? <p role="status">Validando unidade...</p>
           : contexto.filialId ? <>
-            <p>Unidade: {contexto.filiais.find((f) => f.id === contexto.filialId)?.nome}</p>
+            {!paginaAgenda && !novoAgendamento && <p>Unidade: {contexto.filiais.find((f) => f.id === contexto.filialId)?.nome}</p>}
             <Outlet key={`${contexto.filialId}:${contexto.versao}`} context={{ usuario }} />
           </> : <section>
             <p>{contexto.filiais.length ? 'Selecione uma filial no menu do perfil.' : 'Você não possui acesso a uma unidade ativa.'}</p>

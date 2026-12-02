@@ -16,7 +16,11 @@ interface Pagina { atendimentos: Atendimento[]; proxima_pagina: number | null }
 const status = { concluido: 'Concluído', cancelado: 'Cancelado', nao_compareceu: 'Não compareceu' };
 const quantidade = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 3 });
 
-export function LinhaTempoCliente({ clienteId, filialId }: { clienteId: string; filialId: string }) {
+export function LinhaTempoCliente({ clienteId, filialId, mostrarTitulo = true }: {
+  clienteId: string;
+  filialId: string;
+  mostrarTitulo?: boolean;
+}) {
   const [pagina, setPagina] = useState(1);
   const [incluir, setIncluir] = useState(false);
   const [resultado, setResultado] = useState<Pagina | null>(null);
@@ -37,7 +41,7 @@ export function LinhaTempoCliente({ clienteId, filialId }: { clienteId: string; 
   }
 
   return <section aria-label="Linha do tempo de atendimentos" aria-busy={!resultado && !erro}>
-    <h3>Linha do tempo de atendimentos</h3>
+    {mostrarTitulo && <h3>Linha do tempo de atendimentos</h3>}
     <label><input type="checkbox" checked={incluir} onChange={e => {
       setIncluir(e.target.checked); mudar(1);
     }} /> Incluir cancelados e faltas</label>
@@ -45,10 +49,10 @@ export function LinhaTempoCliente({ clienteId, filialId }: { clienteId: string; 
       setErro(''); setTentativa(n => n + 1);
     }}>Tentar novamente</button></> : !resultado ? <p role="status">Carregando atendimentos…</p> : <>
       {!resultado.atendimentos.length && <p>Nenhum atendimento encontrado nesta filial para o filtro selecionado.</p>}
-      <ol className="cliente-linha-tempo">{resultado.atendimentos.map(a => <li key={a.id}>
+      <ol className="cliente-linha-tempo">{resultado.atendimentos.map(a => <li key={a.id} data-status={a.status}>
         <article>
           <h4>{a.data.split('-').reverse().join('/')} às {a.hora_inicio.slice(0, 5)} · {a.profissional}</h4>
-          <p>{status[a.status]}</p>
+          <p className="cliente-atendimento-status">{status[a.status]}</p>
           {!!a.servicos.length && <p><strong>{a.status === 'concluido' ? 'Serviços' : 'Serviços agendados'}</strong> {a.servicos.map(s => `${s.quantidade} × ${s.nome}`).join(', ')}</p>}
           {!!a.produtos.length && <p><strong>Produtos adquiridos</strong> {a.produtos.map(p => `${p.quantidade} × ${p.nome}`).join(', ')}</p>}
           {!!a.insumos.length && <p><strong>Insumos consumidos</strong> {a.insumos.map(i => `${i.nome} (${quantidade.format(Number(i.quantidade))} ${i.unidade})`).join(', ')}</p>}

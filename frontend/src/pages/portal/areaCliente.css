@@ -91,7 +91,7 @@
   display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: center;
   gap: 10px; width: min(100%, 290px); margin-bottom: 10px;
 }
-.cliente-area :is(input:not([type="radio"]), select) {
+.cliente-area :is(input:not([type="radio"], [type="checkbox"]), select) {
   width: 100%; max-width: 100%; min-height: 43px; padding: 8px 10px; color: inherit;
   background: var(--cliente-controle); border: 1px solid var(--cliente-borda); border-radius: 7px; color-scheme: dark;
 }

@@ -9,7 +9,9 @@ import type { UsuarioAgenda } from './permissoesAgenda';
 export interface ReservaReagendamento {
   id: string; filial_id: string; data: string; hora_inicio: string; hora_fim: string;
   barbeiro_id: string; status: string; atualizado_em: string | null;
-  cliente: { nome: string }; barbeiro: { id: string; nome: string };
+  codigo_publico?: string | null;
+  cliente: { nome: string; telefone?: string }; barbeiro: { id: string; nome: string };
+  servicos?: { preco: string | number; servico: { nome: string } }[];
 }
 export interface HistoricoReagendamento {
   registrado_por?: string | null; registrado_por_cliente?: string | null;
@@ -48,18 +50,28 @@ function conferir(marca: MarcaContexto) {
   }
 }
 
+export async function consultarReservaReagendamento(id: string, marca: MarcaContexto = contextoAtual(), signal?: AbortSignal) {
+  conferir(marca);
+  const { data } = await api.get<ReservaReagendamento>(`/agendamentos/${encodeURIComponent(id)}`, {
+    params: { filial_id: marca.filialId }, signal,
+  });
+  conferir(marca);
+  if (data.id !== id || data.filial_id !== marca.filialId) throw new Error('Resposta incompatível com o atendimento. Consulte novamente.');
+  return data;
+}
+
 export async function consultarReagendamento(id: string, marca: MarcaContexto = contextoAtual(), signal?: AbortSignal) {
   conferir(marca);
   const path = `/agendamentos/${encodeURIComponent(id)}`;
   const [reserva, historico] = await Promise.all([
-    api.get<ReservaReagendamento>(path, { params: { filial_id: marca.filialId }, signal }),
+    consultarReservaReagendamento(id, marca, signal),
     api.get<HistoricoReagendamento[]>(`${path}/reagendamentos`, { params: { filial_id: marca.filialId }, signal }),
   ]);
   conferir(marca);
-  if (reserva.data.id !== id || reserva.data.filial_id !== marca.filialId || historico.data.some(h => h.agendamento_id !== id)) {
+  if (historico.data.some(h => h.agendamento_id !== id)) {
     throw new Error('Resposta incompatível com o atendimento. Consulte novamente.');
   }
-  return { reserva: reserva.data, historico: historico.data };
+  return { reserva, historico: historico.data };
 }
 
 export function serializarReagendamento(reserva: ReservaReagendamento, dados: DadosReagendamento, usuario: UsuarioAgenda) {

@@ -13,12 +13,24 @@ function render(date, open = true) {
 
 test('modal recebe a data escolhida na agenda, inclusive em outro mês/ano', () => {
   for (const date of ['2030-05-02', '2030-12-31', '2031-01-01']) {
-    assert.match(render(date), new RegExp(`type="date" value="${date}"`));
+    assert.ok(render(date).includes(date.split('-').reverse().join('/')));
   }
 });
 
 test('nova montagem usa o novo dia em vez da data anterior', () => {
-  assert.match(render('2030-05-02'), /type="date" value="2030-05-02"/);
+  assert.ok(render('2030-05-02').includes('02/05/2030'));
   assert.equal(render('2030-05-02', false), '');
-  assert.match(render('2030-05-03'), /type="date" value="2030-05-03"/);
+  assert.ok(render('2030-05-03').includes('03/05/2030'));
+});
+
+test('página dedicada exibe unidade e horário recebidos da grade', () => {
+  const html = renderToStaticMarkup(createElement(NovoAgendamentoModal, {
+    aberto: true, dataInicial: '2030-05-02', barbeiros: [{ id: 'profissional', nome: 'Barbeiro teste' }],
+    pagina: { unidade: 'Unidade teste', usuario: { id: 'admin', ativo: true, perfil: 'admin' } },
+    horarioGrade: { barbeiroId: 'profissional', hora: '14:15', unidade: 'Unidade teste' },
+    onFechar() {}, onSalvo() {},
+  }));
+  assert.ok(html.includes('Unidade teste'));
+  assert.match(html, /<dd>14:15<\/dd>/);
+  assert.match(html, /aria-pressed="true"[^>]*>/);
 });
