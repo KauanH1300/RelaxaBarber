@@ -1,6 +1,7 @@
 from datetime import date, time
 from uuid import UUID
 from pydantic import BaseModel, ConfigDict, field_validator, model_validator
+from app.core.horarios import PASSO_AGENDA_PUBLICA, PASSO_AGENDA_INTERNA
 
 
 class ReservaPublicaCreate(BaseModel):
@@ -25,8 +26,10 @@ class ReservaPublicaCreate(BaseModel):
     @field_validator('hora_inicio')
     @classmethod
     def horario_local(cls, value):
-        if value.tzinfo is not None or value.second or value.microsecond or value.minute % 15:
-            raise ValueError('Selecione um horario local em passos de 15 minutos')
+        # Pedidos antigos precisam passar pelo parser para a consulta de idempotência.
+        fora_das_grades = value.minute % PASSO_AGENDA_PUBLICA and value.minute % PASSO_AGENDA_INTERNA
+        if value.tzinfo is not None or value.second or value.microsecond or fora_das_grades:
+            raise ValueError('Selecione um horário local da lista de disponibilidade')
         return value
 
 

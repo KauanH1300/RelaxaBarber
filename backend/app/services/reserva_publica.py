@@ -1,5 +1,6 @@
 """Acesso publico reduzido; mesmos horarios, criacao e EXCLUDE da agenda interna."""
 import hashlib
+from app.core.horarios import PASSO_AGENDA_PUBLICA
 from uuid import UUID
 from sqlalchemy import select, delete, text
 from app.models import Empresa, Filial, Usuario, UsuarioFilial, Cliente, Servico, Agendamento
@@ -132,7 +133,8 @@ def confirmar(db,dados,token):
         f=filial_publica(db,bloquear=True,filial_id=dados.filial_id)
         servicos=_servicos(db,dados.servicos_ids or [dados.servico_id],bloquear=True)
         agendamento.validar_inicio(dados.data,dados.hora_inicio,politica_portal=f)
-        if dados.hora_inicio.second or dados.hora_inicio.minute%15:raise HorarioAgendamentoInvalido('Selecione um horário da lista de disponibilidade.')
+        if dados.hora_inicio.minute % PASSO_AGENDA_PUBLICA:
+            raise HorarioAgendamentoInvalido('Selecione um horário da lista de disponibilidade.')
         duracao = sum(s.tempo_estimado for s in servicos)
         candidatos=profissionais(db,f.id,[s.id for s in servicos],dados.barbeiro_id,bloquear=True)
         cliente=db.scalar(select(Cliente).where(Cliente.id==perfil.id).with_for_update(read=True).execution_options(populate_existing=True))

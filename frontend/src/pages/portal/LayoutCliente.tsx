@@ -9,6 +9,9 @@ import { RodapeInicio } from '../publico/RodapeInicio';
 import '../publico/inicioPublico.css';
 import './areaCliente.css';
 import { destinosCliente } from './destinosCliente';
+import { SeletorOpcoes } from './SeletoresReagendamento';
+
+const opcoesNavegacao = destinosCliente.map(([id, nome]) => ({ id, nome }));
 
 export interface ContextoCliente {
   cliente: PerfilCliente;
@@ -45,11 +48,9 @@ export function LayoutCliente() {
           <div><strong>{cliente.nome}</strong><small>{cliente.email}</small></div></div>
         <nav aria-label="Área do cliente">{destinosCliente.map(([url, rotulo, icone]) =>
           <NavLink key={url} to={url}><Icone nome={icone} />{rotulo}</NavLink>)}</nav>
-        <label className="cliente-nav-mobile">Navegar na conta
-          <select value={paginaAtiva} onChange={evento => navegar(evento.target.value)}>
-            {destinosCliente.map(([url, rotulo]) => <option key={url} value={url}>{rotulo}</option>)}
-          </select>
-        </label>
+        <div className="cliente-nav-mobile">
+          <SeletorOpcoes rotulo="Navegar na conta" selecionado={paginaAtiva} opcoes={opcoesNavegacao} alterar={navegar} />
+        </div>
       </aside>}
       <main ref={conteudo} tabIndex={-1} className="cliente-conteudo" id="conteudo-cliente">
         {erro && <div className="cliente-card"><p role="alert">Não foi possível carregar sua conta.</p>

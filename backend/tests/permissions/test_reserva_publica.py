@@ -164,5 +164,5 @@ def test_disponibilidade_observa_horario_local_recife(reserva,monkeypatch):
     p=reserva
     monkeypatch.setattr(agendamento,'agora_local',lambda:datetime(2099,5,20,9,1,tzinfo=ZoneInfo('America/Recife')))
     code,out,_=api(p,f'/publico/horarios?servico_id={p.s.id}&data=2099-05-20')
-    assert code==200 and out['horarios'][0]=='09:15' and '09:00' not in out['horarios']
+    assert code==200 and out['horarios'][0]=='09:10' and '09:00' not in out['horarios']
     assert api(p,'/portal-clientes/reservas',dados(p),'POST')[0]==422

@@ -23,6 +23,8 @@ export const consultarReserva = async (chave: string, signal?: AbortSignal) => (
 export interface EscolhasAgendamento { filial: string; servicos: string[]; barbeiro: string; data: string; hora: string; chave?: string }
 export const escolhasVazias: EscolhasAgendamento = { filial: '', servicos: [], barbeiro: '', data: '', hora: '' };
 const chave = 'rb_agendamento_publico_v1';
+const versaoRascunho = 2;
+const prazoRascunho = 5 * 60_000;
 export function hojeLocal() {
   const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Recife', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date());
   return ['year', 'month', 'day'].map(t => parts.find(p => p.type === t)!.value).join('-');
@@ -40,7 +42,9 @@ export function escolhasValidas(value: unknown): value is EscolhasAgendamento {
 export function lerEscolhas(): EscolhasAgendamento {
   try {
     const saved = JSON.parse(sessionStorage.getItem(chave) || 'null');
-    if (saved && typeof saved.expira === 'number' && saved.expira > Date.now() && saved.expira <= Date.now() + 2 * 3600_000 && escolhasValidas(saved.escolhas)) return saved.escolhas;
+    const agora = Date.now();
+    if (saved?.versao === versaoRascunho && typeof saved.expira === 'number'
+      && saved.expira > agora && saved.expira <= agora + prazoRascunho && escolhasValidas(saved.escolhas)) return saved.escolhas;
   } catch { /* Storage blocked or invalid: start with an empty draft. */ }
   return { ...escolhasVazias };
 }
@@ -48,7 +52,8 @@ export function guardarEscolhas(escolhas: EscolhasAgendamento): boolean {
   try {
     if (!escolhasValidas(escolhas)) return false;
     sessionStorage.setItem(chave, JSON.stringify({
-      expira: Date.now() + 2 * 3600_000,
+      versao: versaoRascunho,
+      expira: Date.now() + prazoRascunho,
       escolhas: {
         filial: escolhas.filial, servicos: escolhas.servicos, barbeiro: escolhas.barbeiro,
         data: escolhas.data, hora: escolhas.hora, chave: escolhas.chave,
@@ -56,6 +61,12 @@ export function guardarEscolhas(escolhas: EscolhasAgendamento): boolean {
     }));
     return true;
   } catch { return false; }
+}
+export function limparRascunhoConfirmado(pedido: string) {
+  try {
+    const salvo = JSON.parse(sessionStorage.getItem(chave) || 'null');
+    if (salvo?.escolhas?.chave === pedido) sessionStorage.removeItem(chave);
+  } catch { /* A confirmação já foi recebida da API. */ }
 }
 export function retornoAgendamento(search: string) { return new URLSearchParams(search).get('retorno') === 'agendamento'; }
 export function destinoAposLogin(search: string) { return retornoAgendamento(search) ? '/agendar?etapa=confirmacao' : new URLSearchParams(search).get('retorno') === 'meus-agendamentos' ? '/cliente/agendamentos' : '/cliente'; }

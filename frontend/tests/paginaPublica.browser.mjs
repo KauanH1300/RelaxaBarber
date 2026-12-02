@@ -37,7 +37,7 @@ const server=createServer(async(req,res)=>{
   if(path==='/publico/horarios'){
     const data=new URL(req.url,'http://local').searchParams.get('data');
     const horarios=data!=='2099-05-20'?[]:(tentativas||horarioIndisponivel)?['14:15']:['09:00','13:45','14:15','18:00'];
-    return reply(200,{data,duracao:30,fuso:'America/Recife',horarios});
+    return reply(200,{data,duracao:30,fuso:'America/Recife',horarios,recomendados:horarios.includes('13:45')?['13:45']:[]});
   }
   if(path==='/portal-clientes/reservas'&&req.method==='POST'){
     assert.ok(sessao&&req.headers.cookie?.includes('rb_cliente_sessao='));
@@ -159,6 +159,7 @@ try{
   assert.ok(await evaluate("document.querySelector('.agendar-data-dias [aria-disabled=true]') && document.querySelector('.agendar-barra button').disabled"));
   await click('.agendar-data-calendario summary');
   await fill('input[type=date]','2099-05-20');await text('13:45');
+  assert.ok(await evaluate("document.querySelector('.agendar-horario-recomendado')?.textContent.includes('Recomendado')"));
   assert.equal(await evaluate("[...document.querySelectorAll('.agendar-horarios-turno h3')].map(e=>e.textContent).join(',')"),'Manhã,Tarde,Noite');
   const horaDaTarde='.agendar-horarios-turno:nth-of-type(2) input';
   await click(horaDaTarde);
@@ -238,6 +239,7 @@ try{
   await text('Nenhuma reserva confirmada para este pedido.');
   await evaluate("(()=>{const b=[...document.querySelectorAll('button')].find(b=>b.textContent==='Confirmar agendamento');b.click();b.click();})()");
   await text('Agendamento confirmado!');await text('RB-ABCDEF');
+  assert.ok(await evaluate("sessionStorage.getItem('rb_agendamento_publico_v1')===null"));
   assert.ok(await evaluate("!document.querySelector('.agendar-sucesso-protocolo').textContent.includes('reserva-simulada')"));
   assert.equal(tentativas,3,'clique duplo produz somente um pedido');
   await text('Valor estimado');
@@ -248,7 +250,7 @@ try{
     assert.ok(await evaluate('document.documentElement.scrollWidth<=innerWidth'),`sucesso sem overflow ${width}`);
   }
   const consultasAntesDaRecarga=consultasConfirmadas;
-  await navigate('/agendar?etapa=confirmacao');
+  await evaluate('location.reload()').catch(()=>{});
   await waitFor(async()=>consultasConfirmadas>consultasAntesDaRecarga,'consulta após recarregar');
   await text('Agendamento confirmado!');
   await click('.agendar-sucesso-acoes a[href="/cliente/agendamentos"]');await text('Meus agendamentos');
@@ -257,14 +259,39 @@ try{
   await waitFor(async()=>consultasConfirmadas>consultasAntesDeVoltar,'consulta ao voltar do portal');
   await text('Agendamento confirmado!');
   assert.equal(tentativas,3,'recarregar ou voltar não envia nova confirmação');
-  await evaluate(`(()=>{const chave='rb_agendamento_publico_v1';const r=JSON.parse(sessionStorage.getItem(chave)); Object.assign(r.escolhas,{servicos:[${JSON.stringify(corte)},${JSON.stringify(barba)}],barbeiro:'qualquer',chave:undefined});sessionStorage.setItem(chave,JSON.stringify(r));})()`);
-  await navigate('/agendar?etapa=confirmacao');await text('Dados do cliente');
+  await navigate('/agendar');await text('Escolha seus serviços');await escolherUnidade(filial);await text('Corte clássico');
+  assert.equal(await evaluate("document.querySelectorAll('.agendar-servico input:checked').length"),0);
+  await click('.agendar-servico input[aria-label="Corte clássico"]');
+  await click('.agendar-servico input[aria-label="Barba"]');
+  await navigate('/');
+  await navigate('/agendar');await text('Escolha seus serviços');await text('Corte clássico');
+  assert.equal(await evaluate("document.querySelectorAll('.agendar-servico input:checked').length"),2);
+  await navigate('/');
+  await waitFor(()=>evaluate("location.pathname==='/' && !!document.querySelector('.landing')"),'fora do agendamento');
+  await evaluate("(()=>{const k='rb_agendamento_publico_v1';const r=JSON.parse(sessionStorage.getItem(k));r.expira=Date.now()-1;sessionStorage.setItem(k,JSON.stringify(r));})()");
+  await navigate('/agendar');await text('Escolha seus serviços');await escolherUnidade(filial);await text('Corte clássico');
+  assert.equal(await evaluate("document.querySelectorAll('.agendar-servico input:checked').length"),0);
+  await click('.agendar-servico input[aria-label="Corte clássico"]');
+  await click('.agendar-servico input[aria-label="Barba"]');
+  await click('.agendar-barra button');await text('Escolha seu barbeiro');
+  await click('.agendar-barbeiro-qualquer');
+  await waitFor(()=>evaluate("!document.querySelector('.agendar-barra button').disabled"),'qualquer barbeiro disponível');
+  await click('.agendar-barra button');await text('Escolha a data e o horário');
+  assert.ok(await evaluate("document.querySelector('.agendar-data-dias button[aria-pressed=true]').textContent.startsWith('Hoje')"));
+  await click('.agendar-data-calendario summary');await fill('input[type=date]','2099-05-20');await text('14:15');
+  await click('input[name=horario]');
+  await click('.agendar-barra button');await text('Confira seus dados');
+  await waitFor(()=>evaluate("!document.querySelector('.agendar-barra button').disabled"),'revisão do novo agendamento');
+  const rascunhoParaLogin=await evaluate("sessionStorage.getItem('rb_agendamento_publico_v1')");
+  await click('.agendar-barra button');await text('Dados do cliente');
   assert.match(await evaluate("document.querySelector('.agendar-revisao').textContent"),/Corte clássico.*Barba.*Qualquer barbeiro/);
   assert.match(await evaluate("document.querySelector('.agendar-resumo').textContent"),/50 min.*65,00/);
   await confirmar();
   await text('RB-FGHJK2');await text('Valor estimado');
   assert.match(await evaluate("document.querySelector('.agendar-sucesso-dados').textContent"),/Corte clássico.*Barba.*Segundo profissional.*50 min.*67,00/);
-  await evaluate("(()=>{const chave='rb_agendamento_publico_v1';const r=JSON.parse(sessionStorage.getItem(chave));delete r.escolhas.chave;sessionStorage.setItem(chave,JSON.stringify(r));})()");
+  await navigate('/');
+  await waitFor(()=>evaluate("location.pathname==='/' && !!document.querySelector('.landing')"),'início após novo agendamento');
+  await evaluate(`sessionStorage.setItem('rb_agendamento_publico_v1',${JSON.stringify(rascunhoParaLogin)})`);
   sessao=false;await navigate('/agendar?etapa=confirmacao');await text('Suas escolhas estão guardadas');
   await navigate('/agendar');await text('Escolha seus serviços');
   await escolherUnidade(outraFilial);await text('Nenhum serviço disponível nesta unidade.');

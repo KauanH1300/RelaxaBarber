@@ -78,6 +78,12 @@
 .agendar-horarios-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(94px, 1fr)); gap: 8px; }
 .agendar-horario-card { display: grid; place-content: center; min-height: 62px; padding: 4px; text-align: center; }
 .agendar-horario-card strong { font-size: 1rem; font-variant-numeric: tabular-nums; }
+.agendar-horario-card:has(.agendar-horario-recomendado):not(:has(:checked)) {
+  border-color: #79cfaa85;
+  background: color-mix(in srgb, var(--agendar-controle) 88%, #79cfaa);
+}
+.agendar-horario-card .agendar-horario-recomendado { color: #b3ead0; font-weight: 700; white-space: nowrap; }
+.agendar-horario-card:has(:checked) .agendar-horario-recomendado { color: inherit; }
 .agendar-resumo-totais > .agendar-resumo-horario {
   display: grid;
   gap: 3px;

@@ -8,6 +8,7 @@ from multiprocessing import get_context
 import logging
 import os
 from threading import BoundedSemaphore
+from app.core.horarios import PASSO_AGENDA_INTERNA
 
 
 @dataclass(frozen=True)
@@ -33,14 +34,14 @@ def pontuar(candidato: Candidato):
             min(sobras), -max(sobras), candidato.inicio, candidato.profissional)
 
 
-def candidatos_da_disponibilidade(profissional: str, horarios: list[str], duracao: int):
-    """Converte sequências de inícios válidos em janelas discretizadas de 15 min."""
+def candidatos_da_disponibilidade(profissional: str, horarios: list[str], duracao: int, passo: int = PASSO_AGENDA_INTERNA):
+    """Converte sequências de inícios válidos em janelas do tamanho do passo informado."""
     minutos = sorted({int(h[:2]) * 60 + int(h[3:]) for h in horarios})
     resultado = []
     inicio = 0
     while inicio < len(minutos):
         fim = inicio + 1
-        while fim < len(minutos) and minutos[fim] == minutos[fim - 1] + 15:
+        while fim < len(minutos) and minutos[fim] == minutos[fim - 1] + passo:
             fim += 1
         janela_inicio, janela_fim = minutos[inicio], minutos[fim - 1] + duracao
         resultado.extend(Candidato(profissional, m, duracao, janela_inicio, janela_fim)

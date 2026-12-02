@@ -11,7 +11,7 @@ const {InicioPublico}=await carregarTs('pages/publico/InicioPublico.tsx');
 const {AgendamentoPublico}=await carregarTs('pages/publico/AgendamentoPublico.tsx');
 const {SelecaoBarbeiroAgendamento}=await carregarTs('pages/publico/SelecaoBarbeiroAgendamento.tsx');
 const {AcessoCliente}=await carregarTs('pages/portal/PortalCliente.tsx');
-function storage(){const map=new Map();globalThis.sessionStorage={getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v)};return map;}
+function storage(){const map=new Map();globalThis.sessionStorage={getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v),removeItem:k=>map.delete(k)};return map;}
 const draft={filial:'33333333-3333-4333-8333-333333333333',servicos:['44444444-4444-4444-8444-444444444444'],barbeiro:'11111111-1111-4111-8111-111111111111',data:'2099-05-20',hora:'13:45'};
 
 test('catalogo existente publico usa GET sem token, cookie ou filial e exclui inativos',async()=>{
@@ -31,10 +31,28 @@ test('preferencias sobrevivem ao retorno de autenticacao sem armazenar dados pes
 test('dados invalidos, expirados e falha de armazenamento nao quebram a pagina',()=>{
   const map=storage();map.set('rb_agendamento_publico_v1','{invalido');assert.deepEqual(p.lerEscolhas(),p.escolhasVazias);
   map.set('rb_agendamento_publico_v1',JSON.stringify({expira:Date.now()-1,escolhas:draft}));assert.deepEqual(p.lerEscolhas(),p.escolhasVazias);
+  map.set('rb_agendamento_publico_v1',JSON.stringify({expira:Date.now()+60000,escolhas:draft}));assert.deepEqual(p.lerEscolhas(),p.escolhasVazias);
   assert.equal(p.guardarEscolhas({...draft,barbeiro:'id-administrativo-forjado'}),false);
   assert.equal(p.guardarEscolhas({...draft,hora:'99:99'}),false);
   globalThis.sessionStorage={getItem:()=>{throw Error('bloqueado');},setItem:()=>{throw Error('bloqueado');}};
   assert.deepEqual(p.lerEscolhas(),p.escolhasVazias);assert.equal(p.guardarEscolhas(draft),false);
+});
+
+test('rascunho vale cinco minutos e uma confirmação só limpa o próprio pedido', t => {
+  storage();
+  let agora = 1000000;
+  t.mock.method(Date, 'now', () => agora);
+  const pedido = '55555555-5555-4555-8555-555555555555';
+  p.guardarEscolhas({...draft, chave:pedido});
+  agora += 299999;
+  assert.equal(p.lerEscolhas().chave,pedido);
+  agora += 1;
+  assert.deepEqual(p.lerEscolhas(),p.escolhasVazias);
+  p.guardarEscolhas({...draft, chave:pedido});
+  p.limparRascunhoConfirmado('66666666-6666-4666-8666-666666666666');
+  assert.equal(p.lerEscolhas().chave,pedido);
+  p.limparRascunhoConfirmado(pedido);
+  assert.deepEqual(p.lerEscolhas(),p.escolhasVazias);
 });
 
 test('retorno aceita somente destino interno fixo e mantem login normal inalterado',()=>{

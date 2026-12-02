@@ -1,0 +1,119 @@
+.agenda-seletor {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+.agenda-seletor-ancora { position: relative; min-width: 0; }
+.agenda-seletor > span { font-weight: 600; }
+.agenda-seletor .agenda-seletor-controle {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  gap: 8px;
+  padding: 7px 11px;
+  border: 1px solid var(--cliente-borda);
+  border-radius: 9px;
+  background: var(--cliente-controle);
+  color: inherit;
+  text-align: start;
+}
+.agenda-seletor-controle > svg, .agenda-seletor-seta { color: var(--cliente-ouro); }
+.agenda-seletor-seta {
+  display: inline-flex;
+  flex: none;
+  margin-inline-start: auto;
+  transform: rotate(90deg);
+}
+.agenda-seletor .agenda-seletor-controle[aria-expanded="true"] {
+  border-color: color-mix(in srgb, var(--cliente-ouro) 56%, transparent);
+}
+.agenda-seletor-controle[aria-expanded="true"] .agenda-seletor-seta { transform: rotate(-90deg); }
+.agenda-seletor-painel {
+  position: absolute;
+  z-index: 5;
+  inset-block-start: calc(100% + 4px);
+  inset-inline-start: 0;
+  width: max(100%, 220px);
+  max-width: calc(100vw - 56px);
+  padding: 7px;
+  border: 1px solid var(--cliente-borda);
+  border-radius: 12px;
+  background: var(--cliente-painel);
+  box-shadow: 0 10px 25px #0007;
+}
+.agenda-seletor-painel[data-acima] { inset-block-start: auto; inset-block-end: calc(100% + 4px); }
+.cliente-area .agenda-seletor-painel :focus-visible { outline-offset: 1px; }
+.agenda-profissionais-opcoes {
+  display: grid;
+  gap: 4px;
+  max-height: 250px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--cliente-ouro) 72%, var(--cliente-painel)) transparent;
+}
+.agenda-seletor .agenda-profissionais-opcoes button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 40px;
+  padding: 6px 9px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  color: inherit;
+  text-align: start;
+}
+.agenda-profissionais-opcoes button:hover, .agenda-calendario button:hover:not(:disabled) {
+  background: var(--cliente-controle);
+}
+.agenda-seletor .agenda-profissionais-opcoes button[aria-pressed="true"] {
+  border-color: color-mix(in srgb, var(--cliente-ouro) 33%, transparent);
+  background: color-mix(in srgb, var(--cliente-ouro) 10%, transparent);
+  color: var(--cliente-ouro);
+}
+.agenda-reagendamento-campos > .agenda-seletor:last-child .agenda-seletor-painel {
+  inset-inline-start: auto;
+  inset-inline-end: 0;
+  width: 305px;
+}
+.agenda-calendario { padding: 3px; }
+.agenda-calendario-topo, .agenda-calendario-acoes {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+.agenda-calendario-topo strong { text-transform: capitalize; text-align: center; }
+.agenda-seletor .agenda-calendario-topo button, .agenda-seletor .agenda-calendario-grade button {
+  justify-content: center;
+  min-height: 34px;
+  min-width: 0;
+  padding: 0;
+  border-color: transparent;
+}
+.agenda-calendario-topo button { width: 34px; flex: none; }
+.agenda-calendario-grade {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 3px;
+  margin-block: 7px;
+}
+.agenda-calendario-grade > span { text-align: center; color: var(--cliente-secundario); font-size: .72rem; }
+.agenda-seletor .agenda-calendario-grade button { color: inherit; font-variant-numeric: tabular-nums; }
+.agenda-calendario-grade button:disabled { opacity: .38; }
+.agenda-calendario-grade button[aria-current="date"] { border-color: var(--cliente-ouro); color: var(--cliente-ouro); }
+.agenda-calendario-grade button[aria-pressed="true"],
+.agenda-calendario-grade button[aria-pressed="true"]:hover:not(:disabled) {
+  background: var(--cliente-ouro);
+  color: #211a0a;
+  font-weight: 700;
+}
+.agenda-calendario-acoes { border-top: 1px solid var(--cliente-borda); padding-top: 5px; }
+.agenda-calendario-acoes button { min-height: 36px; border-color: transparent; }
+
+@media (max-width: 430px) {
+  .agenda-reagendamento-campos > .agenda-seletor:last-child .agenda-seletor-painel {
+    inset-inline-start: 0;
+    inset-inline-end: auto;
+  }
+}

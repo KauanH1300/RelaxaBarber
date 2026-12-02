@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { Navigate, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useLocation, useSearchParams } from 'react-router-dom';
 import axios from 'axios';
-import { guardarEscolhas, lerEscolhas, hojeLocal, confirmarReserva, consultarReserva, filiaisPublicas, servicosDaFilial } from '../../services/agendamentoPublico';
+import { guardarEscolhas, lerEscolhas, limparRascunhoConfirmado, hojeLocal, confirmarReserva, consultarReserva, filiaisPublicas, servicosDaFilial } from '../../services/agendamentoPublico';
 import type { FilialPublica } from '../../services/agendamentoPublico';
 import type { Servico } from '../../services/servico';
 import type { EscolhasAgendamento, ReservaConfirmada } from '../../services/agendamentoPublico';
@@ -24,6 +24,7 @@ const titulos = ['Escolha seus serviços', 'Escolha seu barbeiro', 'Escolha a da
 
 export function AgendamentoPublico() {
   const [params, setParams] = useSearchParams();
+  const location = useLocation();
   const [escolhas, setEscolhas] = useState<EscolhasAgendamento>(() => lerEscolhas());
   const [filiais, setFiliais] = useState<FilialPublica[] | null>(null);
   const servicoInicial = useRef(params.get('servico'));
@@ -31,12 +32,42 @@ export function AgendamentoPublico() {
   const [estado, setEstado] = useState<'carregando' | 'erro' | 'pronto'>('carregando');
   const [erro, setErro] = useState('');
   const [reserva, setReserva] = useState<ReservaConfirmada | null>(null);
-  const [chaveRetomada, setChaveRetomada] = useState(escolhas.chave);
+  const [chaveRecibo] = useState(() => {
+    const chave = (location.state as { chaveRecibo?: unknown } | null)?.chaveRecibo;
+    return params.get('etapa') === 'confirmacao' && typeof chave === 'string' && /^[0-9a-f-]{36}$/i.test(chave)
+      ? chave : undefined;
+  });
+  const [chaveRetomada, setChaveRetomada] = useState(chaveRecibo ?? escolhas.chave);
+  const [erroRecibo, setErroRecibo] = useState(false);
+  const rascunhoNaSaida = useRef<EscolhasAgendamento | null>(escolhas);
+  const montado = useRef(false);
   const [revisao, setRevisao] = useState(0);
   const [ocupado, setOcupado] = useState(false); const [incerto, setIncerto] = useState(false); const trava = useRef(false);
   const [sessao, setSessao] = useState<'carregando' | 'autenticado' | 'anonimo' | 'erro'>('carregando');
   const [cliente, setCliente] = useState<PerfilCliente | null>(null);
   const [revisaoSessao, setRevisaoSessao] = useState(0);
+  useEffect(() => { rascunhoNaSaida.current = reserva ? null : escolhas; }, [escolhas, reserva]);
+  useEffect(() => {
+    montado.current = true;
+    function salvarAoSair() {
+      const rascunho = rascunhoNaSaida.current;
+      if (rascunho && (rascunho.servicos.length || rascunho.chave)) guardarEscolhas(rascunho);
+    }
+    function restaurar(evento: PageTransitionEvent) {
+      if (evento.persisted && rascunhoNaSaida.current?.servicos.length && !lerEscolhas().servicos.length) {
+        rascunhoNaSaida.current = null;
+        window.location.reload();
+      }
+    }
+    window.addEventListener('pagehide', salvarAoSair);
+    window.addEventListener('pageshow', restaurar);
+    return () => {
+      montado.current = false;
+      salvarAoSair();
+      window.removeEventListener('pagehide', salvarAoSair);
+      window.removeEventListener('pageshow', restaurar);
+    };
+  }, []);
   useEffect(() => { const c = new AbortController(); filiaisPublicas(c.signal).then(rows => {
     if (c.signal.aborted) return; setFiliais(rows);
     if (rows.length === 1) setEscolhas(old => old.filial === rows[0].id ? old : { ...old, filial: rows[0].id, servicos: [], barbeiro: '', hora: '', chave: undefined });
@@ -53,11 +84,12 @@ export function AgendamentoPublico() {
   const servico = selecionados.length === escolhas.servicos.length && selecionados.length > 0 && duracaoTotal <= 480 && selecionados.length <= 20;
   const hoje = hojeLocal();
   const dataValida = dataSelecionavel(escolhas.data, hoje) ? escolhas.data : '';
-  const emIdentificacao = params.get('etapa') === 'autenticacao';
-  const { equipe, agenda } = useAgendaPublica(escolhas.filial, servico ? escolhas.servicos.join(',') : '', escolhas.barbeiro, dataValida, `${revisao}:${emIdentificacao}`);
-  const profissionalValido = escolhas.barbeiro === 'qualquer' ? !!equipe?.itens.length : !!equipe?.itens.some(p => p.id === escolhas.barbeiro);
   const solicitado = etapas.indexOf(params.get('etapa') as typeof etapas[number]);
-  const retomando = solicitado === 4 && !!chaveRetomada && chaveRetomada === escolhas.chave;
+  const dataConsultada = solicitado === 2 && !dataValida ? hoje : dataValida;
+  const emIdentificacao = params.get('etapa') === 'autenticacao';
+  const { equipe, agenda } = useAgendaPublica(escolhas.filial, servico ? escolhas.servicos.join(',') : '', escolhas.barbeiro, dataConsultada, `${revisao}:${emIdentificacao}`);
+  const profissionalValido = escolhas.barbeiro === 'qualquer' ? !!equipe?.itens.length : !!equipe?.itens.some(p => p.id === escolhas.barbeiro);
+  const retomando = solicitado === 4 && !!chaveRetomada && (chaveRetomada === escolhas.chave || chaveRetomada === chaveRecibo);
   const maximo = !servico ? 0 : !escolhas.barbeiro ? 1 : !dataValida || !escolhas.hora ? 2 : 4;
   const etapa = Math.min(solicitado < 0 ? 0 : solicitado, maximo);
   useEffect(() => {
@@ -65,10 +97,20 @@ export function AgendamentoPublico() {
     const controller = new AbortController();
     consultarReserva(chaveRetomada, controller.signal).then(resultado => {
       if (controller.signal.aborted) return;
+      rascunhoNaSaida.current = null;
+      limparRascunhoConfirmado(chaveRetomada);
+      if (chaveRetomada !== chaveRecibo) {
+        setParams({ etapa: 'confirmacao' }, { replace: true, state: { chaveRecibo: chaveRetomada } });
+      }
       setReserva(resultado);
       setChaveRetomada(undefined);
     }).catch(falha => {
       if (controller.signal.aborted) return;
+      if (chaveRetomada === chaveRecibo) {
+        setErroRecibo(true);
+        setChaveRetomada(undefined);
+        return;
+      }
       const status = axios.isAxiosError(falha) ? falha.response?.status : undefined;
       if (status === 401) setSessao('anonimo');
       if (status !== 404) {
@@ -78,7 +120,7 @@ export function AgendamentoPublico() {
       setChaveRetomada(undefined);
     });
     return () => controller.abort();
-  }, [retomando, chaveRetomada]);
+  }, [retomando, chaveRetomada, chaveRecibo, setParams]);
   useEffect(() => {
     if (etapa < 3) return;
     let consulta: AbortController | undefined;
@@ -106,10 +148,15 @@ export function AgendamentoPublico() {
   }
   function alterar(campos: Partial<EscolhasAgendamento>) {
     if (campos.filial && campos.filial !== escolhas.filial) { setEstado('carregando'); setServicos([]); }
-    const novas = { ...escolhas, ...campos, chave: undefined }; setEscolhas(novas); guardarEscolhas(novas); setErro('');
+    const novas = { ...escolhas, ...campos, chave: undefined };
+    rascunhoNaSaida.current = novas;
+    setEscolhas(novas); guardarEscolhas(novas); setErro('');
   }
   function preservarEscolhas(rascunho: EscolhasAgendamento) {
-    if (guardarEscolhas(rascunho)) return true;
+    if (guardarEscolhas(rascunho)) {
+      rascunhoNaSaida.current = rascunho;
+      return true;
+    }
     setErro('Não foi possível guardar suas escolhas neste navegador. Habilite o armazenamento da sessão antes de continuar.');
     return false;
   }
@@ -124,8 +171,12 @@ export function AgendamentoPublico() {
     const pedido = { ...escolhas, chave: escolhas.chave || crypto.randomUUID() };
     try {
       if (!guardarEscolhas(pedido)) { setErro('Não foi possível guardar a identificação do pedido. Habilite o armazenamento antes de confirmar.'); return; }
+      rascunhoNaSaida.current = pedido;
       setEscolhas(pedido);
       const resultado = verificar ? await consultarReserva(pedido.chave) : await confirmarReserva(pedido);
+      rascunhoNaSaida.current = null;
+      limparRascunhoConfirmado(pedido.chave);
+      if (montado.current) setParams({ etapa: 'confirmacao' }, { replace: true, state: { chaveRecibo: pedido.chave } });
       setReserva(resultado); setIncerto(false);
     } catch (e) {
       const status = axios.isAxiosError(e) ? e.response?.status : undefined;
@@ -141,6 +192,10 @@ export function AgendamentoPublico() {
   if (reserva) return reserva.status.toLowerCase() === 'cancelado'
     ? <Navigate to="/cliente/agendamentos" replace />
     : <AgendamentoConfirmado reserva={reserva} />;
+  if (erroRecibo && solicitado === 4) return <EstruturaAgendamento etapa={4} maximo={4} bloqueado navegar={() => {}}
+    titulo="Não foi possível consultar a confirmação" descricao="Confira o resultado na sua área do cliente.">
+    <Link className="publico-botao" to="/cliente/agendamentos">Meus agendamentos</Link>
+  </EstruturaAgendamento>;
   if (retomando) return <EstruturaAgendamento etapa={4} maximo={4} bloqueado navegar={() => {}}
     titulo="Verificando seu agendamento" descricao="Estamos consultando o resultado do pedido anterior.">
     <p role="status">Consultando confirmação…</p>
@@ -189,7 +244,7 @@ export function AgendamentoPublico() {
   }
   if (etapa === 2) {
     const bloqueado = ocupado || incerto || !!reserva;
-    const hora = agenda?.horarios.includes(escolhas.hora) ? escolhas.hora : '';
+    const hora = dataValida && agenda?.horarios.includes(escolhas.hora) ? escolhas.hora : '';
     const podeAvancar = !!hora && !bloqueado;
     const avancar = () => navegar(3);
     const total = selecionados.reduce((soma, item) => soma + Number(item.preco), 0);
@@ -205,9 +260,9 @@ export function AgendamentoPublico() {
         voltar={() => navegar(1)} rotuloVoltar="Voltar aos barbeiros" voltarBloqueado={bloqueado} />}
       barra={<BarraAgendamento total={total} avancar={avancar} podeAvancar={podeAvancar} rotuloAvanco="Continuar" />}>
       {erro && <p role="alert">{erro}</p>}
-      <SelecaoHorarioAgendamento hoje={hoje} data={dataValida} hora={hora} agenda={agenda}
+      <SelecaoHorarioAgendamento hoje={hoje} data={dataConsultada} hora={hora} agenda={agenda}
         selecionarData={data => { if (data !== dataValida) alterar({ data, hora: '' }); }}
-        selecionarHora={hora => alterar({ hora })} />
+        selecionarHora={hora => alterar({ data: dataConsultada, hora })} />
     </EstruturaAgendamento>;
   }
   if (etapa === 3) {
