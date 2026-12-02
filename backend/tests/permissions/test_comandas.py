@@ -99,13 +99,15 @@ def test_detalhe_enriquecido_total_historico_e_sem_escritas(http_app, comandas):
     from app.core.security import criar_token
     s = comandas
     ident = s.commands[('barbeiro', 'A')].id
+    sessao_recepcao = criar_token(s.users['recepcao'].id)
+    sessao_admin = criar_token(s.users['admin'].id)
     statements = []
     def capture(conn, cursor, statement, params, context, executemany):
         statements.append(statement.lstrip().split()[0].upper())
     engine = s.db.get_bind()
     event.listen(engine, 'before_cursor_execute', capture)
     try:
-        code, detail = asyncio.run(request(http_app, f'/comandas/{ident}?filial_id={s.a.id}', criar_token(s.users['recepcao'].id)))
+        code, detail = asyncio.run(request(http_app, f'/comandas/{ident}?filial_id={s.a.id}', sessao_recepcao))
         assert code == 200
         assert detail['cliente'] == {'id': str(s.client.id), 'nome': s.client.nome}
         assert detail['profissional']['nome'] == 'barbeiro'
@@ -115,7 +117,7 @@ def test_detalhe_enriquecido_total_historico_e_sem_escritas(http_app, comandas):
         assert detail['total'] == '55.00'
         assert sorted(item['subtotal'] for item in detail['itens']) == ['25.00', '30.00']
         assert 'senha' not in str(detail) and 'telefone' not in str(detail)
-        assert consultar(http_app, s)[0] == 200
+        assert asyncio.run(request(http_app, f'/comandas/painel?filial_id={s.a.id}', sessao_admin))[0] == 200
     finally:
         event.remove(engine, 'before_cursor_execute', capture)
     assert not {'INSERT', 'UPDATE', 'DELETE', 'CREATE', 'ALTER', 'DROP'} & set(statements)

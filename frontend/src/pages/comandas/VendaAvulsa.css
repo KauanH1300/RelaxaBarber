@@ -1,1 +1,129 @@
 .avulsa-detalhe{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,.85fr);gap:18px;color:#e8e3d7}.avulsa-painel{background:#202328;border:1px solid #494332;border-radius:12px;padding:18px}.avulsa-painel h3{color:var(--color-primary)}.avulsa-painel form,.avulsa-painel label{display:grid;gap:8px}.avulsa-painel form{grid-template-columns:minmax(0,1fr) 100px auto;align-items:end;margin:16px 0}.avulsa-painel :is(input,select,textarea){background:#303338;color:#fff;border:1px solid #5b5442;border-radius:6px;padding:8px;min-width:0}.avulsa-painel button{background:var(--color-primary);color:#17150e;border:0;border-radius:6px;padding:8px 12px}.avulsa-painel button:disabled{opacity:.45;cursor:not-allowed}.avulsa-painel ul{list-style:none;padding:0}.avulsa-painel li{border-bottom:1px solid #45423b;padding:10px 0}.avulsa-acoes{display:inline-flex;gap:6px;margin-left:8px}@media(max-width:800px){.avulsa-detalhe{grid-template-columns:1fr}.avulsa-painel form{grid-template-columns:1fr}}
+
+.avulsa-abertura {
+  width: min(945px, calc(100% - 24px));
+  max-height: calc(100dvh - 24px);
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid #ffffff22;
+  border-radius: 12px;
+  background: #191d21;
+  color: var(--color-on-surface);
+}
+.avulsa-abertura::backdrop { background: #080a0cc4; }
+.avulsa-abertura form { display: flex; flex-direction: column; max-height: calc(100dvh - 26px); }
+.avulsa-abertura :is(header, footer) { display: flex; align-items: center; gap: 12px; padding: 12px 16px; }
+.avulsa-abertura header { justify-content: space-between; border-bottom: 1px solid #ffffff17; }
+.avulsa-abertura h2 { font-size: 21px; font-weight: 700; line-height: 1.2; }
+.avulsa-abertura header p { color: var(--color-on-surface-variant); font-size: 12px; margin-top: 3px; }
+.avulsa-abertura footer { justify-content: space-between; border-top: 1px solid #ffffff17; }
+.avulsa-abertura-corpo { min-height: 0; padding: 12px 16px; overflow: auto; scrollbar-width: thin; scrollbar-color: #49444a #191d21; }
+.avulsa-abertura fieldset { display: grid; gap: 8px; min-width: 0; }
+.avulsa-abertura label { display: grid; gap: 4px; font-size: 12px; }
+.avulsa-abertura :is(input, select, button) {
+  min-height: 36px; padding: 5px 8px; border: 1px solid #ffffff20; border-radius: 7px; font-size: 12px;
+  background: #12161a; color: inherit; color-scheme: dark;
+}
+.avulsa-abertura :is(input, select) { width: 100%; min-width: 0; }
+.avulsa-abertura header button { display: grid; place-items: center; width: 36px; }
+.avulsa-abertura button:disabled { opacity: .45; }
+.avulsa-abertura button.comandas-botao-dourado { background: var(--color-primary); color: #252013; }
+.avulsa-abertura-corpo > p { font-size: 12px; margin-bottom: 8px; }
+.avulsa-abertura [role="alert"] { color: #ffb0b6; }
+.avulsa-abertura .avulsa-abertura-conteudo { gap: 12px; }
+.avulsa-abertura-cliente, .avulsa-abertura-secao {
+  min-width: 0; padding: 10px; border: 1px solid #ffffff17; border-radius: 8px; background: #15191d;
+}
+.avulsa-abertura-cliente {
+  display: flex; align-items: end; justify-content: space-between; flex-wrap: wrap; gap: 6px;
+}
+.avulsa-abertura-cliente > div { display: grid; gap: 3px; width: min(100%, 390px); }
+.avulsa-abertura-cliente small { color: var(--color-on-surface-variant); font-size: 11px; }
+.avulsa-abertura-cliente > p { flex-basis: 100%; font-size: 12px; }
+.avulsa-abertura-colunas { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); gap: 12px; align-items: start; }
+.avulsa-abertura-secao h3 { font-size: 14px; font-weight: 700; margin-bottom: 7px; }
+.avulsa-abertura-secao-titulo, .avulsa-carrinho-titulo {
+  display: flex; align-items: center; justify-content: space-between; gap: 6px;
+}
+.avulsa-abertura-secao-titulo { margin-bottom: 7px; flex-wrap: wrap; }
+.avulsa-abertura-secao-titulo h3 { margin: 0; }
+.avulsa-abertura-secao p { font-size: 12px; margin-top: 8px; }
+.avulsa-catalogo-lista, .avulsa-carrinho-lista { display: grid; list-style: none; padding: 0; margin: 5px 0 0; }
+.avulsa-catalogo-lista { max-height: 280px; overflow: auto; scrollbar-width: thin; scrollbar-color: #49444a #191d21; }
+.avulsa-catalogo-lista li {
+  display: flex; align-items: center; justify-content: space-between; gap: 7px; padding: 6px 2px;
+  border-bottom: 1px solid #ffffff12; font-size: 12px;
+}
+.avulsa-abertura :is(.avulsa-catalogo-lista, .avulsa-carrinho-titulo) div { min-width: 0; overflow-wrap: anywhere; }
+.avulsa-abertura :is(.avulsa-catalogo-lista, .avulsa-carrinho-titulo) small {
+  display: block; color: var(--color-on-surface-variant); font-size: 11px;
+}
+.avulsa-abertura :is(.avulsa-catalogo-lista, .avulsa-carrinho-titulo) button {
+  display: grid; place-items: center; flex: none; width: 36px; color: var(--color-primary);
+}
+.avulsa-carrinho-lista { gap: 6px; }
+.avulsa-carrinho-lista > li { padding: 7px; border: 1px solid #ffffff17; border-radius: 7px; background: #191d21; }
+.avulsa-carrinho-titulo > div { flex: 1; }
+.avulsa-carrinho-titulo > strong { white-space: nowrap; color: var(--color-primary); font-size: 13px; }
+.avulsa-carrinho-campos { display: grid; grid-template-columns: minmax(78px, .4fr) minmax(0, 1fr); gap: 6px; margin-top: 6px; }
+.avulsa-carrinho-campos label { min-width: 0; }
+.avulsa-carrinho-vazio { padding: 18px 8px; text-align: center; border: 1px dashed #ffffff21; border-radius: 7px; }
+.avulsa-abertura-total { display: grid; gap: 1px; font-size: 12px; }
+.avulsa-abertura-total strong { color: var(--color-primary); font-size: 20px; }
+.avulsa-abertura-total small { color: var(--color-on-surface-variant); }
+.avulsa-abertura-botoes { display: flex; gap: 6px; margin-inline-start: auto; }
+@media (max-width: 640px) {
+  .avulsa-abertura-colunas { grid-template-columns: minmax(0, 1fr); }
+  .avulsa-catalogo-lista { max-height: 172px; }
+  .avulsa-abertura footer { flex-wrap: wrap; gap: 6px; }
+  .avulsa-abertura :is(header, footer, .avulsa-abertura-corpo) { padding-inline: 9px; }
+}
+
+.avulsa-cliente {
+  display: grid;
+  gap: 7px;
+  padding: 8px 10px;
+  margin-block: 9px;
+  border: 1px solid #ffffff18;
+  border-radius: 8px;
+  background: #191d21;
+  font-size: 12px;
+}
+.avulsa-cliente > div:first-child { display: grid; gap: 1px; overflow-wrap: anywhere; }
+.avulsa-cliente small, .avulsa-cliente > div:first-child span { color: var(--color-on-surface-variant); }
+.avulsa-cliente-acoes { display: flex; flex-wrap: wrap; gap: 5px; }
+.avulsa-painel .avulsa-cliente form { grid-template-columns: minmax(0, 1fr); margin: 0; }
+.avulsa-painel .avulsa-cliente button {
+  min-height: 34px; border: 1px solid #ffffff23; padding: 4px 8px; background: #24282d; color: #f0e9d9;
+}
+.avulsa-painel .avulsa-cliente button:hover:not(:disabled) { border-color: var(--color-primary); }
+.avulsa-cliente [role="alert"] { color: #ffb0b6; }
+
+:is(.avulsa-abertura, .avulsa-detalhe) .agenda-seletor {
+  --cliente-borda: #ffffff20;
+  --cliente-controle: #12161a;
+  --cliente-painel: #191d21;
+  --cliente-ouro: var(--color-primary, #f8e273);
+  font-size: 12px;
+}
+:is(.avulsa-abertura, .avulsa-detalhe) .agenda-seletor .agenda-seletor-controle {
+  min-height: 36px; padding: 5px 8px; border-radius: 7px; color: #f0e9df;
+}
+:is(.avulsa-abertura, .avulsa-detalhe) .agenda-seletor-controle > span[id] {
+  min-width: 0; overflow-wrap: anywhere;
+}
+:is(.avulsa-abertura, .avulsa-detalhe) .agenda-seletor-painel {
+  z-index: 20; overflow: auto; scrollbar-width: thin; scrollbar-color: #635947 #191d21;
+}
+:is(.avulsa-abertura, .avulsa-detalhe) .agenda-seletor .agenda-profissionais-opcoes button {
+  min-height: 34px; padding: 4px 7px; background: transparent; color: #e8e3d7;
+  overflow-wrap: anywhere; border: 1px solid transparent;
+}
+:is(.avulsa-abertura, .avulsa-detalhe) .agenda-seletor .agenda-profissionais-opcoes button:is(:hover, :focus-visible) {
+  background: #ffffff0b;
+}
+:is(.avulsa-abertura, .avulsa-detalhe) .agenda-seletor .agenda-profissionais-opcoes button[aria-pressed="true"] {
+  border-color: #f8e27347; background: #f8e27315; color: var(--cliente-ouro);
+}
+:is(.avulsa-abertura, .avulsa-detalhe) .agenda-seletor :is(button, input):focus-visible { outline-offset: 1px; }

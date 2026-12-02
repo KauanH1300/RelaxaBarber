@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import axios from 'axios';
 import { carregarTs } from './helpers/carregarTs.mjs';
+import { comCsrfEquipe } from './helpers/csrfEquipe.mjs';
 
 const storage = new Map([['token', 'token-ficticio']]);
 globalThis.localStorage = { getItem: k => storage.get(k) ?? null, setItem: (k,v) => storage.set(k,v), removeItem: k => storage.delete(k) };
@@ -14,7 +15,8 @@ const admin = { id: 'admin', perfil: 'admin' };
 const reserva = { id: 'reserva', filial_id: 'filial', data: '2099-01-01', hora_inicio: '09:00:00', hora_fim: '09:30:00',
   barbeiro_id: 'barbeiro', status: 'pendente', atualizado_em: '2026-11-16T10:00:00.123456Z' };
 const dados = { data: '2099-01-02', hora_inicio: '11:00', barbeiro_id: 'outro', motivo: '  Cliente pediu  ' };
-const iniciar = () => mudarContexto('token-ficticio', 'filial');
+const { obterToken } = await carregarTs('services/sessao.ts');
+const iniciar = () => mudarContexto(obterToken(), 'filial');
 
 test('timeout e falhas de transporte são incertas, conflito recebido é rejeição', () => {
   for (const status of [408, 500, 502, 503, 504]) {
@@ -49,7 +51,7 @@ test('permissão considera profissional e estado do atendimento', () => {
 
 test('envia somente os campos permitidos e mantém precisão da versão', async () => {
   const marca = iniciar(); let chamada;
-  api.defaults.adapter = async config => { chamada = config; return { status: 200, data: { ...reserva, ...dados }, config }; };
+  api.defaults.adapter = comCsrfEquipe(async config => { chamada = config; return { status: 200, data: { ...reserva, ...dados }, config }; });
   await r.salvarReagendamento(reserva, { ...dados, cliente_id: 'proibido', valor_total: 999 }, admin, marca);
   assert.equal(chamada.url, '/agendamentos/reserva/reagendamento');
   assert.equal(chamada.params.filial_id, 'filial');
@@ -77,7 +79,7 @@ test('entradas inválidas e transferência sem permissão não fazem requisiçõ
 test('formulário de outra filial ou sessão não grava', async () => {
   const marca = iniciar(); let calls = 0;
   api.defaults.adapter = async () => { calls++; throw new Error('Não deveria enviar'); };
-  mudarContexto('token-ficticio', 'outra');
+  mudarContexto(obterToken(), 'outra');
   await assert.rejects(r.salvarReagendamento(reserva, dados, admin, marca), axios.isCancel);
   assert.equal(calls, 0);
 });
@@ -87,13 +89,13 @@ test('consulta reúne reserva e histórico da filial e descarta resposta tardia'
   api.defaults.adapter = async config => ({ status:200, data: config.url.endsWith('/reagendamentos') ? [] : reserva, config });
   assert.deepEqual(await r.consultarReagendamento('reserva', marca), { reserva, historico: [] });
   marca = iniciar();
-  api.defaults.adapter = async config => { mudarContexto('token-ficticio', 'outra'); return { status:200, data:reserva, config }; };
+  api.defaults.adapter = async config => { mudarContexto(obterToken(), 'outra'); return { status:200, data:reserva, config }; };
   await assert.rejects(r.consultarReagendamento('reserva', marca), axios.isCancel);
 });
 
 for (const status of [403, 404, 409, 422, 503]) test(`preserva erro HTTP ${status} sem repetir escrita`, async () => {
   const marca = iniciar(); let calls = 0;
-  api.defaults.adapter = async config => { calls++; throw new axios.AxiosError('falha', undefined, config, null, { status, data:{ detail:'Conflito seguro' }, config }); };
+  api.defaults.adapter = comCsrfEquipe(async config => { calls++; throw new axios.AxiosError('falha', undefined, config, null, { status, data:{ detail:'Conflito seguro' }, config }); });
   await assert.rejects(r.salvarReagendamento(reserva, dados, admin, marca), e => e.response?.status === status);
   assert.equal(calls, 1);
 });

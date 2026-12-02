@@ -9,15 +9,17 @@ globalThis.window=new EventTarget();
 const f=await carregarTs('services/financeiro.ts');
 const {default:api}=await carregarTs('services/api.ts');
 const filial=await carregarTs('services/filialAtiva.ts');
+const {obterToken}=await carregarTs('services/sessao.ts');
 const comanda={id:'comanda',filial_id:'filial'};
 const pendente={chave:'11111111-1111-4111-8111-111111111111',operacao:'habilitacao-financeira',payload:{conferencia:'a'.repeat(64),confirmado:true,motivo:'Conferido'}};
 
 test('habilitacao incerta preserva chave e payload sem criar recebimentos',async()=>{
-  filial.mudarContexto('token-ficticio','filial');
+  filial.mudarContexto(obterToken(),'filial');
   const storage=f.chaveStorage('recepcao',comanda),calls=[];
   let confirmacoes=0;
   const registros=new Set();
   api.defaults.adapter=async config=>{
+    if(config.url==='/auth/csrf')return {status:200,data:{csrf:'fixture'},config};
     calls.push({url:config.url,payload:config.data,key:config.headers.get('Idempotency-Key'),filial:config.params.filial_id});
     if(!registros.has(calls.at(-1).key)){registros.add(calls.at(-1).key);confirmacoes++;}
     if(calls.length===1)throw new axios.AxiosError('timeout ficticio','ECONNABORTED',config);

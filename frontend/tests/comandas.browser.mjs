@@ -27,7 +27,8 @@ const rows = ['aberta', 'fechada', 'pendente', 'aberta', 'cancelada', 'aberta', 
 let role = 'admin', panelMode = 'normal', detailMode = 200;
 const requests = [];
 const server = createServer(async (req, res) => {
-  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Origin', req.headers.origin ?? 'http://127.0.0.1');
+  res.setHeader('Access-Control-Allow-Credentials', 'true');
   res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type');
   if (req.method === 'OPTIONS') return res.writeHead(204).end();
   const url = new URL(req.url, 'http://localhost');
@@ -36,6 +37,8 @@ const server = createServer(async (req, res) => {
   if (url.pathname === '/auth/me') return reply(200, { id: own, nome: 'Operador fictício', email: 'ui@example.test', perfil: role, ativo: true });
   if (url.pathname === '/filiais') return reply(200, [{ id: a, nome: 'Unidade A', fuso_horario: 'America/Recife' }, { id: b, nome: 'Unidade B', fuso_horario: 'America/Recife' }]);
   if (url.pathname === '/usuarios/barbeiros') return reply(200, [{ id: own, nome: 'Profissional A' }, ...(role === 'barbeiro' ? [] : [{ id: other, nome: 'Profissional B' }])]);
+  if (url.pathname === '/estoque/alertas') return reply(200, []);
+  if (url.pathname === '/estoque/produtos' || /\/(?:beneficios|historico)$/.test(url.pathname)) return reply(200, []);
   if (url.pathname === '/comandas/painel') {
     const mode = panelMode;
     if (mode === 'delay') await new Promise((resolve) => setTimeout(resolve, 900));
@@ -104,6 +107,7 @@ try {
   await command('browsingContext.navigate', { context, url: `${origin}/comandas`, wait: 'complete' });
   await waitText('Cliente fictício 1');
   assert.equal(await evaluate('document.querySelectorAll(".comanda-card").length'), 6);
+  assert.equal(await evaluate('getComputedStyle(document.querySelector(".comandas-grade")).gridTemplateColumns.split(" ").length'), 3);
   assert.ok(await evaluate('document.querySelector(".comandas-indicadores").textContent.includes("222,00")'));
   await screenshot('comandas-desktop');
   await click('.comandas-paginacao button:last-child'); await waitText('Página 2 de 2');
@@ -139,19 +143,22 @@ try {
   }
   await search('fictício 8');
   await waitFor(() => evaluate('document.querySelectorAll(".comanda-card").length === 1'), 'pesquisa');
+  assert.ok(await evaluate('document.querySelector(".comanda-card").offsetWidth < document.querySelector(".comandas-grade").offsetWidth / 2'));
   assert.ok(requests.some((r) => r.params.busca === 'fictício 8'));
   await search(''); await waitText('Página 1 de 2');
   await command('browsingContext.setViewport', { context, viewport: { width: 900, height: 1000 } });
   assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth'));
+  assert.equal(await evaluate('getComputedStyle(document.querySelector(".comandas-grade")).gridTemplateColumns.split(" ").length'), 2);
   await screenshot('comandas-tablet');
   await command('browsingContext.setViewport', { context, viewport: { width: 390, height: 844 } });
   assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth'));
+  assert.equal(await evaluate('getComputedStyle(document.querySelector(".comandas-grade")).gridTemplateColumns.split(" ").length'), 1);
   assert.ok(await evaluate('document.querySelector("button[title=Sair]").getBoundingClientRect().width > 0'));
   await screenshot('comandas-mobile');
   await click('[aria-label="Visualizar em lista"]');
   assert.ok(await evaluate('!!document.querySelector(".comandas-lista")'));
-  panelMode = 'delay'; await click('.comandas-cabecalho button'); await waitText('Carregando comandas'); await waitText('Cliente fictício 1');
-  panelMode = 'error'; await click('.comandas-cabecalho button'); await waitText('Consulta temporariamente indisponível');
+  panelMode = 'delay'; await click('.comandas-controles-filtro > button[type=button]'); await waitText('Carregando comandas'); await waitText('Cliente fictício 1');
+  panelMode = 'error'; await click('.comandas-controles-filtro > button[type=button]'); await waitText('Consulta temporariamente indisponível');
   panelMode = 'empty'; await click('.comandas-estado button'); await waitText('Nenhuma comanda encontrada');
   panelMode = 'normal';
   await evaluate(`(()=>{const select=document.querySelector('[aria-label="Filial ativa"]');select.value=${JSON.stringify(b)};select.dispatchEvent(new Event('change',{bubbles:true}));})()`);
@@ -160,12 +167,14 @@ try {
   await evaluate(`localStorage.setItem('relaxabarber:filial:${own}',${JSON.stringify(a)})`);
   await command('browsingContext.navigate', { context, url: `${origin}/comandas`, wait: 'complete' }); await waitText('Cliente fictício 1');
   assert.equal(await evaluate('document.querySelectorAll(".comanda-card").length'), 4);
-  assert.equal(await evaluate('document.querySelector(".comandas-filtros select").options.length'), 2);
+  await click('.comandas-filtros .agenda-seletor-controle');
+  await waitText('Minha agenda');
+  assert.equal(await evaluate('document.querySelectorAll(".comandas-filtros .agenda-profissionais-opcoes button").length'), 2);
   console.log('PASS: cards, indicadores, paginação, detalhe, Escape/foco, erros, busca, status, grade/lista, loading, vazio, filial, perfil e mobile; API fictícia local.');
   await command('session.end');
 } finally {
   ws?.close(); vite?.kill('SIGTERM'); firefox?.kill('SIGTERM');
   server.closeAllConnections(); await new Promise((resolve) => server.close(resolve));
   await new Promise((resolve) => setTimeout(resolve, 300));
-  await rm(profile, { recursive: true, force: true });
+  await rm(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 }

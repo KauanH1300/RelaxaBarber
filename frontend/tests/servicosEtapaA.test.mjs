@@ -4,6 +4,7 @@ import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router-dom';
 import { carregarTs } from './helpers/carregarTs.mjs';
+import { comCsrfEquipe } from './helpers/csrfEquipe.mjs';
 
 globalThis.localStorage = { getItem: () => null };
 globalThis.window = new EventTarget();
@@ -25,12 +26,12 @@ test('formulário aceita comissão zero e delimita percentual entre 0 e 100', ()
 test('consumidores aceitam catálogo sem comissão e consulta administrativa por ID', async () => {
   const chamadas = [];
   const catalogo = { id: 'servico-teste', nome: 'Corte', preco: 0, tempo_estimado: 30, ativo: true };
-  api.defaults.adapter = async (config) => {
+  api.defaults.adapter = comCsrfEquipe(async (config) => {
     chamadas.push({ method: config.method, url: config.url, data: config.data });
     return { status: 200, statusText: 'OK', headers: {}, config,
       data: config.url === '/servicos/' && config.method === 'get'
         ? [catalogo] : { ...catalogo, comissao_padrao: 0 } };
-  };
+  });
   const lista = await listarServicos();
   assert.equal(lista.data[0].preco, 0);
   assert.equal('comissao_padrao' in lista.data[0], false);

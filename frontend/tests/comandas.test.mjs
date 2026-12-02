@@ -11,6 +11,7 @@ globalThis.window = new EventTarget();
 const service = await carregarTs('services/comandas.ts');
 const { default: api } = await carregarTs('services/api.ts');
 const contexto = await carregarTs('services/filialAtiva.ts');
+const { obterToken } = await carregarTs('services/sessao.ts');
 const operacoes = await carregarTs('services/operacaoProduto.ts');
 const { CardComanda, Indicadores } = await carregarTs('pages/comandas/ComponentesComanda.tsx');
 const { ConteudoDetalhe } = await carregarTs('pages/comandas/DetalheComanda.tsx');
@@ -25,12 +26,13 @@ const comanda = {
 };
 
 test('produto mantém chave, quantidade e versão quando a recuperação da escrita é recusada', async () => {
-  contexto.mudarContexto('jwt-ficticio', 'filial-a');
+  contexto.mudarContexto(obterToken(), 'filial-a');
   const op = { chave: '12345678-0000-4000-8000-123456789abc', metodo: 'post',
     caminho: `/comandas/${comanda.id}/produtos`, dados: { quantidade: 2 }, versao: 3 };
   const chamadas = [];
   const chave = 'operacao-teste';
   api.defaults.adapter = async config => {
+    if (config.url === '/auth/csrf') return { status: 200, data: { csrf: 'fixture' }, config };
     chamadas.push([config.headers.get('Idempotency-Key'), config.params.versao, config.data]);
     if (chamadas.length < 3) throw new axios.AxiosError('fixture', undefined, config, undefined, { status: chamadas.length === 1 ? 408 : 403 });
     return { status: 200, data: { id: 'produto' }, config };
@@ -58,10 +60,25 @@ test('card sem itens não inventa serviços', () => {
   assert.match(render(CardComanda, { comanda: { ...comanda, itens: [], total: '0.00' }, aoDetalhar() {} }), /Nenhum item registrado/);
 });
 
+test('card resume quatro itens e mantém saldo separado do total', () => {
+  const itens = Array.from({ length: 6 }, (_, i) => ({ ...comanda.itens[0], id: String(i), descricao: `Item ${i + 1}` }));
+  const atual = { ...comanda, itens, saldo_financeiro: '7.10', status_apresentacao: 'pagamento_pendente' };
+  const html = render(CardComanda, { comanda: atual, aoDetalhar() {} });
+  assert.match(html, /Item 4/);
+  assert.doesNotMatch(html, /Item 5/);
+  assert.match(html, /\+2 itens nos detalhes/);
+  assert.match(html, /Saldo pendente: R\$\s*7,10/);
+  assert.match(html, /Total dos itens<\/span><strong>R\$\s*25,00/);
+  assert.doesNotMatch(render(CardComanda, { comanda: { ...atual, status_apresentacao: 'restrito' }, aoDetalhar() {} }), /7,10/);
+});
+
 test('indicadores usam agregado financeiro verificado do servidor', () => {
-  const dados = { contagens: { aberta: 9, pendente: 2, fechada: 7, cancelada: 1 }, valor_abertas: '1200.50', pagamentos_disponiveis: true, abertas_verificadas:9, fechadas_periodo:7, aguardando_pagamento:2 };
+  const dados = { contagens: { aberta: 9, pendente: 2, fechada: 7, cancelada: 1 }, valor_abertas: '1200.50', recebido_no_periodo: '425.75', pagamentos_disponiveis: true, abertas_verificadas:9, fechadas_periodo:7, aguardando_pagamento:2 };
   const html = render(Indicadores, { dados, carregando: false });
-  for (const text of ['>9<', '>7<', '1.200,50', '>2<', 'Quitação comprovada']) assert.ok(html.includes(text), text);
+  assert.deepEqual([...html.matchAll(/<h2>([^<]+)<\/h2>/g)].map(match => match[1]), [
+    'Comandas abertas', 'Aguardando pagamento', 'Saldo a receber', 'Recebido no período',
+  ]);
+  for (const text of ['>9<', '>2<', '1.200,50', '425,75']) assert.ok(html.includes(text), text);
   const loading = render(Indicadores, { dados: null, carregando: true });
   assert.match(loading, /aria-busy="true"/);
   assert.ok(loading.includes('—') && !loading.includes('>0<'));
@@ -105,7 +122,7 @@ test('intervalos da paginação incluem páginas finais e vazias', () => {
 });
 
 test('filtros e página são enviados ao servidor com filial autorizada', async () => {
-  contexto.mudarContexto('jwt-ficticio', 'filial-a');
+  contexto.mudarContexto(obterToken(), 'filial-a');
   api.defaults.adapter = async (config) => {
     assert.equal(config.url, '/comandas/painel');
     assert.deepEqual(config.params, { busca: 'cliente', profissional_id: 'profissional', data_inicio: '2099-01-01', data_fim: '2099-01-31', status_financeiro: 'aberta', pagina: 2, tamanho: 6, filial_id: 'filial-a' });
@@ -116,7 +133,7 @@ test('filtros e página são enviados ao servidor com filial autorizada', async 
 });
 
 test('detalhe usa UUID inteiro e descarta resposta antiga após troca de filial', async () => {
-  contexto.mudarContexto('jwt-ficticio', 'filial-a');
+  contexto.mudarContexto(obterToken(), 'filial-a');
   let liberar, iniciou;
   const pronto = new Promise((resolve) => { iniciou = resolve; });
   api.defaults.adapter = (config) => new Promise((resolve) => {
@@ -125,7 +142,7 @@ test('detalhe usa UUID inteiro e descarta resposta antiga após troca de filial'
   });
   const pending = service.detalharComanda(comanda.id);
   await pronto;
-  contexto.mudarContexto('jwt-ficticio', 'filial-b'); liberar();
+  contexto.mudarContexto(obterToken(), 'filial-b'); liberar();
   await assert.rejects(pending, axios.isCancel);
 });
 
@@ -145,7 +162,8 @@ test('detalhe mantém pessoas no cabeçalho sem repetição nem aviso longo', ()
   assert.ok(!html.includes('Consulte o financeiro verificado.'));
   assert.equal(html.split('Unidade A').length - 1, 1);
   assert.ok(!html.includes('America/Recife'));
-  assert.ok(html.includes('aria-label="Status do atendimento"'));
+  assert.match(html, /<dt>Atendimento<\/dt><dd>Concluído<\/dd>/);
+  assert.match(html, /<th scope="col">Descrição<\/th><th scope="col">Qtd\.<\/th><th scope="col">Valor<\/th>/);
   const principal = html.split('<details class="comanda-identificadores">')[0];
   for (const campo of ['Estado operacional histórico', 'Fechamento operacional histórico', 'Fechamento financeiro comprovado', 'Pagamento não verificado']) assert.ok(!principal.includes(campo), campo);
   assert.ok(html.includes('<summary>Histórico e identificação</summary>'));

@@ -26,7 +26,7 @@ export function AdicionarServico({ comanda, bloqueado, motivoBloqueio, aoBloquei
   const [tentativa, setTentativa] = useState(0);
   const trava = useRef(false);
   const montado = useRef(true);
-  const seletor = useRef<HTMLSelectElement>(null);
+  const seletor = useRef<HTMLDivElement>(null);
   const botao = useRef<HTMLButtonElement>(null);
   useEffect(() => { montado.current = true; return () => { montado.current = false; }; }, []);
   useEffect(() => { aoBloqueio(aberto || ocupado || !!pendente || !!recuperacao.erro); }, [aberto, ocupado, pendente, recuperacao.erro, aoBloqueio]);
@@ -35,7 +35,10 @@ export function AdicionarServico({ comanda, bloqueado, motivoBloqueio, aoBloquei
     const controller = new AbortController();
     catalogoItens(controller.signal).then((data) => { if (!controller.signal.aborted) setServicos(data); })
       .catch(() => { if (!controller.signal.aborted) setErro('Não foi possível carregar os serviços. Tente novamente.'); })
-      .finally(() => { if (!controller.signal.aborted) { setCarregando(false); seletor.current?.focus(); } });
+      .finally(() => { if (!controller.signal.aborted) {
+        setCarregando(false);
+        requestAnimationFrame(() => seletor.current?.querySelector<HTMLButtonElement>('.agenda-seletor-controle')?.focus());
+      } });
     return () => controller.abort();
   }, [aberto, tentativa]);
   const permitido = permiteInclusao(usuario, comanda);
@@ -81,7 +84,9 @@ export function AdicionarServico({ comanda, bloqueado, motivoBloqueio, aoBloquei
     {pendente && <aside role="status"><p>Inclusão aguardando confirmação. Recupere com a mesma chave e os mesmos dados; não adicione novamente.</p><button type="button" disabled={ocupado || bloqueado} onClick={() => void enviar(pendente, true)}>Recuperar inclusão</button></aside>}
     {aberto && !pendente && <form onSubmit={confirmar}>
       <fieldset disabled={!permitido || ocupado || bloqueado || carregando || !!recuperacao.erro}><legend>Adicionar serviço cadastrado</legend>
-        <label>Serviço<select required ref={seletor} value={servicoId} onChange={(e) => setServicoId(e.target.value)}><option value="">Selecione um serviço</option>{servicos.map((s) => <option key={s.id} value={s.id}>{s.nome} · {moeda(String(s.preco))}</option>)}</select></label>
+        <div ref={seletor}><SeletorOpcoes rotulo="Serviço" selecionado={servicoId} alterar={setServicoId} painelFixo
+          desabilitado={!permitido || ocupado || bloqueado || carregando || !!recuperacao.erro}
+          opcoes={[{ id: '', nome: 'Selecione um serviço' }, ...servicos.map(s => ({ id: s.id, nome: `${s.nome} · ${moeda(String(s.preco))}` }))]} /></div>
         <label>Quantidade<input required type="number" min="1" max="999" step="1" value={quantidade} onChange={(e) => setQuantidade(e.target.value)} /></label>
         {selecionado && <p>Valor unitário: {moeda(String(selecionado.preco))} · Subtotal previsto: {Number.isInteger(numero) && numero >= 1 && numero <= 999 ? moeda(String(Math.round(selecionado.preco * 100) * numero / 100)) : '—'}</p>}
         <p>O preço definitivo será validado no servidor na confirmação. O horário do atendimento não será alterado.</p>
@@ -92,3 +97,4 @@ export function AdicionarServico({ comanda, bloqueado, motivoBloqueio, aoBloquei
     </form>}
   </section>;
 }
+import { SeletorOpcoes } from '../portal/SeletoresReagendamento';

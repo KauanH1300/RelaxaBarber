@@ -1,4 +1,5 @@
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
 from decimal import Decimal
 from threading import Barrier
 from uuid import UUID, uuid4
@@ -15,7 +16,8 @@ from test_seguranca_horarios import chamar
 def preparar(pg, data, saldo=3):
     from app.models import Comanda, PerfilEnum, ProdutoEstoque, Usuario
     with Session(pg, expire_on_commit=False) as db:
-        admin = Usuario(nome='Admin avulsa', email=f'{uuid4()}@example.test', senha_hash='ficticio', perfil=PerfilEnum.ADMIN)
+        admin = Usuario(nome='Admin avulsa', email=f'{uuid4()}@example.test', senha_hash='ficticio',
+                        perfil=PerfilEnum.ADMIN, email_confirmado_em=datetime.now(timezone.utc))
         comanda = Comanda(id=uuid4(), filial_id=data['filial'], tipo='avulsa', status='aberta', valor_total=0, comissoes_ativas=True)
         produto = ProdutoEstoque(id=uuid4(), filial_id=data['filial'], nome='Produto QA', unidade='un', venda=True, consumo=False, custo=2, preco_venda=10, estoque_minimo=0, saldo=saldo, ativo=True, comissao_padrao=20)
         db.add_all([admin, comanda, produto]); db.commit()
@@ -132,23 +134,32 @@ def test_mesma_chave_concorrente_apenas_uma_baixa(runtime_pg, pg, data):
 def test_abertura_idempotente_com_controle_financeiro(runtime_pg, pg, data):
     from app.models import Usuario
     from app.services.produtos_avulsos import abrir
-    admin, _, _ = preparar(pg, data)
+    from app.services.financeiro_errors import EstadoFinanceiroIncompativel
+    admin, _, produto = preparar(pg, data)
     chave, barreira = uuid4(), Barrier(2)
+    chave_insuficiente = uuid4()
+    with Session(runtime_pg, expire_on_commit=False) as db, pytest.raises(EstadoFinanceiroIncompativel):
+        abrir(db, db.get(Usuario, admin), data['filial'], chave_insuficiente,
+              produto={'produto_id': produto, 'quantidade': 4})
+
     def tentativa(_):
         with Session(runtime_pg, expire_on_commit=False) as db:
             usuario = db.get(Usuario, admin)
             barreira.wait()
-            return abrir(db, usuario, data['filial'], chave)
+            return abrir(db, usuario, data['filial'], chave, produto={'produto_id': produto, 'quantidade': 1})
     with ThreadPoolExecutor(max_workers=2) as pool:
         resultados = list(pool.map(tentativa, range(2)))
     assert resultados[0] == resultados[1]
     with pg.connect() as db:
+        assert db.scalar(text('SELECT count(*) FROM comandas WHERE chave_abertura=:chave'), {'chave': chave_insuficiente}) == 0
         assert db.scalar(text('SELECT count(*) FROM comandas WHERE filial_id=:filial AND chave_abertura=:chave'), dict(filial=data['filial'], chave=chave)) == 1
         assert db.scalar(text('SELECT count(*) FROM controles_financeiros_comanda WHERE comanda_id=:id'), {'id': UUID(resultados[0]['id'])}) == 1
+        assert db.scalar(text('SELECT saldo FROM produtos_estoque WHERE id=:id'), {'id': produto}) == 2
 
 
 def test_rotas_avulsas_exigem_autenticacao_e_repetem_operacao(api, runtime_pg, pg, data):
     from app.core.security import criar_token
+    from app.core.cookies_equipe import COOKIE, assinar
     admin, _, produto = preparar(pg, data)
     token = criar_token(admin)
     chave = uuid4()
@@ -156,14 +167,71 @@ def test_rotas_avulsas_exigem_autenticacao_e_repetem_operacao(api, runtime_pg, p
         scope = dict(scope, headers=[*scope['headers'], (b'idempotency-key', str(chave).encode())])
         await api(scope, receive, send)
     abertura = f"/comandas/avulsas?filial_id={data['filial']}"
-    status, resposta = chamar(com_chave, abertura, method='POST', token=token)
+    cabecalhos = [('origin', 'http://localhost:5173'), ('cookie', f'{COOKIE}={token}'), ('x-equipe-csrf', assinar(token))]
+
+    def requisitar(caminho, dados=None):
+        return chamar(com_chave, caminho, method='POST', dados=dados, cabecalhos=cabecalhos)
+
+    assert requisitar(abertura)[0] == 422
+    dados = {'produto': {'produto_id': str(produto), 'quantidade': 1}}
+    status, resposta = requisitar(abertura, dados)
     assert status == 201
-    assert chamar(com_chave, abertura, method='POST', token=token) == (status, resposta)
+    assert requisitar(abertura, dados) == (status, resposta)
     caminho = f"/comandas/{resposta['id']}/produtos?filial_id={data['filial']}"
-    assert chamar(com_chave, caminho, method='POST', dados={'produto_id': str(produto), 'quantidade': 1}, token=token)[0] == 200
-    status, conflito = chamar(com_chave, caminho, method='POST', dados={'produto_id': str(produto), 'quantidade': 2}, token=token)
+    assert requisitar(caminho, {'produto_id': str(produto), 'quantidade': 1})[0] == 200
+    status, conflito = requisitar(caminho, {'produto_id': str(produto), 'quantidade': 2})
     assert status == 409 and conflito['detail']['codigo'] == 'conflito_idempotencia'
     assert chamar(com_chave, abertura, method='POST')[0] == 401
+
+
+@pytest.mark.parametrize('identificar', [False, True])
+def test_abertura_com_varios_produtos_e_comissao_por_item(api, pg, data, identificar):
+    from app.core.cookies_equipe import COOKIE, assinar
+    from app.core.security import criar_token
+    from app.models import ClienteFilial
+
+    admin, _, primeiro = preparar(pg, data)
+    _, _, segundo = preparar(pg, data, saldo=1)
+    with Session(pg) as db, db.begin():
+        db.add(ClienteFilial(cliente_id=data['client'], filial_id=data['filial']))
+
+    token = criar_token(admin)
+    rota = f"/comandas/avulsas?filial_id={data['filial']}"
+    cliente = str(data['client']) if identificar else None
+    itens = [
+        {'produto_id': str(primeiro), 'quantidade': 2, 'profissional_id': str(data['user'])},
+        {'produto_id': str(segundo), 'quantidade': 1},
+    ]
+
+    def abrir(chave, produtos, cliente_id=cliente):
+        return chamar(api, rota, method='POST', dados={'cliente_id': cliente_id, 'produtos': produtos},
+                      cabecalhos=[('origin', 'http://localhost:5173'), ('cookie', f'{COOKIE}={token}'),
+                                  ('x-equipe-csrf', assinar(token)), ('idempotency-key', str(chave))])
+
+    chave_falha = uuid4()
+    assert abrir(chave_falha, [itens[0], itens[1] | {'quantidade': 2}])[0] == 409
+    with pg.connect() as db:
+        assert db.scalar(text('SELECT count(*) FROM comandas WHERE chave_abertura=:chave'), {'chave': chave_falha}) == 0
+        assert db.scalar(text('SELECT saldo FROM produtos_estoque WHERE id=:id'), {'id': primeiro}) == 3
+        assert db.scalar(text('SELECT count(*) FROM movimentos_estoque WHERE produto_id=:id'), {'id': primeiro}) == 0
+
+    chave = uuid4()
+    status, resposta = abrir(chave, itens)
+    assert status == 201, resposta
+    assert abrir(chave, itens) == (status, resposta)
+    assert abrir(chave, itens[:1])[0] == 409
+    assert abrir(chave, itens, None if identificar else str(data['client']))[0] == 409
+    ident = UUID(resposta['id'])
+    with pg.connect() as db:
+        comanda = db.execute(text('SELECT cliente_id, status, valor_total FROM comandas WHERE id=:id'), {'id': ident}).one()
+        assert tuple(comanda) == (data['client'] if identificar else None, 'aberta', Decimal('30'))
+        linhas = db.execute(text('SELECT produto_id, quantidade, comissao_profissional_id FROM itens_comanda WHERE comanda_id=:id'),
+                            {'id': ident}).all()
+        assert {linha.produto_id: (linha.quantidade, linha.comissao_profissional_id) for linha in linhas} == {
+            primeiro: (2, data['user']), segundo: (1, None),
+        }
+        assert db.scalar(text('SELECT count(*) FROM movimentos_estoque WHERE comanda_id=:id'), {'id': ident}) == 2
+        assert db.scalar(text('SELECT count(*) FROM pagamentos_comanda WHERE comanda_id=:id'), {'id': ident}) == 0
 
 
 def test_financeiro_avulsa_parcial_estorno_e_quitacao(runtime_pg, pg, data):
@@ -180,6 +248,10 @@ def test_financeiro_avulsa_parcial_estorno_e_quitacao(runtime_pg, pg, data):
         with Session(runtime_pg, expire_on_commit=False) as db:
             return registrar_recebimentos(comanda, pagamentos=[dict(valor=Decimal(valor), forma='pix', recebido_em=agora, confirmado=True)], chave_idempotencia=uuid4(), db=db, usuario=db.get(Usuario, admin), filial_id=data['filial'])
     pagamento = receber('10.00')[0]
+    from app.services.produtos_avulsos import vincular_cliente
+    with Session(runtime_pg) as db, pytest.raises(EstadoFinanceiroIncompativel):
+        vincular_cliente(db, db.get(Usuario, admin), data['filial'], comanda,
+                         cliente_id=data['client'], cliente_anterior_id=None)
     with pytest.raises(EstadoFinanceiroIncompativel):
         executar(runtime_pg, data, admin, comanda, uuid4(), acao='remover', item_id=UUID(item['item_id']))
     from app.schemas.cancelamento_comanda import CancelamentoComandaCreate
@@ -198,6 +270,40 @@ def test_financeiro_avulsa_parcial_estorno_e_quitacao(runtime_pg, pg, data):
     with pg.connect() as db:
         assert db.scalar(text('SELECT status FROM comandas WHERE id=:id'), {'id':comanda}) == 'fechada'
         assert db.scalar(text('SELECT liberada FROM eventos_comissao WHERE item_id=:id ORDER BY ordem DESC LIMIT 1'), {'id':UUID(item['item_id'])}) == Decimal('4.00')
+
+
+def test_cliente_avulsa_identifica_altera_e_remove_com_escopo_e_concorrencia(api, pg, data):
+    from app.core.cookies_equipe import COOKIE, assinar
+    from app.core.security import criar_token
+    from app.models import Cliente, ClienteFilial
+
+    admin, comanda, produto = preparar(pg, data)
+    primeiro, segundo, externo = uuid4(), uuid4(), uuid4()
+    with Session(pg) as db, db.begin():
+        db.add_all(Cliente(id=id, nome='Cliente QA', telefone=f'8199999000{i}')
+                   for i, id in enumerate((primeiro, segundo, externo)))
+        db.flush()
+        db.add_all(ClienteFilial(cliente_id=id, filial_id=data['filial']) for id in (primeiro, segundo))
+
+    rota = f"/comandas/avulsas/{comanda}/cliente?filial_id={data['filial']}"
+
+    def patch(cliente, anterior, ator=admin):
+        token = criar_token(ator)
+        return chamar(api, rota, method='PATCH',
+                      dados={'cliente_id': str(cliente) if cliente else None,
+                             'cliente_anterior_id': str(anterior) if anterior else None},
+                      cabecalhos=[('origin', 'http://localhost:5173'), ('cookie', f'{COOKIE}={token}'),
+                                  ('x-equipe-csrf', assinar(token))])[0]
+
+    assert patch(primeiro, None, data['user']) in (403, 404)
+    assert patch(externo, None) == 422
+    assert patch(primeiro, None) == patch(primeiro, None) == 204
+    assert patch(segundo, None) == 409
+    assert patch(segundo, primeiro) == 204
+    assert patch(None, segundo) == 204
+    with pg.connect() as db:
+        assert db.scalar(text('SELECT cliente_id FROM comandas WHERE id=:id'), {'id': comanda}) is None
+        assert db.scalar(text('SELECT saldo FROM produtos_estoque WHERE id=:id'), {'id': produto}) == 3
 
 
 def test_cancelamento_avulsa_reposicao_idempotente(runtime_pg, pg, data):

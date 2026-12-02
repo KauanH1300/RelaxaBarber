@@ -21,15 +21,18 @@ TELEFONE = '81999991234'
 
 @pytest.fixture
 def duplicata(api, pg, agenda, duas_filiais):
-    from app.models import Cliente
+    from app.models import Cliente, ProdutoEstoque
     from app.services.clientes import garantir_vinculo
 
     s = duas_filiais | {'token': agenda['token'], 'engine': agenda['engine']}
+    produto = uuid4()
     with Session(pg) as db, db.begin():
         db.get(Cliente, s['client']).telefone = TELEFONE
         garantir_vinculo(db, s['client'], s['filial'])
+        db.add(ProdutoEstoque(id=produto, filial_id=s['filial'], nome='Produto QA', unidade='un',
+                             venda=True, consumo=False, custo=2, preco_venda=10, estoque_minimo=0, saldo=3))
     presencial = cadastrar(api, s, 'Ficha presencial', '(81) 99999-1234')
-    return s | {'presencial': UUID(presencial), 'recepcao': criar_recepcao(pg, s)}
+    return s | {'presencial': UUID(presencial), 'recepcao': criar_recepcao(pg, s), 'produto': produto}
 
 
 def decisao(s, acao='associar', versao=None, **campos):
@@ -57,13 +60,17 @@ def ids_api(api, s, caminho, busca='', filial=None):
 
 def abrir_avulsa(api, s, cliente, chave=None, filial=None):
     from app.core.security import criar_token
+    from app.core.cookies_equipe import COOKIE, assinar
 
     async def app(scope, receive, send):
         scope = dict(scope, headers=[*scope['headers'], (b'idempotency-key', str(chave or uuid4()).encode())])
         await api(scope, receive, send)
 
+    token = criar_token(s['admin'])
     return chamar(app, f"/comandas/avulsas?filial_id={filial or s['filial']}", method='POST',
-                  dados={'cliente_id': str(cliente)}, token=criar_token(s['admin']))
+                  dados={'cliente_id': str(cliente), 'produto': {'produto_id': str(s['produto']), 'quantidade': 1}},
+                  cabecalhos=[('origin', 'http://localhost:5173'), ('cookie', f'{COOKIE}={token}'),
+                              ('x-equipe-csrf', assinar(token))])
 
 
 def test_associacao_usa_principal_em_seletores_agenda_avulsa_e_pode_desfazer(api, pg, duplicata):

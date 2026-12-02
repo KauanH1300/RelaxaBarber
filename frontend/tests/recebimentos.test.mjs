@@ -26,7 +26,12 @@ test('replay conserva chave e payload apos timeout e consulta posterior',async()
  const c={id:'fixture',filial_id:'filial'};const storage=f.chaveStorage('user',c);
  const pending={operacao:'recebimentos',chave:'11111111-1111-4111-8111-111111111111',payload:f.prepararRecebimentos(resumo,[p],data,false)};
  const sent=[];
- api.defaults.adapter=async config=>{sent.push({url:config.url,data:config.data,key:config.headers['Idempotency-Key']});if(sent.length===1)throw Error('timeout ficticio');return {data:[{id:'receipt'}],status:200,statusText:'OK',headers:{},config};};
+ api.defaults.adapter=async config=>{
+  if(config.url==='/auth/csrf')return {status:200,data:{csrf:'fixture'},config};
+  sent.push({url:config.url,data:config.data,key:config.headers['Idempotency-Key']});
+  if(sent.length===1)throw Error('timeout ficticio');
+  return {data:[{id:'receipt'}],status:200,statusText:'OK',headers:{},config};
+ };
  f.salvarPendente(storage,pending);
  await assert.rejects(()=>f.enviarFinanceiro(c,pending));
  assert.deepEqual(f.lerPendente(storage),pending);

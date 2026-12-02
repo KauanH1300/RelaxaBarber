@@ -4,30 +4,13 @@ import { Link } from 'react-router-dom';
 import { Icone } from '../../components/Icone';
 import rodrigo from '../../assets/rodrigo_relaxa.png';
 import higor from '../../assets/higor_rodrigo.png';
-import { filiaisPublicas, servicosDaFilial } from '../../services/agendamentoPublico';
+import { servicosDaFilial } from '../../services/agendamentoPublico';
 import type { FilialPublica } from '../../services/agendamentoPublico';
 import type { Servico } from '../../services/servico';
 import { useAgendaPublica } from './useAgendaPublica';
 
-type Estado = 'carregando' | 'pronto' | 'erro';
+import type { Estado } from './useFiliaisInicio';
 const fotos = new Map([['rodrigo relaxa', rodrigo], ['higor rodrigo', higor]]);
-
-export function useFiliaisInicio() {
-  const [filiais, setFiliais] = useState<FilialPublica[]>([]);
-  const [estado, setEstado] = useState<Estado>('carregando');
-  useEffect(() => {
-    const controller = new AbortController();
-    filiaisPublicas(controller.signal).then(itens => {
-      if (controller.signal.aborted) return;
-      setFiliais(itens);
-      setEstado('pronto');
-    }).catch(() => {
-      if (!controller.signal.aborted) setEstado('erro');
-    });
-    return () => controller.abort();
-  }, []);
-  return { filiais, estado };
-}
 
 function EquipeDaUnidade({ id }: { id: string }) {
   const [catalogo, setCatalogo] = useState<Servico[] | null>(null);

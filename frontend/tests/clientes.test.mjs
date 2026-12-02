@@ -4,10 +4,12 @@ import axios from 'axios';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { carregarTs } from './helpers/carregarTs.mjs';
+import { comCsrfEquipe } from './helpers/csrfEquipe.mjs';
 
 globalThis.localStorage = { getItem: () => 'jwt-teste' };
 globalThis.window = new EventTarget();
 const { prepararCliente, salvarCliente, consultarCliente, listarClientes, podeGerenciarClientes, erroCliente, chaveRascunhoCliente, serializarRascunhoCliente, lerRascunhoCliente, dadosClienteVazios, dadosClienteAlterados } = await carregarTs('services/clientes.ts');
+const { obterToken } = await carregarTs('services/sessao.ts');
 const { default: api } = await carregarTs('services/api.ts');
 const contexto = await carregarTs('services/filialAtiva.ts');
 const { FormCliente } = await carregarTs('pages/unidade/FormCliente.tsx');
@@ -17,14 +19,14 @@ const { AssociarContaOnline } = await carregarTs('pages/unidade/PossiveisDuplici
 const dados = { nome: ' Ana Silva ', telefone: ' +55 (81) 99999-9999 ', email: ' ana@example.com ' };
 
 test('recepção busca uma conta online pelo e-mail exato e pela ficha da filial', async () => {
-  contexto.mudarContexto('jwt-teste', 'filial-a');
-  api.defaults.adapter = async config => {
+  contexto.mudarContexto(obterToken(), 'filial-a');
+  api.defaults.adapter = comCsrfEquipe(async config => {
     assert.equal(config.method, 'post');
     assert.equal(config.url, '/clientes/duplicidades/localizar-conta');
     assert.equal(config.params.filial_id, 'filial-a');
     assert.deepEqual(JSON.parse(config.data), { presencial_id: 'ficha', email: 'cliente@example.com' });
     return { status: 200, data: { id: 'conta', nome: 'Cliente' }, headers: {}, config };
-  };
+  });
   assert.deepEqual(await localizarContaOnline('filial-a', 'ficha', 'cliente@example.com'), { id: 'conta', nome: 'Cliente' });
   await assert.rejects(localizarContaOnline('filial-b', 'ficha', 'cliente@example.com'), axios.isCancel);
   const tela = renderToStaticMarkup(createElement(AssociarContaOnline, {
@@ -58,12 +60,12 @@ test('rejeita obrigatórios vazios, limites do banco e email inválido', () => {
 });
 
 test('cadastro e edição enviam somente campos permitidos e filial correta', async () => {
-  contexto.mudarContexto('jwt-teste', 'filial-a');
+  contexto.mudarContexto(obterToken(), 'filial-a');
   const requests = [];
-  api.defaults.adapter = async (config) => {
+  api.defaults.adapter = comCsrfEquipe(async (config) => {
     requests.push(config);
     return { status: 200, data: { id: 'cliente', ...JSON.parse(config.data) }, headers: {}, config };
-  };
+  });
   await salvarCliente(dados, 'filial-a');
   await salvarCliente({ ...dados, email: '' }, 'filial-a', 'cliente');
   assert.equal(requests[0].method, 'post');
@@ -73,7 +75,7 @@ test('cadastro e edição enviam somente campos permitidos e filial correta', as
   assert.equal(requests[1].url, '/clientes/cliente');
   assert.deepEqual(JSON.parse(requests[1].data), { nome: 'Ana Silva', telefone: '+55 (81) 99999-9999', email: null, data_nascimento: null, preferencias: null });
   assert.equal(requests[1].params.filial_id, 'filial-a');
-  assert.equal(requests[1].headers.Authorization, 'Bearer jwt-teste');
+  assert.equal(requests[1].headers.get('X-Equipe-CSRF'), 'csrf-fixture');
 });
 
 test('erro de validação local não realiza requisição', async () => {
@@ -84,16 +86,16 @@ test('erro de validação local não realiza requisição', async () => {
 });
 
 test('formulário antigo não grava em outra filial', async () => {
-  contexto.mudarContexto('jwt-teste', 'filial-b');
+  contexto.mudarContexto(obterToken(), 'filial-b');
   let calls = 0;
-  api.defaults.adapter = async () => { calls++; throw new Error('Não deveria enviar'); };
+  api.defaults.adapter = comCsrfEquipe(async () => { calls++; throw new Error('Não deveria enviar'); });
   await assert.rejects(salvarCliente(dados, 'filial-a'), axios.isCancel);
   await assert.rejects(salvarCliente(dados, 'filial-a', 'cliente'), axios.isCancel);
   assert.equal(calls, 0);
 });
 
 test('detalhe antigo é descartado após mudança de contexto', async () => {
-  contexto.mudarContexto('jwt-teste', 'filial-a');
+  contexto.mudarContexto(obterToken(), 'filial-a');
   let release;
   let started;
   const ready = new Promise((resolve) => { started = resolve; });
@@ -103,19 +105,19 @@ test('detalhe antigo é descartado após mudança de contexto', async () => {
   });
   const pending = consultarCliente('cliente', 'filial-a');
   await ready;
-  contexto.mudarContexto('jwt-teste', 'filial-b');
+  contexto.mudarContexto(obterToken(), 'filial-b');
   release();
   await assert.rejects(pending, axios.isCancel);
 });
 
 for (const status of [403, 404, 409, 422, 503]) {
   test(`preserva erro HTTP ${status} para feedback sem repetir escrita`, async () => {
-    contexto.mudarContexto('jwt-teste', 'filial-a');
+    contexto.mudarContexto(obterToken(), 'filial-a');
     let calls = 0;
-    api.defaults.adapter = async (config) => {
+    api.defaults.adapter = comCsrfEquipe(async (config) => {
       calls++;
       throw new axios.AxiosError('erro', undefined, config, undefined, { status, data: { detail: 'Falha de teste' }, headers: {}, config });
-    };
+    });
     await assert.rejects(salvarCliente(dados, 'filial-a'), (e) => e.response.status === status);
     assert.equal(calls, 1);
   });
@@ -136,7 +138,7 @@ test('formulário apresenta campos acessíveis e bloqueia edição durante carga
 });
 
 test('busca usa endpoint local, parâmetro busca e filial ativa', async () => {
-  contexto.mudarContexto('jwt-teste', 'filial-a');
+  contexto.mudarContexto(obterToken(), 'filial-a');
   const requests = [];
   api.defaults.adapter = async (config) => { requests.push(config); return { status: 200, data: [], headers: {}, config }; };
   assert.deepEqual(await listarClientes(' Ana '), []);
@@ -148,12 +150,12 @@ test('busca usa endpoint local, parâmetro busca e filial ativa', async () => {
 });
 
 test('busca tardia não atravessa mudança de filial', async () => {
-  contexto.mudarContexto('jwt-teste', 'filial-a');
+  contexto.mudarContexto(obterToken(), 'filial-a');
   let finish, start;
   const started = new Promise((resolve) => { start = resolve; });
   api.defaults.adapter = (config) => new Promise((resolve) => { finish = () => resolve({ status: 200, data: [], headers: {}, config }); start(); });
   const pending = listarClientes('Ana'); await started;
-  contexto.mudarContexto('jwt-teste', 'filial-b'); finish();
+  contexto.mudarContexto(obterToken(), 'filial-b'); finish();
   await assert.rejects(pending, axios.isCancel);
 });
 

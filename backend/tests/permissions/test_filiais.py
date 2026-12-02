@@ -2,10 +2,11 @@
 from conftest import versao_agendamento
 import asyncio
 import json
-from datetime import date
+from datetime import date, datetime, timezone
 from types import SimpleNamespace
 from urllib.parse import urlsplit
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 import pytest
 from fastapi import FastAPI, HTTPException
@@ -13,15 +14,23 @@ from sqlalchemy import select, text
 
 
 @pytest.fixture
-def unidades(memory_session, models, schemas):
+def unidades(memory_session, models, schemas, monkeypatch):
+    from app.services import comissoes
     from app.services.agendamento import criar_agendamento
     db = memory_session
+
+    def converter_timezone(fuso, instante):
+        if instante is not None:
+            return datetime.fromisoformat(instante).replace(tzinfo=timezone.utc).astimezone(ZoneInfo(fuso)).isoformat()
+
+    db.connection().connection.driver_connection.create_function('timezone', 2, converter_timezone)
     empresa = models.Empresa(nome='RelaxaBarber')
     a = models.Filial(nome='A', empresa=empresa)
     b = models.Filial(nome='B', empresa=empresa)
     users = {}
     for role in ('admin', 'recepcao', 'barbeiro_chefe', 'barbeiro', 'itinerante', 'outro'):
         users[role] = models.Usuario(nome=role, email=f'{role}@example.test', senha_hash='ficticio', perfil=role if role not in ('itinerante','outro') else 'barbeiro')
+    users['admin'].email_confirmado_em = datetime(2026, 1, 1, tzinfo=timezone.utc)
     client = models.Cliente(nome='Cliente global', telefone='000001')
     service = models.Servico(nome='Corte', preco=30, tempo_estimado=30, comissao_padrao=10)
     db.add_all([empresa,a,b,client,service,*users.values()])
@@ -35,8 +44,11 @@ def unidades(memory_session, models, schemas):
             filial_id=filial.id if filial else None, data=date(2099,1,1), hora_inicio=hora,
             servicos=[{'servico_id':service.id}], **changes)
     bookings = {}
-    for role,filial,hora in [('barbeiro',a,'09:00'),('barbeiro_chefe',a,'09:00'),('itinerante',a,'09:00'),('outro',b,'09:00'),('itinerante',b,'10:00')]:
-        bookings[(role,filial.nome)] = criar_agendamento(payload(role,filial,hora),db,users['admin'])
+    with monkeypatch.context() as fixture:
+        # SQLite não gera a coluna Identity usada pelo histórico de comissões no PostgreSQL.
+        fixture.setattr(comissoes, 'registrar', lambda *args: None)
+        for role,filial,hora in [('barbeiro',a,'09:00'),('barbeiro_chefe',a,'09:00'),('itinerante',a,'09:00'),('outro',b,'09:00'),('itinerante',b,'10:00')]:
+            bookings[(role,filial.nome)] = criar_agendamento(payload(role,filial,hora),db,users['admin'])
     return SimpleNamespace(db=db,a=a,b=b,users=users,client=client,service=service,payload=payload,bookings=bookings)
 
 
@@ -144,7 +156,15 @@ def test_perfil_e_vinculos_relidos_apesar_de_identity_map(unidades):
 
 
 async def request(app, path, token, method='GET', payload=None):
+    from app.core.ambiente import origens_permitidas
+    from app.core.cookies_equipe import COOKIE, assinar
+
     parsed=urlsplit(path); messages=[]; delivered=False
+    headers = [(b'content-type', b'application/json')]
+    if token:
+        headers.extend([(b'cookie', f'{COOKIE}={token}'.encode()),
+                        (b'origin', next(iter(origens_permitidas())).encode()),
+                        (b'x-equipe-csrf', assinar(token).encode())])
     async def receive():
         nonlocal delivered
         if delivered: await asyncio.Event().wait()
@@ -153,7 +173,7 @@ async def request(app, path, token, method='GET', payload=None):
     async def send(message): messages.append(message)
     await asyncio.wait_for(app({'type':'http','asgi':{'version':'3.0'},'http_version':'1.1','scheme':'http','method':method,
         'path':parsed.path,'raw_path':parsed.path.encode(),'query_string':parsed.query.encode(),'root_path':'',
-        'headers':[(b'authorization',f'Bearer {token}'.encode()),(b'content-type',b'application/json')],
+        'headers':headers,
         'server':('test',80),'client':('test',1)},receive,send),5)
     code=next(m['status'] for m in messages if m['type']=='http.response.start')
     body=b''.join(m.get('body',b'') for m in messages if m['type']=='http.response.body')

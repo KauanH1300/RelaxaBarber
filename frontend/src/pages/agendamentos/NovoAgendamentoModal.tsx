@@ -76,7 +76,8 @@ export function NovoAgendamentoModal({ aberto, onFechar, onSalvo, barbeiros, dat
   const totalMinutos = duracao ? Number(duracao) : estimativa;
   const consultar = !!(pagina && data && barbeiroId && servicosIds.length && marca.filialId &&
     Number.isInteger(totalMinutos) && totalMinutos >= 1 && totalMinutos <= 480);
-  const chaveConsulta = JSON.stringify([data, barbeiroId, totalMinutos, revisaoHorarios]);
+  const incluirFins = !!horarioGrade?.hora && minutoAgenda(horarioGrade.hora) % 15 !== 0;
+  const chaveConsulta = JSON.stringify([data, barbeiroId, totalMinutos, revisaoHorarios, incluirFins]);
   const disponibilidade = consultar && consultaHorarios?.chave === chaveConsulta ? consultaHorarios : undefined;
   const foraDaGrade = horaManual && !!horaInicio && minutoAgenda(horaInicio) % 15 !== 0;
   const conflito = !!(horaInicio && disponibilidade && !disponibilidade.erro && !foraDaGrade && !disponibilidade.horarios.includes(horaInicio));
@@ -93,14 +94,14 @@ export function NovoAgendamentoModal({ aberto, onFechar, onSalvo, barbeiros, dat
   useEffect(() => {
     if (!consultar || !marca.filialId) return;
     const controller = new AbortController();
-    consultarHorariosAgenda(marca.filialId, barbeiroId, data, totalMinutos, controller.signal)
+    consultarHorariosAgenda(marca.filialId, barbeiroId, data, totalMinutos, controller.signal, incluirFins)
       .then(horarios => { if (!controller.signal.aborted) setConsultaHorarios({ chave: chaveConsulta, horarios }); })
       .catch(falha => {
         if (!controller.signal.aborted) setConsultaHorarios({ chave: chaveConsulta, horarios: [],
           erro: mensagemErro(falha, 'Não foi possível carregar os horários.') });
       });
     return () => controller.abort();
-  }, [consultar, marca.filialId, barbeiroId, data, totalMinutos, chaveConsulta]);
+  }, [consultar, marca.filialId, barbeiroId, data, totalMinutos, chaveConsulta, incluirFins]);
 
   useEffect(() => {
     if (!pagina || (!salvando && !chavePendente)) return;
@@ -163,9 +164,9 @@ const salvar = async () => {
         setErro('A duração total deve ficar entre 1 e 480 minutos.');
         return;
       }
-      // O endpoint de consulta lista apenas intervalos fixos. Fora deles, a criação valida o intervalo completo.
+      // Horários manuais fora das opções consultadas são validados na criação.
       if (!foraDaGrade) {
-        const horarios = await consultarHorariosAgenda(marca.filialId, barbeiroId, data, total);
+        const horarios = await consultarHorariosAgenda(marca.filialId, barbeiroId, data, total, undefined, incluirFins);
         if (!contextoValido(marca)) return;
         if (!horarios.includes(horaInicio)) {
           setErro('Este horário não comporta a duração selecionada ou deixou de estar disponível. Escolha outro horário.');

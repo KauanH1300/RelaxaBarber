@@ -44,6 +44,7 @@ export interface IndicadoresComanda {
   contagens: Record<StatusComanda, number>; valor_abertas: string; pagamentos_disponiveis: boolean;
   contagens_apresentacao?: Record<StatusApresentacao, number>;
   abertas_verificadas?: number; aguardando_pagamento?: number; fechadas_periodo?: number;
+  recebido_no_periodo?: string;
   escopo_financeiro?: 'filial' | 'proprias';
 }
 export interface PainelComandas {

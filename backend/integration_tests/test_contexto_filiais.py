@@ -1,7 +1,7 @@
 """Duas filiais, transações reais e migração legada sem conexão externa."""
 from conftest import versao_agendamento
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date, time
+from datetime import date, datetime, time, timezone
 from threading import Barrier, Event
 from uuid import uuid4
 
@@ -26,7 +26,8 @@ def duas_filiais(pg, data):
     with Session(pg) as db:
         first=db.get(Filial,data['filial'])
         second=Filial(nome='Segunda somente teste',empresa_id=first.empresa_id)
-        admin=Usuario(nome='Admin',email='admin@example.test',senha_hash='ficticio',perfil=PerfilEnum.ADMIN)
+        admin=Usuario(nome='Admin',email='admin@example.test',senha_hash='ficticio',
+                      perfil=PerfilEnum.ADMIN,email_confirmado_em=datetime(2026, 1, 1, tzinfo=timezone.utc))
         db.add_all([second,admin]);db.flush()
         db.add(UsuarioFilial(usuario_id=data['user'],filial=second));db.commit()
         return data | {'second':second.id,'admin':admin.id}

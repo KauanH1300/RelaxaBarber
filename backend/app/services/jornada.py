@@ -67,16 +67,17 @@ def atualizar(db, usuario, filial_id, barbeiro_id, dados):
     return resultado
 
 
-def disponibilidade(db, usuario, filial_id, barbeiro_id, data, duracao):
+def disponibilidade(db, usuario, filial_id, barbeiro_id, data, duracao, incluir_fins=False):
     from app.services.permissoes_agendamento import escopo_consulta
     usuario = filiais.usuario_atual(db, usuario)
     filiais.resolver_filial(db, usuario, filial_id)
     escopo_consulta(usuario, barbeiro_id)
     filiais.validar_profissional(db, barbeiro_id, filial_id)
-    return horarios_disponiveis(db, filial_id, barbeiro_id, data, duracao)
+    return horarios_disponiveis(db, filial_id, barbeiro_id, data, duracao, incluir_fins=incluir_fins)
 
 
-def horarios_disponiveis(db, filial_id, barbeiro_id, data, duracao, ignorar_id=None, *, politica_portal=None):
+def horarios_disponiveis(db, filial_id, barbeiro_id, data, duracao, ignorar_id=None, *,
+                         politica_portal=None, incluir_fins=False):
     """Calculo compartilhado; nao concede acesso a endpoints administrativos."""
     from datetime import datetime, timedelta
     from app.services.agendamento import agora_local, janela_reserva
@@ -94,7 +95,14 @@ def horarios_disponiveis(db, filial_id, barbeiro_id, data, duracao, ignorar_id=N
     inicio = datetime.combine(data, datetime.min.time())
     horarios = []
     passo = PASSO_AGENDA_PUBLICA if politica_portal is not None else PASSO_AGENDA_INTERNA
-    for minuto in range(0, 1440, passo):
+    inicios = set(range(0, 1440, passo))
+    if incluir_fins and politica_portal is None:
+        for reserva in reservas:
+            if reserva.filial_id != filial_id:
+                continue
+            fim = reserva.hora_fim
+            inicios.add(fim.hour * 60 + fim.minute + int(bool(fim.second or fim.microsecond)))
+    for minuto in sorted(inicios):
         if minuto + duracao >= 1440:
             continue
         a = inicio + timedelta(minutes=minuto)

@@ -189,7 +189,6 @@
 @media(max-width:400px) { .financeiro-resumo { grid-template-columns:1fr; } }
 
 /* Etapa 4: superfícies e hierarquia do original ref/comandas.html. */
-.comandas-pagina, .comanda-dialogo { --color-primary:var(--color-primary); --color-primary-container:var(--color-primary); }
 .comandas-cabecalho { margin-bottom:24px; }
 .comanda-indicador { padding:16px; box-shadow:0 2px 8px #00000012; }
 .comanda-indicador>strong { line-height:1.4; margin-top:6px; }

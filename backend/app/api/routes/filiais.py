@@ -55,8 +55,9 @@ def atualizar_jornada(filial_id: UUID, barbeiro_id: UUID, dados: JornadaUpdate,
 @router.get('/{filial_id}/barbeiros/{barbeiro_id}/disponibilidade')
 def consultar_disponibilidade(filial_id: UUID, barbeiro_id: UUID, data: date,
                               duracao: int = Query(ge=1, le=480),
-                              db: Session = Depends(get_db), usuario=Depends(get_current_user)):
-    return _executar_gestao(jornada.disponibilidade, db, usuario, filial_id, barbeiro_id, data, duracao)
+                              db: Session = Depends(get_db), usuario=Depends(get_current_user),
+                              incluir_fins: bool = False):
+    return _executar_gestao(jornada.disponibilidade, db, usuario, filial_id, barbeiro_id, data, duracao, incluir_fins)
 
 
 @router.get("", response_model=list[FilialOut])

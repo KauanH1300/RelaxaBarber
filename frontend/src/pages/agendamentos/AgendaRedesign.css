@@ -132,9 +132,10 @@ button.agenda-controle, .agenda-alertas-estoque > summary { cursor: pointer; }
 .agenda-bloqueio-intervalo { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .agenda-bloqueio-motivo { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; color: #debabc; }
 .agenda-bloqueio-grade:hover, .agenda-bloqueio-grade:focus-visible { background: #40272e; }
-.agenda-horario-livre { border-color: #ffffff14; color: #aaaeb4; background: #ffffff06; }
+.agenda-horario-livre { border-color: transparent; background: transparent; }
+.agenda-horario-livre[data-curto] { margin-block: 0; padding-block: 0; }
 .agenda-horario-livre:hover, .agenda-horario-livre:focus-visible {
-  color: var(--color-primary); background: #f2ca5012; border-color: #f2ca5055;
+  background: #f2ca5012; border-color: #f2ca5055;
 }
 .agenda-content { --agenda-status-cor: #c4c4cd; }
 [data-status="pendente"] { --agenda-status-cor: #f1ce69; }

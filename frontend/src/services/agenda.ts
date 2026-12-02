@@ -20,10 +20,11 @@ export function minutoAgenda(hora: string): number {
   return h * 60 + m + s / 60;
 }
 
-export async function consultarHorariosAgenda(filialId: string, profissionalId: string, data: string, duracao: number, signal?: AbortSignal) {
+export async function consultarHorariosAgenda(filialId: string, profissionalId: string, data: string,
+  duracao: number, signal?: AbortSignal, incluirFins = false) {
   const { data: resultado } = await api.get<{ horarios: string[] }>(
     `/filiais/${filialId}/barbeiros/${profissionalId}/disponibilidade`,
-    { params: { data, duracao }, signal },
+    { params: { data, duracao, incluir_fins: incluirFins || undefined }, signal },
   );
   return resultado.horarios;
 }

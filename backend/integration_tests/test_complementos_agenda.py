@@ -13,10 +13,19 @@ from test_reserva_publica import agenda, payload as pedido_publico
 from test_seguranca_horarios import chamar
 
 
+def cabecalhos_sessao(token):
+    from app.core.cookies_equipe import COOKIE, assinar
+
+    return [('origin', 'http://localhost:5173'), ('cookie', f'{COOKIE}={token}'),
+            ('x-equipe-csrf', assinar(token))]
+
+
 def requisitar(api, caminho, ator, *, method='GET', dados=None, **params):
     from app.core.security import criar_token
+
     query = '?' + urlencode(params) if params else ''
-    return chamar(api, caminho + query, method=method, dados=dados, token=criar_token(ator))
+    return chamar(api, caminho + query, method=method, dados=dados,
+                  cabecalhos=cabecalhos_sessao(criar_token(ator)))
 
 
 def bloqueio(s, dia='2099-01-01', inicio='09:00', fim='09:30'):
@@ -55,7 +64,9 @@ def test_bloqueios_isolados_autorizacao_disponibilidade_e_revogacao(api, pg, age
     assert code == 200 and '09:00' not in slots['horarios'] and '09:30' in slots['horarios']
     with Session(agenda['engine']) as db:
         publico = listar_horarios(db, s['service'], date.fromisoformat(data_bloqueio), s['user'], s['filial'])
-        assert publico['horarios'] == slots['horarios']
+        assert '09:00' not in publico['horarios'] and '09:30' in publico['horarios']
+        assert {hora for hora in publico['horarios'] if hora.endswith((':00', ':30'))} == {
+            hora for hora in slots['horarios'] if hora.endswith((':00', ':30'))}
         assert set(publico['recomendados']) <= set(publico['horarios'])
         assert 'motivo' not in publico
     remover = path + '/' + item['id']
@@ -69,6 +80,21 @@ def test_bloqueios_isolados_autorizacao_disponibilidade_e_revogacao(api, pg, age
         assert not conn.scalar(text("SELECT has_column_privilege('relaxabarber_runtime','public.bloqueios_agenda','motivo','UPDATE')"))
 
 
+def test_disponibilidade_interna_inclui_fim_de_reserva_fora_da_grade(api, duas_filiais):
+    s = duas_filiais
+    dados = payload(s, s['filial']).model_dump(mode='json') | {'duracao_min': 37}
+    codigo, reserva = requisitar(api, '/agendamentos', s['admin'], method='POST', dados=dados)
+    assert codigo == 201 and reserva['hora_fim'] == '09:37:00'
+
+    rota = f"/filiais/{s['filial']}/barbeiros/{s['user']}/disponibilidade"
+    for incluir_fins in (False, True):
+        codigo, slots = requisitar(api, rota, s['admin'], data=dados['data'], duracao=30,
+                                   incluir_fins=str(incluir_fins).lower())
+        assert codigo == 200
+        assert ('09:37' in slots['horarios']) is incluir_fins
+        assert '09:30' not in slots['horarios']
+
+
 def test_bloqueio_confere_e_repete_operacoes_sem_duplicar(api, pg, duas_filiais):
     from concurrent.futures import ThreadPoolExecutor
     from threading import Barrier
@@ -80,21 +106,20 @@ def test_bloqueio_confere_e_repete_operacoes_sem_duplicar(api, pg, duas_filiais)
     dados = bloqueio(s)
     rota = '/agendamentos/bloqueios'
     chave = str(uuid4())
-    cabecalhos = [('Idempotency-Key', chave)]
-    token = criar_token(s['user'])
+    cabecalhos = [*cabecalhos_sessao(criar_token(s['user'])), ('Idempotency-Key', chave)]
     conferir = f'{rota}/cadastros/{chave}'
     assert requisitar(api, conferir, s['user'], filial_id=s['filial'])[0] == 404
     barreira = Barrier(2)
 
     def criar():
         barreira.wait(timeout=5)
-        return chamar(api, rota, method='POST', dados=dados, token=token, cabecalhos=cabecalhos)
+        return chamar(api, rota, method='POST', dados=dados, cabecalhos=cabecalhos)
 
     with ThreadPoolExecutor(max_workers=2) as pool:
         a, b = [f.result(timeout=15) for f in [pool.submit(criar), pool.submit(criar)]]
     assert a == b and a[0] == 201
     ident = a[1]['id']
-    assert chamar(api, rota, method='POST', dados=dados | {'motivo': 'Outro motivo'}, token=token, cabecalhos=cabecalhos)[0] == 409
+    assert chamar(api, rota, method='POST', dados=dados | {'motivo': 'Outro motivo'}, cabecalhos=cabecalhos)[0] == 409
     assert requisitar(api, conferir, s['user'], filial_id=s['filial']) == (200, a[1])
     assert requisitar(api, conferir, s['admin'], filial_id=s['filial'])[0] == 404
     assert requisitar(api, conferir, criar_recepcao(pg, s), filial_id=s['filial'])[0] == 403
@@ -107,7 +132,7 @@ def test_bloqueio_confere_e_repete_operacoes_sem_duplicar(api, pg, duas_filiais)
     assert removido[0] == 200 and removido[1]['revogado_em']
     assert requisitar(api, recurso, s['admin'], method='DELETE', filial_id=s['filial'])[0] == 204
     assert requisitar(api, recurso, s['user'], filial_id=s['filial']) == removido
-    assert chamar(api, rota, method='POST', dados=dados, token=token, cabecalhos=cabecalhos) == (201, removido[1])
+    assert chamar(api, rota, method='POST', dados=dados, cabecalhos=cabecalhos) == (201, removido[1])
     with pg.connect() as conn:
         assert conn.scalar(text('SELECT count(*) FROM bloqueios_agenda')) == 1
         assert conn.scalar(text('SELECT revogado_por FROM bloqueios_agenda')) == s['user']

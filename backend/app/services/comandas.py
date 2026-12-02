@@ -2,11 +2,11 @@
 from decimal import Decimal
 from uuid import UUID
 
-from sqlalchemy import String, case, cast, func, or_
+from sqlalchemy import String, and_, case, cast, func, or_, select, union_all
 from sqlalchemy.orm import selectinload
 
-from app.models import Agendamento, Cliente, Comanda, Filial, Usuario, PerfilEnum
-from app.services.apresentacao_comandas import ABERTAS, ESTADOS, periodo, projetar
+from app.models import Agendamento, Cliente, Comanda, EstornoPagamento, Filial, PagamentoComanda, Usuario, PerfilEnum
+from app.services.apresentacao_comandas import ABERTAS, ESTADOS, filtros_periodo_financeiro, periodo, projetar
 from app.schemas.comanda import ComandaResponse, ComandaDetalhe, ComandaPainel
 from app.services import filiais
 from app.services.errors import AgendamentoInvalido, RecursoNaoEncontrado
@@ -48,6 +48,22 @@ def buscar_detalhe(db, usuario, comanda_id: UUID, filial_id: UUID | None):
     return detalhe(row)
 
 
+def recebido_no_periodo(db, query, saldo, filial_id, inicio, fim):
+    # Saldo disponível identifica comandas com financeiro autorizado e verificado.
+    elegiveis = query.with_entities(Comanda.id, Comanda.filial_id).filter(saldo.is_not(None)).subquery()
+    pagamentos = select(PagamentoComanda.comanda_id, PagamentoComanda.filial_id, PagamentoComanda.valor).where(
+        PagamentoComanda.filial_id == filial_id,
+        *filtros_periodo_financeiro(PagamentoComanda.recebido_em, inicio, fim))
+    estornos = select(EstornoPagamento.comanda_id, EstornoPagamento.filial_id, (-EstornoPagamento.valor).label('valor')).where(
+        EstornoPagamento.filial_id == filial_id,
+        *filtros_periodo_financeiro(EstornoPagamento.efetivado_em, inicio, fim))
+    movimentos = union_all(pagamentos, estornos).subquery()
+    valor = db.scalar(select(func.coalesce(func.sum(movimentos.c.valor), 0)).select_from(
+        movimentos.join(elegiveis, and_(movimentos.c.comanda_id == elegiveis.c.id,
+                                       movimentos.c.filial_id == elegiveis.c.filial_id))))
+    return Decimal(str(valor)).quantize(Decimal('0.01'))
+
+
 def consultar_painel(db, usuario, filial_id, *, pagina=1, tamanho=6, busca='',
                      status=None, status_financeiro=None, profissional_id=None, data_inicio=None, data_fim=None):
     if data_inicio and data_fim and data_inicio > data_fim:
@@ -70,6 +86,7 @@ def consultar_painel(db, usuario, filial_id, *, pagina=1, tamanho=6, busca='',
         ))
 
     query, estado, saldo, fechamento = projetar(db, query, usuario)
+    recebido = recebido_no_periodo(db, query, saldo, filial.id, data_inicio, data_fim)
     query = query.filter(periodo(estado, fechamento, data_inicio, data_fim))
     estados = ('pendente', 'aberta', 'fechada', 'cancelada')
     agregado = query.with_entities(
@@ -95,6 +112,7 @@ def consultar_painel(db, usuario, filial_id, *, pagina=1, tamanho=6, busca='',
                      'pagamentos_disponiveis': True, 'contagens_apresentacao': apresentacao,
                      'abertas_verificadas': sum(apresentacao[s] for s in ABERTAS),
                      'aguardando_pagamento': apresentacao['pagamento_pendente'],
+                     'recebido_no_periodo': recebido,
                      'fechadas_periodo': apresentacao['fechada'],
                      'escopo_financeiro': 'filial' if usuario.perfil in (PerfilEnum.ADMIN, PerfilEnum.RECEPCAO) else 'proprias'},
     )

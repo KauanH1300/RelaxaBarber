@@ -5,10 +5,7 @@ import { estabelecimento } from '../../config/identidade';
 import { MenuPerfilCliente } from '../portal/MenuPerfilCliente';
 import './inicioPublico.css';
 
-export const secoesInicio = [
-  ['inicio', 'Início'], ['sobre', 'A barbearia'], ['servicos', 'Serviços'], ['vitrine', 'Vitrine'], ['equipe', 'Barbeiros'],
-  ['localizacao', 'Localização e Contato'],
-] as const;
+import { secoesInicio } from './secoesInicio';
 
 export function NavegacaoInicio({ paginaInicial = true, agendamento = false }: { paginaInicial?: boolean; agendamento?: boolean }) {
   const [ativa, setAtiva] = useState('inicio');
