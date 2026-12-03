@@ -128,7 +128,9 @@ test('formulário apresenta campos acessíveis e bloqueia edição durante carga
   assert.match(novo, /Novo cliente/);
   assert.match(novo, /type="tel"/);
   assert.match(novo, /type="email"/);
-  assert.match(novo, /name="data_nascimento"/);
+  assert.match(novo, /Data de nascimento/);
+  assert.match(novo, /aria-expanded="false"/);
+  assert.match(novo, /Escolher data/);
   assert.match(novo, /name="preferencias"/);
   assert.match(novo, /maxLength="150"/);
   const editando = renderToStaticMarkup(createElement(FormCliente, { id: 'cliente', usuarioId: 'operador', aoCancelar() {}, aoSalvar() {} }));
