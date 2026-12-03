@@ -4,6 +4,23 @@ export function dataLocal(data: Date): string {
   return `${data.getFullYear()}-${String(data.getMonth() + 1).padStart(2, '0')}-${String(data.getDate()).padStart(2, '0')}`;
 }
 
+
+type ProfissionalAgenda = { id: string; nome: string };
+
+export function profissionaisNaOrdemDaAgenda(cadastro: ProfissionalAgenda[], reservas: ProfissionalAgenda[], idsBloqueados: string[]) {
+  const porId = new Map(cadastro.map(p => [p.id, p]));
+  const historicos = new Map<string, ProfissionalAgenda>();
+  for (const id of idsBloqueados) {
+    if (!porId.has(id)) historicos.set(id, { id, nome: 'Profissional' });
+  }
+  for (const profissional of reservas) {
+    if (!porId.has(profissional.id)) historicos.set(profissional.id, profissional);
+  }
+  const adicionais = [...historicos.values()].sort((a, b) =>
+    a.nome.localeCompare(b.nome, 'pt-BR', { sensitivity: 'base' }) || a.id.localeCompare(b.id));
+  return [...porId.values(), ...adicionais];
+}
+
 export function horariosAgenda(inicios: string[]): string[] {
   // Mantém a grade provisória e acrescenta os blocos das reservas fora dela.
   const minutos = new Set(Array.from({ length: 21 }, (_, i) => 8 * 60 + i * 30));

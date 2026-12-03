@@ -1,5 +1,6 @@
 /** Ícones vetoriais locais para manter os controles legíveis sem fontes externas. */
 const caminhos: Record<string, string> = {
+  call: 'M7 3H4l-1 2c0 8 8 16 16 16l2-1v-3l-5-2-2 2c-3-1-6-4-7-7l2-2z',
   mail: 'M3 5h18v14H3z M3 6l9 7 9-7',
   shield: 'M12 22s7-3 7-10V5l-7-3-7 3v7c0 7 7 10 7 10z M9 12l2 2 4-4',
   lock: 'M5 10h14v11H5z M8 10V7a4 4 0 1 1 8 0v3 M12 14v3',
@@ -41,8 +42,10 @@ const caminhos: Record<string, string> = {
   content_cut: 'M5 14a3 3 0 1 0 0 6 3 3 0 0 0 0-6 M5 4a3 3 0 1 0 0 6 3 3 0 0 0 0-6 M8 8l13 12 M8 16L21 4',
   badge: 'M5 5h14a2 2 0 0 1 2 2v12H3V7a2 2 0 0 1 2-2z M9 3h6v4H9z M8.5 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4z M5 17c1-2 6-2 7 0 M14 11h4 M14 15h4',
   check_circle: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z M7 12l3 3 7-7',
+  storefront: 'M4 10v10h16V10 M3 10l2-6h14l2 6 M3 10h18 M9 20v-6h6v6',
   location_on: 'M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0z M12 7a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
   expand_more: 'M6 9l6 6 6-6',
+  copy: 'M8 8h12v12H8z M16 8V4H4v12h4',
   add: 'M12 5v14 M5 12h14',
   logout: 'M9 4H4v16h5 M9 12h12 M16 7l5 5-5 5',
 };

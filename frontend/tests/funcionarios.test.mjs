@@ -16,9 +16,10 @@ const funcionario = { id: 'pessoa', nome: 'Pessoa teste', email: 'pessoa@example
 const { EditorRestricoes }=await carregarTs('pages/funcionarios/RestricoesServicos.tsx');
 
 test('editor explica todos por padrao e nao permite salvar antes da consulta',()=>{
-  const html=renderToStaticMarkup(createElement(EditorRestricoes,{filialId:'filial',barbeiroId:'barbeiro'}));
-  for(const texto of ['Serviços que não realiza','Nenhuma seleção','incluindo novos serviços','filial selecionada'])assert.ok(html.includes(texto));
-  assert.ok(!html.includes('<form'));assert.ok(html.includes('Aguardando consulta'));
+  const html=renderToStaticMarkup(createElement(EditorRestricoes,{ filial, funcionario, fechar() {} }));
+  for(const texto of ['Configurar serviços', 'Sem exceções', 'inclusive os novos', filial.nome, funcionario.nome])assert.ok(html.includes(texto));
+  assert.match(html, /type="submit" disabled="">Salvar configurações/);
+  assert.ok(html.includes('Consultando serviços'));
 });
 test('contrato de excecoes explicitas e isolado por filial e barbeiro',async()=>{
   const calls=[];api.defaults.adapter=comCsrfEquipe(async config=>{calls.push(config);return {status:200,data:{servicos:[],restricoes:[]},config};});
