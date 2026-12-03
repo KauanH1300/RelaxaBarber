@@ -152,7 +152,6 @@
 .cliente-modal .novo-servico-form .novo-servico-cadastrar:hover:not(:disabled) { background: var(--color-primary-hover); }
 .servicos-link-insumos { color: var(--color-primary); text-decoration: underline; }
 .servicos-atalho-insumos { align-self: center; margin-inline-end: auto; }
-.servicos-modal-insumos .servico-form { width: 100%; max-width: none; margin: 0; padding: 12px; }
 
 @media (max-width: 500px) {
   .novo-servico-cabecalho,

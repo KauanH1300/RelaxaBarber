@@ -1,17 +1,18 @@
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date, time
+from datetime import date, datetime, time, timezone
 from decimal import Decimal
 from threading import Barrier
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import pytest
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from test_complementos_agenda import criar_recepcao, requisitar
+from test_complementos_agenda import cabecalhos_sessao, criar_recepcao, requisitar
 from test_concorrencia import data
 from test_contexto_filiais import duas_filiais, payload
-from test_financeiro_http import api
+from test_financeiro_http import api, pagamento
+from test_seguranca_horarios import chamar
 
 
 def produtos(pg, s, filial=None):
@@ -137,3 +138,34 @@ def test_duas_conclusoes_concorrentes_consumem_ate_o_saldo(api, pg, duas_filiais
         assert conn.scalar(text('SELECT count(*) FROM consumos_atendimento')) == 4
         assert conn.scalar(text('SELECT sum(baixada) FROM consumos_atendimento')) == Decimal('1.700')
         assert conn.scalar(text('SELECT sum(prevista-baixada) FROM consumos_atendimento')) == Decimal('1.050')
+
+
+def test_estorno_financeiro_preserva_consumo_registrado(api, pg, duas_filiais):
+    from app.core.security import criar_token
+
+    s = duas_filiais
+    p, q = produtos(pg, s)
+    assert receita(api, s, p, q)[0] == 200
+    reserva = agendar(api, s)
+    assert status(api, s, reserva, 'em_atendimento')[0] == 200
+    with pg.connect() as conn:
+        comanda = conn.scalar(text('SELECT id FROM comandas WHERE agendamento_id=:id'), {'id': UUID(reserva['id'])})
+    sessao = cabecalhos_sessao(criar_token(s['admin']))
+
+    def financeiro(operacao, dados, chave):
+        return chamar(api, f"/comandas/{comanda}/{operacao}?filial_id={s['filial']}", method='POST',
+                      dados=dados, cabecalhos=[*sessao, ('idempotency-key', str(chave))])
+
+    codigo, recebidos = financeiro('recebimentos', {'pagamentos': [pagamento(valor='1.00') | {'confirmado': True}]}, uuid4())
+    assert codigo == 200, recebidos
+    assert status(api, s, reserva, 'concluido')[0] == 200
+    chave = uuid4()
+    dados = {'pagamento_id': recebidos[0]['id'], 'valor': '1.00', 'motivo': 'Correção de teste',
+             'efetivado_em': datetime.now(timezone.utc).isoformat()}
+    resposta = financeiro('estornos', dados, chave)
+    assert resposta[0] == 200, resposta
+    assert financeiro('estornos', dados, chave) == resposta
+    with pg.connect() as conn:
+        assert conn.scalar(text('SELECT saldo FROM produtos_estoque WHERE id=:id'), {'id': p}) == Decimal('0.250')
+        assert conn.scalar(text('SELECT sum(baixada) FROM consumos_atendimento')) == Decimal('1.250')
+        assert conn.scalar(text('SELECT count(*) FROM movimentos_estoque')) == 1

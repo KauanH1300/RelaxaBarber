@@ -39,6 +39,7 @@ function ModalServico({ servicoId }: { servicoId?: string }) {
   const navigate = useNavigate();
   const storage = `relaxabarber:servico:cadastro:${id}`;
   const [nome, setNome] = useState('');
+  const [nomeConsultado, setNomeConsultado] = useState('');
   const [preco, setPreco] = useState('0,00');
   const [duracao, setDuracao] = useState('');
   const [comissao, setComissao] = useState('0');
@@ -69,6 +70,7 @@ function ModalServico({ servicoId }: { servicoId?: string }) {
     void consultarServico(servicoId).then(({ data }) => {
       if (!ativo) return;
       setNome(data.nome);
+      setNomeConsultado(data.nome);
       setPreco(decimal.format(data.preco));
       setDuracao(String(data.tempo_estimado));
       setComissao(String(data.comissao_padrao));
@@ -238,6 +240,6 @@ function ModalServico({ servicoId }: { servicoId?: string }) {
         </footer>
       </form>
     </ClienteOverlay>
-    <Outlet />
+    <Outlet context={{ nomeServico: nomeConsultado }} />
   </>;
 }
