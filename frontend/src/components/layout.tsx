@@ -125,6 +125,7 @@ function Shell({ usuario, sair, saindo, erroSaida, confirmar, confirmado }: { us
   const paginaComandas = location.pathname === '/comandas';
   const paginaClientes = location.pathname === '/clientes';
   const paginaFuncionarios = location.pathname === '/funcionarios';
+  const paginaServicos = location.pathname === '/servicos';
   const novoAgendamento = location.pathname === '/agendamentos/novo' || /^\/agendamentos\/[^/]+\/reagendar$/.test(location.pathname);
   return (
     <div className={`app-shell min-h-screen bg-surface${paginaAgenda ? ' app-shell-agenda' : novoAgendamento ? ' app-shell-agenda app-shell-agenda-formulario' : ''}`}>
@@ -204,12 +205,12 @@ function Shell({ usuario, sair, saindo, erroSaida, confirmar, confirmado }: { us
         </p>}
         {confirmado && <p role="status" className="mb-4 text-sm">E-mail confirmado com sucesso.</p>}
         {contexto.erro && <p role="alert">{contexto.erro}</p>}
-        {!paginaAgenda && !paginaComandas && !paginaClientes && !paginaFuncionarios && !novoAgendamento && !contexto.carregando && contexto.filialId && ['admin', 'recepcao'].includes(usuario.perfil) &&
+        {!paginaAgenda && !paginaComandas && !paginaClientes && !paginaFuncionarios && !paginaServicos && !novoAgendamento && !contexto.carregando && contexto.filialId && ['admin', 'recepcao'].includes(usuario.perfil) &&
           <AlertasEstoque key={`${contexto.filialId}:${contexto.versao}`} filialId={contexto.filialId} />}
         {location.pathname === '/perfil' ? <Outlet context={{ usuario }} />
           : contexto.carregando ? <p role="status">Validando unidade...</p>
           : contexto.filialId ? <>
-            {!paginaAgenda && !paginaComandas && !paginaClientes && !paginaFuncionarios && !novoAgendamento && <p>Unidade: {contexto.filiais.find((f) => f.id === contexto.filialId)?.nome}</p>}
+            {!paginaAgenda && !paginaComandas && !paginaClientes && !paginaFuncionarios && !paginaServicos && !novoAgendamento && <p>Unidade: {contexto.filiais.find((f) => f.id === contexto.filialId)?.nome}</p>}
             <Outlet key={`${contexto.filialId}:${contexto.versao}`} context={{ usuario }} />
           </> : <section>
             <p>{contexto.filiais.length ? 'Selecione uma filial no menu do perfil.' : 'Você não possui acesso a uma unidade ativa.'}</p>

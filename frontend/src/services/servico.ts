@@ -20,7 +20,10 @@ export type ServicoInput = Omit<ServicoAdministrativo, 'id' | 'ativo' | 'categor
 // Usado somente na tela administrativa, protegida por SomenteAdministrador.
 export const consultarServico = (id: string) => api.get<ServicoAdministrativo>(`/servicos/${id}`);
 
-export const listarServicos = () => api.get<Servico[]>('/servicos/');
+export const listarServicos = (signal?: AbortSignal) => api.get<Servico[]>('/servicos/', { signal });
+export const listarServicosAdministrativos = (signal?: AbortSignal) =>
+  api.get<ServicoAdministrativo[]>('/servicos/administracao', { signal });
+export const ativarServico = (id: string) => api.put<ServicoAdministrativo>(`/servicos/${id}`, { ativo: true });
 export const criarServico = (dados: ServicoInput, chave?: string) => api.post<ServicoAdministrativo>('/servicos/', dados,
   chave ? { headers: { 'Idempotency-Key': chave } } : undefined);
 export const conferirCadastroServico = (chave: string) =>
