@@ -59,6 +59,11 @@ def test_fechamento_pagamento_estorno_e_complemento(runtime_pg,pg,pronto,api):
         assert repasses.fechar(db,ator,s['filial'],s['user'],INICIO,FIM,chave)==f
         resumo=repasses.consultar(db,ator,s['filial'],s['user'],INICIO,FIM)
         assert resumo['elegivel']==0 and resumo['parcelas'][0]['disponivel']==2
+        assert resumo['paga']==0 and resumo['a_pagar']==2
+        comanda, = resumo['comandas']
+        assert comanda['comanda_id']==s['comanda']
+        assert comanda['situacao']=='parcialmente_liberada'
+        assert comanda['itens'][0]['percentual']==20
         data_pag=datetime.now(timezone.utc)-timedelta(seconds=5);pagkey=uuid4()
         p=repasses.pagar(db,ator,s['filial'],s['user'],UUID(f['id']),Decimal('1'),'pix',data_pag,pagkey)
         assert conferir(pagkey, '&fechamento_id=' + f['id']) == (200, p)
@@ -69,6 +74,13 @@ def test_fechamento_pagamento_estorno_e_complemento(runtime_pg,pg,pronto,api):
         assert repasses.estornar(db,ator,s['filial'],s['user'],UUID(f['id']),UUID(p['id']),Decimal('.50'),'Correção',estkey)==e
         resumo=repasses.consultar(db,ator,s['filial'],s['user'],INICIO,FIM)
         assert resumo['parcelas'][0]['disponivel']==Decimal('1.50')
+        assert resumo['paga']==Decimal('.50') and resumo['a_pagar']==Decimal('1.50')
+        assert resumo['comandas'][0]['situacao']=='parcialmente_repassada'
+        assert resumo['fechamentos'][0]['pago']==Decimal('.50')
+        assert resumo['fechamentos'][0]['disponivel']==Decimal('1.50')
+        item, = resumo['pagamentos'][0]['itens']
+        assert item['comanda_id']==s['comanda']
+        assert (item['valor'], item['estornado'], item['liquido'])==(Decimal('1'), Decimal('.50'), Decimal('.50'))
         from app.api.routes.comissoes import resumo_comanda
         assert resumo_comanda(s['comanda'],s['filial'],db,ator).paga==Decimal('.50')
     with Session(runtime_pg) as db:
@@ -91,6 +103,52 @@ def test_fechamentos_concorrentes_nao_duplicam(runtime_pg,pronto):
             except EstadoFinanceiroIncompativel:return 'sem saldo'
     with ThreadPoolExecutor(max_workers=2) as pool:
         assert sorted(pool.map(executar,range(2)))==['ok','sem saldo']
+
+
+def test_leitura_agrupa_itens_da_comanda_sem_misturar_profissionais(runtime_pg, pg, pronto):
+    from app.models import Comanda, ItemComanda, ProdutoEstoque
+    from app.services import comissoes, repasses
+
+    s = pronto
+    with Session(pg) as db, db.begin():
+        produto = ProdutoEstoque(filial_id=s['filial'], nome='Pomada', unidade='un',
+                                 venda=True, consumo=False, custo=5, preco_venda=20, saldo=4, estoque_minimo=0)
+        db.add(produto)
+        db.flush()
+        avulso = ItemComanda(comanda_id=s['comanda'], filial_id=s['filial'], tipo='produto', produto_id=produto.id,
+                             descricao='Pomada', quantidade=1, preco_unitario=20, custo_snapshot=5,
+                             comissao_percentual_snapshot=35, desconto_tipo='valor', desconto_valor=5)
+        outro = ItemComanda(comanda_id=s['comanda'], tipo='servico', servico_id=s['service'],
+                            descricao='Outro profissional', quantidade=1, preco_unitario=10)
+        cortesia = ItemComanda(comanda_id=s['comanda'], tipo='servico', servico_id=s['service'],
+                               descricao='Cortesia', quantidade=1, preco_unitario=10, desconto_tipo='cortesia')
+        db.add_all([avulso, outro, cortesia])
+        db.flush()
+        id_produto, id_outro, id_cortesia = avulso.id, outro.id, cortesia.id
+    with Session(runtime_pg, expire_on_commit=False) as db:
+        comanda = db.get(Comanda, s['comanda'])
+        for item_id, profissional in ((id_produto, s['user']), (id_outro, s['other']), (id_cortesia, s['user'])):
+            comissoes.fixar(db, comanda, db.get(ItemComanda, item_id), profissional)
+        for recebido, situacao in [('0', 'aguardando_cliente'), ('27.75', 'parcialmente_liberada'), ('55.50', 'a_pagar')]:
+            comissoes.registrar(db, comanda, Decimal(recebido), 'recebimento', s['atores']['admin'], uuid4())
+            db.commit()
+            resumo = repasses.consultar(db, usuario(db, s), s['filial'], s['user'], INICIO, FIM)
+            linha, = resumo['comandas']
+            assert linha['situacao'] == situacao
+            assert linha['cliente']
+            assert linha['gerada'] == Decimal('11.35')
+            assert linha['a_pagar'] == linha['liberada'] == resumo['a_pagar']
+            itens = {item['item_id']: item for item in linha['itens']}
+            assert len(itens) == 3 and id_outro not in itens
+            assert itens[id_cortesia]['base'] == 0
+            assert (itens[id_produto]['base'], itens[id_produto]['percentual']) == (Decimal('15'), Decimal('35'))
+        outra_linha, = repasses.consultar(db, usuario(db, s), s['filial'], s['other'], INICIO, FIM)['comandas']
+        assert [item['item_id'] for item in outra_linha['itens']] == [id_outro]
+    with pg.begin() as conn:
+        conn.execute(text('UPDATE servicos SET comissao_padrao=100 WHERE id=:service'), s)
+    with Session(runtime_pg) as db:
+        linha, = repasses.consultar(db, usuario(db, s), s['filial'], s['user'], INICIO, FIM)['comandas']
+        assert {item['percentual'] for item in linha['itens']} == {Decimal('20'), Decimal('35')}
 
 def test_permissoes_e_acl(runtime_pg,pg,pronto):
     from app.services import repasses
