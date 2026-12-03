@@ -14,7 +14,7 @@ const { default: api } = await carregarTs('services/api.ts');
 const { obterToken, iniciarSessao } = await carregarTs('services/sessao.ts');
 api.defaults.adapter = () => { throw new Error('Rede proibida nos testes'); };
 const { mensagemErro, escritaIncerta, deveConferirRegistros } = await carregarTs('services/erros.ts');
-const { horariosAgenda, dataLocal } = await carregarTs('services/agenda.ts');
+const { horariosAgenda, dataLocal, profissionaisNaOrdemDaAgenda } = await carregarTs('services/agenda.ts');
 const { Perfil } = await carregarTs('pages/perfil/Perfil.tsx');
 const { SomenteAdministrador } = await carregarTs('components/SomenteAdministrador.tsx');
 const { Layout } = await carregarTs('components/layout.tsx');
@@ -156,4 +156,16 @@ test('credenciais inválidas no login não disparam expiração global', async (
   });
   await assert.rejects(api.post('/auth/login',{}), erro => erro.response?.status === 401);
   assert.equal(obterToken(), sessao);
+});
+
+test('a ordem das colunas da agenda segue o cadastro quando chegam reservas e bloqueios', () => {
+  const cadastro = [
+    { id: 'chefe-z', nome: 'Zeca' },
+    { id: 'barbeiro-a', nome: 'Ana' },
+    { id: 'barbeiro-b', nome: 'Bruno' },
+  ];
+  const historico = { id: 'historico', nome: 'Caio' };
+  assert.deepEqual(profissionaisNaOrdemDaAgenda(cadastro, [], []), cadastro);
+  assert.deepEqual(profissionaisNaOrdemDaAgenda(cadastro, [cadastro[2], historico], ['barbeiro-a', 'historico']),
+    [...cadastro, historico]);
 });

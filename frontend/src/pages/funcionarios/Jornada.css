@@ -48,12 +48,11 @@
 .jornada-dia > strong, .jornada-sem-atendimento { padding-top: 7px; }
 .jornada-sem-atendimento { color: #b7bac3; font-size: 12px; }
 .jornada-dia + .jornada-dia { border-top: 1px solid #ffffff16; }
-.funcionario-overlay-conteudo .jornada-edicao :is(input, select) {
+.funcionario-overlay-conteudo .jornada-edicao input {
   min-height: 33px;
   padding: 4px 7px;
   font-size: 13px;
 }
-.jornada-situacao select:focus-visible { outline-offset: 1px; }
 .funcionario-overlay-conteudo .jornada-edicao label { gap: 3px; }
 .jornada-horarios { display: grid; gap: 6px; min-width: 0; }
 .jornada-par { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
@@ -172,3 +171,50 @@
 }
 .funcionario-overlay-conteudo .jornada-adicionar-opcoes button:hover:not(:disabled) { background: #ffffff0f; }
 .jornada-editor-excecao { background: #ffffff03; }
+
+.jornada-situacao {
+  --cliente-borda: #ffffff24;
+  --cliente-controle: #12161a;
+  --cliente-painel: #24292f;
+  --cliente-ouro: var(--color-primary);
+  min-width: 0;
+}
+.funcionario-overlay-conteudo .jornada-situacao .agenda-seletor-controle {
+  min-height: 36px;
+  padding: 5px 8px;
+  border-radius: 7px;
+  background: var(--cliente-controle);
+  color: #e1e2e8;
+}
+.jornada-situacao .agenda-seletor-seta svg, .jornada-situacao .agenda-profissionais-opcoes svg { width: 14px; height: 14px; }
+.jornada-situacao .agenda-seletor-painel { max-width: min(215px, calc(100vw - 16px)); padding: 4px; overflow-y: auto; }
+.funcionario-overlay-conteudo .jornada-situacao .agenda-profissionais-opcoes button {
+  min-height: 32px;
+  padding: 5px 8px;
+  background: transparent;
+  color: #e1e2e8;
+}
+.funcionario-overlay-conteudo .jornada-situacao .agenda-profissionais-opcoes button:hover { background: #ffffff0f; }
+.funcionario-overlay-conteudo .jornada-situacao .agenda-profissionais-opcoes button[aria-pressed=true] {
+  color: var(--color-primary);
+  background: #ffffff08;
+}
+
+.jornada-nova-excecao > .jornada-calendario-data {
+  --cliente-borda: #ffffff24;
+  --cliente-controle: #12161a;
+  --cliente-painel: #24292f;
+  --cliente-ouro: var(--color-primary);
+  --cliente-secundario: #b7bac3;
+  display: block;
+  min-width: 0;
+}
+.funcionario-overlay-conteudo .jornada-calendario-data .agenda-seletor-controle {
+  min-height: 36px;
+  padding: 5px 8px;
+  border-radius: 7px;
+  background: var(--cliente-controle);
+  color: #e1e2e8;
+}
+.jornada-calendario-data .agenda-seletor-painel { overflow-y: auto; }
+.funcionario-overlay-conteudo .jornada-calendario-data .agenda-calendario-ano label { grid-column: auto; }

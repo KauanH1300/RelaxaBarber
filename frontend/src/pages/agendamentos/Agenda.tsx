@@ -5,7 +5,7 @@ import type { CSSProperties } from 'react';
 import api from '../../services/api';
 import { contextoAtual, contextoValido } from '../../services/filialAtiva';
 import { mensagemErro, deveConferirRegistros, escritaIncerta } from '../../services/erros';
-import { consultarHorariosAgenda, dataLocal, minutoAgenda } from '../../services/agenda';
+import { consultarHorariosAgenda, dataLocal, minutoAgenda, profissionaisNaOrdemDaAgenda } from '../../services/agenda';
 import type { Bloqueio } from '../../services/bloqueiosAgenda';
 import { useUsuario } from '../../services/usuario';
 import { useFilial } from '../../services/filialEstado';
@@ -151,7 +151,7 @@ const [barbeiros, setBarbeiros] = useState<Barbeiro[]>([]);
 
 useEffect(() => {
   let ativo = true;
-  api.get<Barbeiro[]>('/usuarios/barbeiros').then((profissionais) => {
+  api.get<Barbeiro[]>('/usuarios/barbeiros', { params: { priorizar_chefes: true } }).then((profissionais) => {
     if (!ativo) return;
     setBarbeiros(profissionais.data);
     setErroProfissionais('');
@@ -238,11 +238,11 @@ useEffect(() => {
     ? consultaGrade : undefined;
   const horariosLivres = !codigoBuscado && !erroAgenda && !carregandoAgenda ? consultaAtual?.horarios : undefined;
   const bloqueiosAtuais = !codigoBuscado && listaBloqueios?.data === dia ? listaBloqueios.itens : [];
-  const todosProfissionais = [...new Map([
-    ...bloqueiosAtuais.map(item => ({ id: item.barbeiro_id, nome: 'Profissional' })),
-    ...agendamentos.map(item => ({ id: item.barbeiroId, nome: item.barbeiroNome })),
-    ...barbeiros,
-  ].map(p => [p.id, p])).values()];
+  const todosProfissionais = profissionaisNaOrdemDaAgenda(
+    barbeiros,
+    agendamentos.map(item => ({ id: item.barbeiroId, nome: item.barbeiroNome })),
+    bloqueiosAtuais.map(item => item.barbeiro_id),
+  );
   const profissionaisVisiveis = todosProfissionais.filter(p =>
     codigoBuscado ? agendamentos.some(item => item.barbeiroId === p.id) : !profissional || p.id === profissional);
   const termo = busca.trim().toLocaleLowerCase('pt-BR');

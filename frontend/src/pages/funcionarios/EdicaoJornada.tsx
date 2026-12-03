@@ -1,5 +1,7 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { Icone } from '../../components/Icone';
+import { dataLocal } from '../../services/agenda';
+import { SeletorDataReagendamento, SeletorOpcoes } from '../portal/SeletoresReagendamento';
 import { DIAS_SEMANA, type DiaHorario, type SemanaHorario } from '../../services/horarios';
 import { folga, formatarDataJornada, formatarHoraJornada, resumoDia, type DiaJornada, type ExcecaoJornada } from './dadosJornada';
 
@@ -62,14 +64,12 @@ function EditorDia({ dia, alterar, excecao = false }: { dia: DiaJornada; alterar
   function adicionarPeriodo() {
     alterar({ ...dia, hora_fim: '', intervalos: [...dia.intervalos, { ...intervaloVazio, hora_inicio: dia.hora_fim }] });
   }
-  const situacao = <label className="jornada-situacao">
-    <span className="sr-only">Situação</span>
-    <select value={dia.fechado ? 'folga' : 'trabalha'} onChange={e => alterar(e.target.value === 'folga'
-      ? folga(dia.dia_semana) : { ...dia, fechado: false, hora_inicio: '08:00', hora_fim: '18:00' })}>
-      <option value="trabalha">{excecao ? 'Horário personalizado' : 'Trabalha'}</option>
-      <option value="folga">Folga</option>
-    </select>
-  </label>;
+  const situacao = <div className="jornada-situacao">
+    <SeletorOpcoes compacto painelFixo larguraPainel={excecao ? 180 : 112} rotulo="Situação" selecionado={dia.fechado ? 'folga' : 'trabalha'}
+      opcoes={[{ id: 'trabalha', nome: excecao ? 'Horário personalizado' : 'Trabalha' }, { id: 'folga', nome: 'Folga' }]}
+      alterar={valor => alterar(valor === 'folga' ? folga(dia.dia_semana)
+        : { ...dia, fechado: false, hora_inicio: '08:00', hora_fim: '18:00' })} />
+  </div>;
   const horario = <div className={excecao ? 'jornada-par' : 'jornada-par jornada-horario-principal'}>
     <CampoHora label="Início" hora={dia.hora_inicio} alterar={hora_inicio => alterar({ ...dia, hora_inicio })} />
     <CampoHora label="Fim" hora={dia.hora_fim} alterar={hora_fim => alterar({ ...dia, hora_fim })} />
@@ -156,7 +156,8 @@ export function ExcecoesJornada({ excecoes, aberta, abrir, alterar, remover, adi
     </div>
     <p>Uma exceção substitui a jornada daquele dia. A semana e as exceções são salvas juntas.</p>
     {adicionando && <div className="jornada-nova-excecao">
-      <label>Data da exceção<input type="date" value={data} onChange={e => setData(e.target.value)} /></label>
+      <div className="jornada-calendario-data"><SeletorDataReagendamento rotulo="Data da exceção" valor={data}
+        minimo="0001-01-01" hoje={dataLocal(new Date())} escolherAno painelFixo alterar={setData} /></div>
       <div><button type="button" className="jornada-secundario" onClick={cancelar}>Cancelar exceção</button>
         <button type="button" className="jornada-secundario" disabled={!data || repetida} onClick={adicionar}>Confirmar data</button></div>
       {repetida && <p role="alert">Já existe uma exceção para esta data.</p>}

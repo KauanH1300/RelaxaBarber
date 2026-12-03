@@ -2,7 +2,7 @@ from typing import Annotated
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
-from sqlalchemy import select, text
+from sqlalchemy import case, func, select, text
 from sqlalchemy.orm import Session
 
 from app.api.deps import exigir_perfil, get_current_user, oauth2
@@ -111,6 +111,7 @@ def listar_barbeiros(
     db: Session = Depends(get_db),
     usuario: Usuario = Depends(get_current_user),
     filial_id: UUID | None = None,
+    priorizar_chefes: bool = False,
 ):
     try:
         usuario = filiais.usuario_atual(db, usuario)
@@ -126,7 +127,12 @@ def listar_barbeiros(
     )
     if profissional_id is not None:
         query = query.where(Usuario.id == profissional_id)
-    return db.scalars(query.order_by(Usuario.nome)).all()
+    if priorizar_chefes:
+        prioridade = case((Usuario.perfil == PerfilEnum.BARBEIRO_CHEFE, 0), else_=1)
+        query = query.order_by(prioridade, func.lower(Usuario.nome), Usuario.id)
+    else:
+        query = query.order_by(Usuario.nome)
+    return db.scalars(query).all()
 
 
 @router.post('/{usuario_id}/recuperacao-administrativa', status_code=204)

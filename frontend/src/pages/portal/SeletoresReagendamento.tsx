@@ -4,13 +4,14 @@ import { Icone } from '../../components/Icone';
 import { diaUTC, formatarDataAgendamento } from '../publico/datasAgendamento';
 import './seletoresReagendamento.css';
 
-function Seletor({ rotulo, valor, icone, desabilitado, compacto, painelFixo, children }: {
+function Seletor({ rotulo, valor, icone, desabilitado, compacto, painelFixo, larguraPainel = 305, children }: {
   rotulo: string;
   valor: string;
   icone?: string;
   desabilitado: boolean;
   compacto?: boolean;
   painelFixo?: boolean;
+  larguraPainel?: number;
   children: ReactNode;
 }) {
   const id = useId();
@@ -26,7 +27,7 @@ function Seletor({ rotulo, valor, icone, desabilitado, compacto, painelFixo, chi
     function posicionar() {
       const limites = botao.current?.getBoundingClientRect();
       if (!limites) return;
-      const largura = Math.min(305, window.innerWidth - 16);
+      const largura = Math.min(larguraPainel, window.innerWidth - 16);
       const subir = window.innerHeight - limites.bottom < 355 && limites.top > window.innerHeight - limites.bottom;
       setPosicao({ width: largura, left: Math.max(8, Math.min(limites.left, window.innerWidth - largura - 8)),
         maxHeight: Math.max(0, (subir ? limites.top : window.innerHeight - limites.bottom) - 12),
@@ -39,7 +40,7 @@ function Seletor({ rotulo, valor, icone, desabilitado, compacto, painelFixo, chi
       window.removeEventListener('resize', posicionar);
       window.removeEventListener('scroll', posicionar, true);
     };
-  }, [visivel, painelFixo]);
+  }, [visivel, painelFixo, larguraPainel]);
 
   useEffect(() => {
     if (!visivel) return;
@@ -103,19 +104,20 @@ export function SeletorProfissionalReagendamento({ selecionado, profissionais, d
     icone="person" desabilitado={desabilitado} alterar={alterar} />;
 }
 
-export function SeletorOpcoes({ rotulo, selecionado, opcoes, icone, compacto, painelFixo, desabilitado = false, alterar }: {
+export function SeletorOpcoes({ rotulo, selecionado, opcoes, icone, compacto, painelFixo, larguraPainel, desabilitado = false, alterar }: {
   rotulo: string;
   selecionado?: string;
   opcoes: { id: string; nome: string }[];
   icone?: string;
   compacto?: boolean;
   painelFixo?: boolean;
+  larguraPainel?: number;
   desabilitado?: boolean;
   alterar: (id: string) => void;
 }) {
   const atual = opcoes.find(opcao => opcao.id === selecionado) ?? opcoes[0];
   return <Seletor rotulo={rotulo} valor={atual?.nome ?? 'Selecione uma opção'}
-    icone={icone} compacto={compacto} painelFixo={painelFixo} desabilitado={desabilitado}>
+    icone={icone} compacto={compacto} painelFixo={painelFixo} larguraPainel={larguraPainel} desabilitado={desabilitado}>
     <div className="agenda-profissionais-opcoes" role="group" aria-label={rotulo} onKeyDown={evento => {
       if (evento.key !== 'ArrowDown' && evento.key !== 'ArrowUp') return;
       evento.preventDefault();
