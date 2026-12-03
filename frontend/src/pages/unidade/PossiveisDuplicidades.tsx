@@ -2,6 +2,8 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { enviarDecisao, erroCliente, listarDuplicidades, listarRevisoes, localizarContaOnline } from '../../services/clientes';
 import type { AcaoDuplicidade, DecisaoDuplicidade, GrupoDuplicidade, MetodoConferencia, RevisaoDuplicidade } from '../../services/clientes';
 import { escritaIncerta, mensagemErro } from '../../services/erros';
+import { Icone } from '../../components/Icone';
+import { iniciaisAgenda, formatarTelefone } from '../../services/agenda';
 
 const acoes: Record<AcaoDuplicidade, string> = {
   encaminhar: 'Encaminhar para ADMIN', associar: 'Associar cadastros',
@@ -106,8 +108,8 @@ export function AssociarContaOnline({ filialId, presencialId, administrador, mud
       <p>Conta localizada: {resultado.nome}</p>
       <AcaoPar filialId={filialId} a={presencialId} b={resultado.id} administrador={administrador}
         emailConta={resultado.email} mudou={mudou} />
-    </> : <form onSubmit={event => void buscar(event)}>
-      <label>E-mail confirmado na conta online<input type="email" required maxLength={255} value={email}
+    </> : <form className="cliente-vincular-email" onSubmit={event => void buscar(event)}>
+      <label>E-mail confirmado na conta online<input type="email" autoComplete="email" placeholder="nome@exemplo.com" required maxLength={255} value={email}
         onChange={event => setEmail(event.target.value)} disabled={ocupado} /></label>
       <button type="submit" disabled={ocupado}>{ocupado ? 'Buscando…' : 'Localizar conta'}</button>
     </form>}
@@ -140,14 +142,15 @@ export function PossiveisDuplicidades({ filialId, selecionar, administrador, mud
       <p role="alert">{erro}</p>
       <button type="button" onClick={() => { setErro(''); setTentativa(n => n + 1); }}>Tentar novamente</button>
     </> : grupos === null ? <p role="status">Consultando telefones compartilhados…</p> :
-      grupos.length === 0 ? <p>Nenhum telefone compartilhado entre os clientes ativos da unidade.</p> :
-      <><p>Um telefone compartilhado indica que os cadastros precisam de conferência.</p>
-        {grupos.map(grupo => <details key={grupo.telefone_normalizado}>
-          <summary>+{grupo.telefone_normalizado} · {grupo.clientes.length} cadastros
+      grupos.length === 0 ? <div className="cliente-duplicidades-vazio"><Icone nome="check_circle" /><strong>Nenhuma duplicidade encontrada</strong><p>Nenhum telefone compartilhado entre os clientes ativos desta unidade.</p></div> :
+      <><p className="cliente-duplicidades-nota">Telefones compartilhados não significam necessariamente cadastros duplicados. Confira os dados antes de registrar uma decisão.</p>
+        {grupos.map(grupo => <details className="cliente-duplicidades-grupo" key={grupo.telefone_normalizado} open>
+          <summary>{formatarTelefone(grupo.telefone_normalizado)} · {grupo.clientes.length} cadastros
             {grupo.inclui_presencial_e_online && ' · Cadastro presencial e conta online'}</summary>
           <ul>{grupo.clientes.map(cliente => <li key={cliente.id}>
-            <span>{cliente.nome} · {cliente.conta_ativada ? 'Conta online' : 'Cadastro presencial'}</span>
-            <button type="button" onClick={() => selecionar(cliente.id)}>Ver cadastro de {cliente.nome}</button>
+            <span className="clientes-avatar" aria-hidden="true">{iniciaisAgenda(cliente.nome)}</span>
+            <div><strong>{cliente.nome}</strong><small>{cliente.conta_ativada ? 'Conta online' : 'Cadastro presencial'}</small></div>
+            <button type="button" aria-label={`Ver cadastro de ${cliente.nome}`} title="Visualizar perfil" onClick={() => selecionar(cliente.id)}><Icone nome="visibility" /></button>
           </li>)}</ul>
           {grupo.clientes.flatMap((a, indice) => grupo.clientes.slice(indice + 1).map(b => {
             const chave = chavePar(a.id, b.id);

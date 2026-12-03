@@ -1,5 +1,5 @@
 /** Chrome real + API fictícia. Nenhum acesso ao Supabase.
- * Servir Vite em 127.0.0.1:15173 com VITE_API_URL=http://127.0.0.1:18081.
+ * Servir Vite na porta indicada por CLIENTES_WEB_PORT, usando /api como base.
  * Executar com Node 22+ e Chrome instalado: node tests/clientes.browser.mjs.
  */
 import assert from 'node:assert/strict';
@@ -16,7 +16,7 @@ const uid = '20000000-0000-4000-8000-000000000001';
 const clienteId = '30000000-0000-4000-8000-000000000001';
 const clientes = [{ id: clienteId, nome: 'Ana de teste', telefone: '81999999999', email: 'ana@example.test', ativo: true, conta_ativada: false, data_cadastro: '2026-11-01T12:00:00Z' }];
 let role = 'admin', writeStatus = 200, listStatus = 200, detailStatus = 200, delay = 0;
-let ocultarCadastro = false;
+let ocultarCadastro = false, visual = [];
 let decisaoDuplicidade;
 const cadastros = new Map();
 const requests = [], checks = [];
@@ -29,6 +29,8 @@ const server = createServer(async (req, res) => {
   requests.push({ method: req.method, path: url.pathname, params: Object.fromEntries(url.searchParams) });
   const send = (status, data) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(data)); };
   if (url.pathname === '/auth/me') return send(200, { id: uid, nome: 'Operador QA', email: 'qa@example.test', perfil: role, ativo: true });
+  if (url.pathname === '/auth/csrf') return send(200, { csrf: 'csrf-fixture' });
+  if (url.pathname === '/estoque/alertas') return send(200, []);
   if (url.pathname === '/filiais') return send(200, [{ id: a, nome: 'Unidade QA A', fuso_horario: 'America/Recife' }, { id: b, nome: 'Unidade QA B', fuso_horario: 'America/Recife' }]);
   if (url.pathname.endsWith('/atendimentos')) {
     assert.equal(url.searchParams.get('filial_id'), a);
@@ -58,7 +60,7 @@ const server = createServer(async (req, res) => {
     if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
     if (status !== 200) return send(status, { detail: `Falha simulada ${status}` });
     const busca = (url.searchParams.get('busca') || '').toLocaleLowerCase();
-    return send(200, url.searchParams.get('filial_id') === b ? [] : clientes.filter((c) => `${c.nome} ${c.telefone}`.toLocaleLowerCase().includes(busca)));
+    return send(200, url.searchParams.get('filial_id') === b ? [] : [...clientes, ...visual].filter((c) => `${c.nome} ${c.telefone}`.toLocaleLowerCase().includes(busca)));
   }
   if (url.pathname === '/clientes/coincidencias') {
     const pertence = url.searchParams.get('filial_id') === a && url.searchParams.get('telefone') === clientes[0].telefone;
@@ -109,6 +111,8 @@ const server = createServer(async (req, res) => {
   return send(404, {});
 });
 const qaDir = await mkdtemp(join(tmpdir(), 'rb-clientes-browser-'));
+const screenshotsDir = process.env.CLIENTES_SCREENSHOT_DIR || qaDir;
+await mkdir(screenshotsDir, { recursive: true });
 const profile = join(qaDir, 'profile'); await mkdir(profile);
 const portServer = createServer();
 await new Promise((resolve) => portServer.listen(0, '127.0.0.1', resolve));
@@ -133,6 +137,22 @@ try {
   }
   ws.onmessage = ({ data }) => {
     const body = JSON.parse(data);
+    if (body.method === 'Fetch.requestPaused') {
+      const { request, requestId } = body.params;
+      const url = new URL(request.url);
+      void fetch(`http://127.0.0.1:${apiPort}${url.pathname.slice(4)}${url.search}`, {
+        method: request.method, headers: request.headers, body: request.postData,
+      }).then(async response => command('Fetch.fulfillRequest', {
+        requestId, responseCode: response.status,
+        responseHeaders: [{ name: 'Content-Type', value: 'application/json' }],
+        body: Buffer.from(await response.arrayBuffer()).toString('base64'),
+      })).catch(async (erro) => {
+        if (erro.message !== 'Invalid InterceptionId.') {
+          await command('Fetch.failRequest', { requestId, errorReason: 'Failed' }).catch(() => {});
+        }
+      });
+      return;
+    }
     if (body.method === 'Page.javascriptDialogOpening') { void command('Page.handleJavaScriptDialog', { accept: true }); return; }
     const p = pending.get(body.id);
     if (p) { clearTimeout(p.timer); pending.delete(body.id); body.error ? p.reject(new Error(body.error.message)) : p.resolve(body.result); }
@@ -147,20 +167,64 @@ try {
   const button = (label) => evaluate(`Array.from(document.querySelectorAll('button')).find(b=>b.textContent===${JSON.stringify(label)}).click()`);
   const input = (selector, value) => evaluate(`(()=>{const e=document.querySelector(${JSON.stringify(selector)});Object.getOwnPropertyDescriptor(e instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype,'value').set.call(e,${JSON.stringify(value)});e.dispatchEvent(new Event('input',{bubbles:true}));})()`);
   await command('Page.enable');
+  await command('Fetch.enable', { patterns: [{ urlPattern: '*://*/api/*' }] });
   await command('Page.navigate', { url: `${origin}/login` });
   await waitFor(() => evaluate('!!document.querySelector("input")'), 'login');
-  await evaluate(`localStorage.setItem('token','jwt-ficticio');localStorage.setItem('relaxabarber:filial:${uid}','${a}')`);
+  await evaluate(`localStorage.setItem('relaxabarber:filial:${uid}','${a}')`);
   async function load() { await command('Page.navigate', { url: `${origin}/clientes` }); await text('Ana de teste'); }
-  delay = 800; await command('Page.navigate', { url: `${origin}/clientes` }); await text('Carregando clientes...'); await text('Ana de teste'); delay = 0;
+  delay = 800; await command('Page.navigate', { url: `${origin}/clientes` }); await text('Carregando clientes…'); await text('Ana de teste'); delay = 0;
   checks.push('carregamento e lista da filial');
-  await input('#busca-clientes', '  ninguém  '); await click('.clientes-busca button[type=submit]'); await text('Nenhum cliente encontrado');
+  const nomes = ['Bruno Almeida', 'Camila Rocha', 'Diego Nascimento', 'Elisa Fernandes', 'Felipe Costa', 'Gabriela Martins', 'Henrique Oliveira', 'Isabela Souza', 'João Ricardo Albuquerque Vasconcelos'];
+  visual = nomes.map((nome, i) => ({
+    ...clientes[0], id: `visual-${i}`, nome, conta_ativada: i % 3 !== 1,
+    telefone: i === 6 ? '' : `8197654321${i}`,
+    email: i % 3 === 1 ? null : i === 8 ? 'joao.ricardo.albuquerque.vasconcelos@example.test' : `${nome.split(' ')[0].toLowerCase()}@example.test`,
+  }));
+  await click('[aria-label="Atualizar clientes"]');
+  await text('João Ricardo Albuquerque Vasconcelos');
+  assert.equal(await evaluate('document.querySelectorAll(".clientes-tabela tbody tr").length'), clientes.length + visual.length);
+  const dimensoes = [[1920, 1080], [1440, 900], [1366, 768], [1280, 720], [768, 900], [390, 844]];
+  for (const [width, height] of dimensoes) {
+    await command('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+    assert.ok(await evaluate('document.documentElement.scrollWidth<=innerWidth'));
+    assert.ok(await evaluate('[...document.querySelectorAll(".clientes-linha-acoes button")].every(b=>b.getBoundingClientRect().right<=innerWidth)'));
+    const shot = await command('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
+    await writeFile(join(screenshotsDir, `clientes-${width}.png`), Buffer.from(shot.data, 'base64'));
+  }
+  checks.push('responsividade 1920/1440/1366/1280/768/390 e campos longos ou ausentes');
+  visual = [];
+  await command('Emulation.clearDeviceMetricsOverride');
+  await click('[aria-label="Atualizar clientes"]');
+  await waitFor(() => evaluate('document.querySelectorAll(".clientes-tabela tbody tr").length===1'), 'restaurar fixtures');
+  const antesBusca = requests.filter(r => r.path === '/clientes').length;
+  await input('#busca-clientes', 'nin');
+  await input('#busca-clientes', '  ninguém  ');
+  await text('Nenhum resultado para esta busca');
+  assert.equal(requests.filter(r => r.path === '/clientes').length, antesBusca + 1);
   assert.ok(requests.some((r) => r.params.busca === 'ninguém' && r.params.filial_id === a));
-  await button('Limpar busca'); await text('Ana de teste'); checks.push('busca no servidor, vazio filtrado e limpar');
-  await click('[aria-label="Ver cadastro de Ana de teste"]'); await text('ana@example.test');
+  await click('.clientes-estado button'); await text('Ana de teste'); checks.push('busca com debounce, vazio filtrado e limpar');
+  delay = 1200;
+  await input('#busca-clientes', 'consulta antiga');
+  await waitFor(() => requests.some(r => r.params.busca === 'consulta antiga'), 'requisição anterior em andamento');
+  delay = 0;
+  await input('#busca-clientes', '81999999999');
+  await waitFor(() => evaluate('document.querySelector(".clientes-rodape").textContent === "1 cliente encontrado"'), 'busca por telefone');
+  delay = 500;
+  await click('[aria-label="Atualizar clientes"]');
+  await text('Atualizando clientes…');
+  assert.ok(await evaluate('document.querySelector(".clientes-nome")?.textContent === "Ana de teste"'));
+  await waitFor(() => evaluate('document.querySelector(".clientes-rodape").textContent === "1 cliente encontrado"'), 'atualização sem desmontar lista');
+  assert.equal(requests.filter(r => r.path === '/clientes').at(-1).params.busca, '81999999999');
+  delay = 0;
+  await click('[aria-label="Limpar busca"]');
+  await waitFor(() => evaluate('document.querySelector(".clientes-rodape").textContent === "1 cliente encontrado"'), 'lista sem filtro');
+  checks.push('telefone, cancelamento de busca antiga e atualização mantendo filtro e linhas');
+  await click('[aria-label="Ver cadastro de Ana de teste"]');
+  await waitFor(() => evaluate('document.activeElement.textContent === "Dados cadastrais"'), 'foco nos dados cadastrais');
   assert.equal(await evaluate('document.querySelector(".cliente-detalhe input")===null'), true);
   assert.equal(await evaluate('document.activeElement.textContent'), 'Dados cadastrais');
   await button('Fechar perfil'); checks.push('consulta em leitura e foco');
-  await button('Ver possíveis duplicidades'); await text('Cadastro presencial e conta online');
+  await click('[aria-label="Ver possíveis duplicidades"]'); await text('Cadastro presencial e conta online');
   const painel = 'section.cliente-detalhe';
   assert.equal(await evaluate('document.querySelectorAll("section.cliente-detalhe > details").length'), 1);
   await click(`${painel} > details > summary`);
@@ -174,7 +238,7 @@ try {
   await click(`${painel} form input[type=checkbox]`);
   await button('Marcar como pessoas diferentes'); await text('Decisão registrada.');
   await text('Revisões registradas');
-  await button('Ocultar possíveis duplicidades');
+  await click('[aria-label="Ocultar possíveis duplicidades"]');
   await button('Novo cliente'); await input('[name=telefone]', '81999999999');
   await text('Abrir cadastro de Ana de teste');
   await input('[name=nome]', 'Outro cliente com o mesmo telefone');
@@ -189,7 +253,7 @@ try {
   await click('a[href="/perfil"]'); assert.equal(await evaluate('location.pathname'), '/clientes');
   async function trocar(id) { await evaluate(`(()=>{const e=document.querySelector('[aria-label="Filial ativa"]');e.value='${id}';e.dispatchEvent(new Event('change',{bubbles:true}));})()`); }
   await trocar(b); assert.equal(await evaluate('document.querySelector("[name=nome]").value'), 'Rascunho QA');
-  await evaluate('window.confirm=()=>true'); await trocar(b); await text('Nenhum cliente vinculado'); await button('Novo cliente');
+  await evaluate('window.confirm=()=>true'); await trocar(b); await text('Nenhum cliente cadastrado nesta unidade'); await button('Novo cliente');
   assert.equal(await evaluate('document.querySelector("[name=nome]").value'), ''); await button('Cancelar');
   await trocar(a); await text('Ana de teste'); await button('Novo cliente'); await text('Rascunho recuperado');
   assert.equal(await evaluate('document.querySelector("[name=nome]").value'), 'Rascunho QA');
@@ -198,7 +262,7 @@ try {
   await evaluate('history.back()'); await waitFor(() => evaluate('location.pathname==="/perfil"'), 'voltar');
   await evaluate('history.forward()'); await text('Ana de teste'); await button('Novo cliente'); await text('Rascunho recuperado');
   await command('Page.reload');
-  await waitFor(() => evaluate('!!document.querySelector(".clientes-lista li") && !document.querySelector(".cliente-form")'), 'recarregar página');
+  await waitFor(() => evaluate('!!document.querySelector(".clientes-tabela tbody tr:not(.clientes-esqueleto)") && !document.querySelector(".cliente-form")'), 'recarregar página');
   await button('Novo cliente'); await text('Rascunho recuperado');
   assert.equal(await evaluate('document.querySelector("[name=nome]").value'), 'Rascunho QA');
   checks.push('cancelar/navegar/trocar de filial e rascunhos isolados');
@@ -238,21 +302,19 @@ try {
   await button('Próxima'); await text('Atendimento anterior');
   await click('section[aria-label="Linha do tempo de atendimentos"] input[type=checkbox]'); await text('Não compareceu');
   checks.push('linha do tempo, insumos, produtos, paginação e filtro de faltas'); checks.push('erro de consulta e nova tentativa');
-  for (const [width, height] of [[1440, 1000], [900, 1000], [390, 844]]) {
-    await command('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
-    assert.ok(await evaluate('document.documentElement.scrollWidth<=innerWidth'));
-    const shot = await command('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
-    await writeFile(join(qaDir, `clientes-${width}.png`), Buffer.from(shot.data, 'base64'));
-  }
-  checks.push('responsividade 1440/900/390');
-  listStatus = 503; await button('Atualizar clientes'); await text('Falha simulada 503'); listStatus = 200;
+  await button('Fechar perfil');
+  listStatus = 503; await click('[aria-label="Atualizar clientes"]'); await text('Não foi possível carregar os clientes da unidade.');
+  assert.equal(await evaluate('document.body.textContent.includes("Falha simulada 503")'), false);
+  listStatus = 200;
   await button('Tentar novamente'); await text('Ana de teste');
-  await waitFor(() => evaluate(`[...document.querySelectorAll('button')].some(b=>b.textContent==='Atualizar clientes' && !b.disabled)`), 'listagem pronta');
+  await waitFor(() => evaluate(`document.querySelector('[aria-label="Atualizar clientes"]')?.disabled === false`), 'listagem pronta');
   checks.push('erro de listagem e nova tentativa');
   const antes403 = requests.filter((r) => r.path === '/filiais').length;
-  listStatus = 403; await button('Atualizar clientes');
+  listStatus = 403; await click('[aria-label="Atualizar clientes"]');
   await waitFor(() => requests.filter((r) => r.path === '/filiais').length > antes403, '403 revalida filiais');
-  await text('Ana de teste'); assert.equal(await evaluate('localStorage.getItem("token")'), 'jwt-ficticio');
+  await waitFor(() => evaluate('!!document.querySelector(".clientes-estado [role=alert], .clientes-nome")'), 'resultado após revalidar filial');
+  if (await evaluate('!!document.querySelector(".clientes-estado [role=alert]")')) await button('Tentar novamente');
+  await text('Ana de teste'); assert.equal(await evaluate('location.pathname'), '/clientes');
   checks.push('403 revalida acesso sem encerrar a sessão');
   for (const perfil of ['recepcao', 'barbeiro_chefe', 'barbeiro']) { role = perfil; await load(); await button('Novo cliente'); assert.ok(await evaluate('!document.querySelector(".cliente-form fieldset").disabled')); await button('Cancelar'); }
   checks.push('perfis autorizados mantêm cadastro e edição');
@@ -265,7 +327,7 @@ try {
   role = 'invalido'; await load(); assert.ok(await evaluate('!Array.from(document.querySelectorAll("button")).some(b=>b.textContent==="Novo cliente")')); checks.push('perfil desconhecido não oferece escrita');
   role = 'admin'; listStatus = 401; await command('Page.navigate', { url: `${origin}/clientes` });
   await waitFor(() => evaluate('location.pathname==="/login"'), '401'); assert.equal(await evaluate('localStorage.getItem("token")'), null); checks.push('401 encerra sessão');
-  console.log(JSON.stringify({ browser: 'Chrome real', api: 'fictícia local', checks, screenshots: [1440, 900, 390].map((w) => join(qaDir, `clientes-${w}.png`)) }));
+  console.log(JSON.stringify({ browser: 'Chrome real', api: 'fictícia local', checks, screenshots: dimensoes.map(([w]) => join(screenshotsDir, `clientes-${w}.png`)) }));
 } catch (error) { console.error(JSON.stringify({ error: error.message, passed: checks })); process.exitCode = 1; }
 finally {
   if (ws?.readyState === 1) { ws.send(JSON.stringify({ id: 999999, method: 'Browser.close' })); await new Promise((resolve) => setTimeout(resolve, 300)); ws.close(); }

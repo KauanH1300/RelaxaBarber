@@ -165,9 +165,9 @@ export function FormCliente({ id, usuarioId, habilitado = true, rapido = false, 
   </label>;
   const contato = <>
     {campo('Nome *', 'person', <input ref={nomeInput} name="nome" autoComplete="name" required maxLength={150}
-      placeholder={rapido ? 'Nome completo' : undefined} value={dados.nome} onChange={e => alterar({ ...dados, nome: e.target.value })} />)}
+      placeholder="Nome completo" value={dados.nome} onChange={e => alterar({ ...dados, nome: e.target.value })} />)}
     {campo('Telefone *', 'chat', <input name="telefone" type="tel" autoComplete="tel" required maxLength={20}
-      placeholder={rapido ? '(00) 00000-0000' : undefined} value={dados.telefone}
+      placeholder="(00) 00000-0000" value={dados.telefone}
       onChange={e => alterar({ ...dados, telefone: rapido ? mascararTelefone(e.target.value) : e.target.value })} />)}
     {aoSelecionar && contexto.filialId && habilitado && !carregando && !erroCarga && !incerto && !salvando &&
       telefoneBusca !== base.telefone.trim() && podeBuscar &&
@@ -176,21 +176,19 @@ export function FormCliente({ id, usuarioId, habilitado = true, rapido = false, 
   </>;
   const complementar = <>
     {campo(rapido ? 'E-mail' : 'E-mail (opcional)', 'mail', <input name="email" type="email" autoComplete="email" maxLength={254}
-      placeholder={rapido ? 'nome@exemplo.com' : undefined} value={dados.email} onChange={e => alterar({ ...dados, email: e.target.value })} />)}
-    {rapido ? <div className="cliente-rapido-nascimento"><span>Data de nascimento</span>
+      placeholder="nome@exemplo.com" value={dados.email} onChange={e => alterar({ ...dados, email: e.target.value })} />)}
+    {<div className="cliente-rapido-nascimento"><span>Data de nascimento</span>
       <SeletorDataReagendamento rotulo="Data de nascimento" valor={dados.data_nascimento} minimo="0001-01-01" hoje={diaLocal()} maximo={diaLocal()}
         compacto painelFixo escolherAno alterar={data_nascimento => alterar({ ...dados, data_nascimento })} />
-    </div> : campo('Data de nascimento (opcional)', 'calendar_today',
-      <input name="data_nascimento" type="date" max={diaLocal()} value={dados.data_nascimento}
-        onChange={e => alterar({ ...dados, data_nascimento: e.target.value })} />)}
+    </div>}
     {campo(rapido ? 'Observações e preferências' : 'Observações e preferências (opcional)', 'edit',
       <textarea name="preferencias" rows={rapido ? 2 : 4} maxLength={LIMITE_PREFERENCIAS} value={dados.preferencias}
-        placeholder={rapido ? 'Preferências do cliente' : undefined} onChange={e => alterar({ ...dados, preferencias: e.target.value })} />,
+        placeholder={rapido ? 'Preferências do cliente' : 'Preferências de atendimento e observações sobre o cliente'} onChange={e => alterar({ ...dados, preferencias: e.target.value })} />,
       rapido ? 'cliente-rapido-preferencias' : undefined)}
   </>;
   const titulo = id ? 'Editar cliente' : 'Novo cliente';
   const botaoSalvar = <button type="submit" disabled={!habilitado || carregando || !!erroCarga || salvando || incerto || (!!id && !pendente)}>
-      {salvando ? 'Salvando...' : rapido ? 'Cadastrar e selecionar' : 'Salvar cliente'}
+      {salvando ? 'Salvando...' : rapido ? 'Cadastrar e selecionar' : id ? 'Salvar alterações' : 'Cadastrar cliente'}
     </button>;
   const botaoCancelar = <button type="button" disabled={salvando || consultando}
     onClick={() => sair(aoCancelar)}>{incerto ? 'Fechar e manter pendência' : 'Cancelar'}</button>;
@@ -201,7 +199,7 @@ export function FormCliente({ id, usuarioId, habilitado = true, rapido = false, 
     {rapido ? <header className="cliente-rapido-cabecalho"><span className="cliente-rapido-icone"><Icone nome="person_add" /></span><div>
       <h2 id={tituloId}>Cadastrar cliente</h2><p>Cadastro rápido para agendamento</p>
     </div><button type="button" className="cliente-rapido-fechar" aria-label="Fechar cadastro"
-      disabled={salvando || consultando} onClick={() => sair(aoCancelar)}><Icone nome="close" /></button></header> : <h2 id={tituloId}>{titulo}</h2>}
+      disabled={salvando || consultando} onClick={() => sair(aoCancelar)}><Icone nome="close" /></button></header> : <header className="cliente-modal-cabecalho"><div><h2 id={tituloId}>{titulo}</h2><p>Dados de contato e preferências do cliente.</p></div><button className="cliente-fechar" type="button" aria-label="Fechar cadastro" disabled={salvando || consultando} onClick={() => sair(aoCancelar)}><Icone nome="close" /></button></header>}
     <div className={rapido ? 'cliente-rapido-corpo' : 'contents'}>
     {id && <p>O cadastro é compartilhado: alterações também aparecem nas outras unidades vinculadas.</p>}
     {aviso && <p role="status">{aviso}</p>}
@@ -223,6 +221,6 @@ export function FormCliente({ id, usuarioId, habilitado = true, rapido = false, 
     </div>
     {rapido ? <footer className="cliente-rapido-rodape">{nota}
       <div className="clientes-acoes">{botaoCancelar}{botaoSalvar}</div>
-    </footer> : <><div className="clientes-acoes">{botaoSalvar}{botaoCancelar}</div>{nota}</>}
+    </footer> : <div className="clientes-acoes">{botaoSalvar}{botaoCancelar}</div>}
   </form>;
 }
