@@ -1,0 +1,38 @@
+.funcionario-perfil-drawer .servicos-perfil-topo {
+  align-items: start;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 0 14px;
+}
+.funcionario-perfil-drawer .servicos-perfil-topo h3 { margin: 0; font-size: 16px; }
+.funcionario-perfil-drawer .servicos-perfil-topo p { display: flex; align-items: center; gap: 6px; margin: 4px 0 0; }
+.funcionario-perfil-drawer .servicos-perfil-editar { margin: 0; background: #292e34; white-space: nowrap; }
+.servicos-perfil-resumo span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.servicos-perfil-resumo svg { width: 16px; height: 16px; flex: none; }
+.funcionario-perfil-drawer .servicos-perfil-resumo strong { font-size: 24px; line-height: 1.2; }
+.servicos-perfil-lista.comissoes-perfil-tabela { overflow: visible; }
+.funcionario-perfil-drawer .servicos-perfil-lista.comissoes-perfil-tabela table {
+  min-width: 0;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.servicos-perfil-lista thead th:first-child { border-top-left-radius: 7px; }
+.servicos-perfil-lista thead th:last-child { border-top-right-radius: 7px; }
+.funcionario-perfil-drawer .servicos-perfil-lista :is(th, td) { padding: 10px 12px; }
+.servicos-perfil-lista tbody tr:last-child :is(th, td) { border-bottom: 0; }
+.servicos-perfil-nome { display: flex; align-items: center; gap: 8px; overflow-wrap: anywhere; }
+.servicos-perfil-nome svg { flex: none; width: 16px; height: 16px; color: #aeb3bd; }
+.servicos-perfil-disponibilidade { display: inline-flex; align-items: center; gap: 5px; color: #b7bac3; }
+.servicos-perfil-disponibilidade svg { flex: none; width: 16px; height: 16px; }
+.servicos-perfil-disponibilidade[data-situacao=realiza] { color: #a8dcc5; }
+.servicos-perfil-disponibilidade[data-situacao=nao-realiza] { color: #f1cf84; }
+.funcionario-perfil-drawer .servicos-perfil-contagem { margin: 7px 0 0; text-align: right; font-size: 12px; }
+.funcionario-perfil-drawer .servicos-perfil-orientacao { margin: 12px 0 0; }
+@media (max-width: 400px) {
+  .funcionario-perfil-drawer .servicos-perfil-lista :is(th, td) { padding-inline: 8px; }
+  .servicos-perfil-nome { gap: 5px; }
+}

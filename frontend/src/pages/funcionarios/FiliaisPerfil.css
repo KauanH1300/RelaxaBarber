@@ -1,0 +1,39 @@
+.funcionario-perfil-drawer .filiais-perfil-topo {
+  align-items: start;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 0 14px;
+}
+.funcionario-perfil-drawer .filiais-perfil-topo h3 { margin: 0; font-size: 16px; }
+.funcionario-perfil-drawer .filiais-perfil-topo p { margin: 4px 0 0; }
+.funcionario-perfil-drawer .filiais-perfil-topo button { margin: 0 0 0 auto; white-space: nowrap; }
+.filiais-perfil-resumo span { display: flex; align-items: center; gap: 6px; }
+.filiais-perfil-resumo svg { width: 16px; height: 16px; flex: none; }
+.funcionario-perfil-drawer .filiais-perfil-resumo strong { font-size: 24px; line-height: 1.2; }
+.filiais-perfil-lista, .filiais-perfil-vazio {
+  margin-top: 14px;
+  border: 1px solid #ffffff16;
+  border-radius: 8px;
+}
+.funcionario-perfil-drawer .filiais-perfil-lista li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  background: transparent;
+  border: 0;
+  gap: 10px;
+  padding: 10px 12px;
+}
+.funcionario-perfil-drawer .filiais-perfil-lista li + li { border-top: 1px solid #ffffff16; }
+.filiais-perfil-lista strong { overflow-wrap: anywhere; }
+.filiais-perfil-lista small { display: block; margin-top: 3px; color: #b7bac3; }
+.filiais-perfil-lista .funcionario-situacao { white-space: nowrap; }
+.filiais-perfil-icone { display: grid; place-items: center; width: 18px; height: 18px; color: #b7bac3; }
+.filiais-perfil-vazio { display: flex; align-items: start; gap: 10px; padding: 12px; }
+.filiais-perfil-vazio svg { flex: none; color: #b7bac3; }
+.funcionario-perfil-drawer .filiais-perfil-vazio p { margin: 4px 0 0; }
+.funcionario-perfil-drawer .filiais-perfil-orientacao { margin: 12px 0 0; }
+@media (max-width: 380px) {
+  .funcionario-perfil-drawer .filiais-perfil-lista li { grid-template-columns: auto minmax(0, 1fr); }
+  .filiais-perfil-lista .funcionario-situacao { grid-column: 2; justify-self: start; }
+}

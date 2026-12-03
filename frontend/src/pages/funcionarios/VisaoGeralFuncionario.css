@@ -1,0 +1,30 @@
+.funcionario-comissao-cards.funcionario-visao-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.funcionario-perfil-drawer .funcionario-visao-cards button {
+  display: grid;
+  align-content: start;
+  grid-template-rows: minmax(32px, auto) auto auto;
+  gap: 5px;
+  border-color: #ffffff16;
+  border-radius: 8px;
+  background: transparent;
+  padding: 10px;
+  text-align: start;
+}
+.funcionario-perfil-drawer .funcionario-visao-cards button:hover { background: #ffffff06; border-color: #ffffff32; }
+.funcionario-visao-cards button > span:first-child { display: flex; align-items: start; gap: 6px; }
+.funcionario-visao-cards svg { width: 15px; height: 15px; flex: none; }
+.funcionario-perfil-drawer .funcionario-visao-cards strong { font-size: 23px; line-height: 1.2; }
+.funcionario-visao-cards small, .funcionario-visao-acoes small { color: #b7bac3; font-size: 12px; overflow-wrap: anywhere; }
+.funcionario-visao-card-estado { padding-block: 3px; }
+.funcionario-visao-contato > div { display: flex; gap: 8px; min-width: 0; }
+.funcionario-visao-contato svg { width: 16px; height: 16px; flex: none; color: #b7bac3; }
+.funcionario-visao-contato dd { word-break: normal; }
+.funcionario-visao-unidades { margin: 0 0 8px; }
+.funcionario-visao-acoes button { padding: 9px 12px; }
+.funcionario-visao-acoes button > span { display: grid; gap: 3px; }
+.funcionario-visao-acoes button > svg { flex: none; }
+.funcionario-visao-acoes strong { font-size: 13px; }
+.funcionario-visao-acoes small { font-weight: 400; }

@@ -1,8 +1,8 @@
-/** Firefox real com API simulada no loopback; sem banco ou credenciais reais. */
+/** Chrome real com API simulada no loopback; sem banco ou credenciais reais. */
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { spawn } from 'node:child_process';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -11,91 +11,210 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const profile = await mkdtemp(join(tmpdir(), 'rb-funcionarios-'));
 const filial = { id: '10000000-0000-4000-8000-000000000001', nome: 'Unidade teste', fuso_horario: 'America/Recife' };
 const admin = { id: '20000000-0000-4000-8000-000000000001', nome: 'Admin teste', email: 'admin@example.com', telefone: null, perfil: 'admin', ativo: true };
+let origin;
 let role = 'admin', bloquear = false, atraso = 0;
 let duasFiliais=false;
+let semVinculos=false;
+let erroOutraFilial=false;
 const outraFilial={...filial,id:'10000000-0000-4000-8000-000000000002',nome:'Outra filial'};
 const restricoes={};
-const servicos=[{id:'corte',nome:'Corte',ativo:true},{id:'barba',nome:'Barba',ativo:true}];
-const users = [{ ...admin }, { ...admin, id: '20000000-0000-4000-8000-000000000002', nome: 'Profissional teste', email: 'profissional@example.com', perfil: 'barbeiro' }];
-const links = [{ id: 'vinculo', usuario_id: users[1].id, filial_id: filial.id, ativo: true }];
+const servicos=[{id:'corte',nome:'Corte',ativo:true,comissao_padrao:20,categorias:[{id:'categoria-corte',nome:'Cabelo'}]},{id:'barba',nome:'Barba',ativo:true,comissao_padrao:30}];
+const users = [{ ...admin }, { ...admin, id: '20000000-0000-4000-8000-000000000002', nome: 'Profissional teste', email: 'profissional@example.com', perfil: 'barbeiro', email_confirmado_em: null }];
+const links = [{ id: 'outro-vinculo', usuario_id: users[1].id, filial_id: outraFilial.id, ativo: true }, { id: 'vinculo', usuario_id: users[1].id, filial_id: filial.id, ativo: true }];
+const vinculoPrincipal = links[1];
 const calls = [];
+const consultas = [];
+let falharServicos = false;
 let perderResposta = false;
+let falharGravacaoServicos = false;
 let cadastro;
 const jornadas = {};
+let falharConsultaJornada = false;
 let excecaoComissao; let gravacoesComissao = 0;
 const server = createServer(async (req, res) => {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type, Idempotency-Key, If-Match');
+  res.setHeader('Access-Control-Allow-Origin', origin);
+  res.setHeader('Access-Control-Allow-Credentials', 'true');
+  res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type, Idempotency-Key, If-Match, X-Equipe-CSRF');
   res.setHeader('Access-Control-Expose-Headers', 'ETag');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PATCH, PUT, OPTIONS');
   if (req.method === 'OPTIONS') { res.writeHead(204); res.end(); return; }
   const path = new URL(req.url, 'http://local').pathname;
+  if (req.method === 'GET') consultas.push(path);
   const reply = (status, data) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(data)); };
+  if (path === '/auth/csrf') return reply(200, { csrf: 'csrf-fixture' });
   if (path === '/auth/me') return reply(200, { ...admin, perfil: role });
   if (path === '/filiais') return reply(200, duasFiliais?[filial,outraFilial]:[filial]);
   if (role !== 'admin') return reply(403, { detail: 'Sem permissão' });
   if (path === '/servicos/') return reply(200, servicos);
-  if (path === '/estoque/produtos') return reply(200, []);
+  if (path === '/estoque/produtos') return reply(200, [{ id: 'produto', nome: 'Pomada', ativo: true, venda: true, categoria_id: 'categoria-produto', comissao_padrao: 15 }]);
   if (path.startsWith('/comissoes/profissionais/') && req.method === 'GET') {
     res.setHeader('ETag','"' + String(gravacoesComissao + 1).repeat(64) + '"');
     return reply(200, excecaoComissao ? [excecaoComissao] : []);
   }
   if (path.startsWith('/usuarios/cadastros/')) return cadastro?.chave === path.split('/').at(-1) ? reply(200, cadastro.user) : reply(404, {});
-  if (path.endsWith('/jornada') && req.method === 'GET') return reply(200, jornadas[path] ?? { configurado: false });
-  if(path.endsWith('/restricoes-servicos')&&req.method==='GET')return reply(200,{servicos,restricoes:restricoes[path]||[]});
+  if (path.endsWith('/horarios') && req.method === 'GET') {
+    const filial_id = path.split('/')[2];
+    const dias = Array.from({ length: 7 }, (_, dia_semana) => {
+      const fechado = dia_semana === 1 || dia_semana >= 5;
+      return { dia_semana, fechado, hora_inicio: fechado ? null : '08:00:00', hora_fim: fechado ? null : '18:00:00' };
+    });
+    return reply(200, { filial_id, configurado: true, dias });
+  }
+  if (path.endsWith('/jornada') && req.method === 'GET') {
+    return falharConsultaJornada ? reply(503, { detail: 'Consulta de jornada indisponível no teste' }) : reply(200, jornadas[path] ?? { configurado: false });
+  }
+  if(path.endsWith('/restricoes-servicos')&&req.method==='GET') {
+    if (falharServicos) return reply(503, { detail: 'Catálogo indisponível no teste' });
+    return reply(200,{servicos,restricoes:restricoes[path]||[]});
+  }
   if (path === '/usuarios' && req.method === 'GET') return reply(200, users);
-  if (path === `/filiais/${filial.id}/usuarios` && req.method === 'GET') return reply(200, links);
-  if (path === `/filiais/${outraFilial.id}/usuarios` && req.method === 'GET') return reply(200, []);
+  if (path === `/filiais/${filial.id}/usuarios` && req.method === 'GET') return reply(200, semVinculos ? [] : [vinculoPrincipal]);
+  if (path === `/filiais/${outraFilial.id}/usuarios` && req.method === 'GET') return erroOutraFilial ? reply(503, { detail: 'Consulta indisponível no teste' }) : reply(200, semVinculos ? [] : [links[0]]);
   let raw = ''; for await (const chunk of req) raw += chunk;
   const data = raw ? JSON.parse(raw) : {};
-  calls.push({ path, method: req.method, data });
+  if (req.method === 'GET') return reply(404, {});
+  if (path.startsWith('/usuarios') || path.startsWith('/filiais') || path.startsWith('/comissoes')) calls.push({ path, method: req.method, data });
   if (atraso) await new Promise(r => setTimeout(r, atraso));
   if (bloquear) return reply(409, { detail: 'Há agendamentos futuros ativos ou atendimentos em andamento nesta filial' });
   const escrita = (status, result) => { const incerta = perderResposta; perderResposta = false; return reply(incerta ? 504 : status, result); };
   if (path.startsWith('/comissoes/profissionais/') && req.method === 'PUT') {
     assert.equal(req.headers['if-match'],'"' + String(gravacoesComissao + 1).repeat(64) + '"');
-    gravacoesComissao++; excecaoComissao = { id: 'excecao', ...data }; return escrita(200, excecaoComissao);
+    gravacoesComissao++; excecaoComissao = { id: 'excecao', ...data };
+    res.setHeader('ETag','"' + String(gravacoesComissao + 1).repeat(64) + '"');
+    return escrita(200, excecaoComissao);
   }
   if (path.endsWith('/jornada') && req.method === 'PUT') { jornadas[path] = { ...data, configurado: true }; return escrita(200, jornadas[path]); }
-  if(path.endsWith('/restricoes-servicos')&&req.method==='PUT'){restricoes[path]=data.servicos;return escrita(200,{restricoes:data.servicos});}
+  if(path.endsWith('/restricoes-servicos')&&req.method==='PUT'){
+    if (falharGravacaoServicos) { falharGravacaoServicos = false; return reply(504, {}); }
+    restricoes[path]=data.servicos;return escrita(200,{restricoes:data.servicos});
+  }
   if (path === '/usuarios' && req.method === 'POST') { const user = { ...data, id: '20000000-0000-4000-8000-000000000003', ativo: true }; delete user.senha; delete user.filial_ids; users.push(user); assert.ok(req.headers['idempotency-key']); cadastro = { chave: req.headers['idempotency-key'], user }; return escrita(201, user); }
+  if (path.endsWith('/recuperacao-administrativa') && req.method === 'POST') return reply(200, {});
   if (path.startsWith('/usuarios/') && req.method === 'PATCH') { const user = users.find(u => u.id === path.split('/').at(-1)); Object.assign(user, data); return escrita(200, user); }
-  if (path.startsWith('/filiais/') && req.method === 'PUT') { links[0].ativo = data.ativo; return reply(200, links[0]); }
+  if (path.startsWith('/filiais/') && req.method === 'PUT') { vinculoPrincipal.ativo = data.ativo; return reply(200, vinculoPrincipal); }
   reply(404, {});
 });
 const listen = s => new Promise(r => s.listen(0, '127.0.0.1', () => r(s.address().port)));
 async function freePort() { const s = createServer(); const p = await listen(s); await new Promise(r => s.close(r)); return p; }
 async function waitFor(check, label) { const end = Date.now() + 20000; while (Date.now() < end) { if (await check().catch(() => false)) return; await new Promise(r => setTimeout(r, 100)); } throw new Error(`Timeout: ${label}`); }
-let vite, firefox, ws;
+let vite, chrome, ws;
 try {
-  const apiPort = await listen(server), port = await freePort(), debug = await freePort();
-  const origin = `http://127.0.0.1:${port}`;
-  vite = spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--host', '127.0.0.1', '--port', String(port), '--strictPort'], { cwd: root, env: { ...process.env, VITE_API_URL: `http://127.0.0.1:${apiPort}` }, stdio: 'ignore' });
+  const apiPort = await listen(server), port = process.env.FUNCIONARIOS_PORT ? Number(process.env.FUNCIONARIOS_PORT) : await freePort(), debug = await freePort();
+  origin = process.env.FUNCIONARIOS_ORIGIN || `http://127.0.0.1:${port}`;
+  if (!process.env.FUNCIONARIOS_ORIGIN) vite = spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--host', '127.0.0.1', '--port', String(port), '--strictPort'], { cwd: root, env: { ...process.env, VITE_API_URL: `http://127.0.0.1:${apiPort}` }, stdio: 'ignore' });
   await waitFor(async () => (await fetch(origin)).ok, 'Vite');
-  firefox = spawn(process.env.FIREFOX_BIN || 'firefox', ['--headless', '--no-remote', '--profile', profile, '--remote-debugging-port', String(debug)], { stdio: 'ignore' });
-  await waitFor(async () => { await fetch(`http://127.0.0.1:${debug}`); return true; }, 'Firefox');
-  ws = new WebSocket(`ws://127.0.0.1:${debug}/session`);
-  await new Promise((r, j) => { ws.addEventListener('open', r, { once: true }); ws.addEventListener('error', j, { once: true }); });
-  let sequence = 0; const pending = new Map();
-  ws.addEventListener('message', ({ data }) => { const b = JSON.parse(data), p = pending.get(b.id); if (p) { clearTimeout(p.timer); pending.delete(b.id); b.type === 'error' ? p.reject(new Error(`${p.method}: ${b.error}: ${b.message}`)) : p.resolve(b.result); } });
-  function command(method, params = {}) { const id = ++sequence; return new Promise((resolve, reject) => { const timer = setTimeout(() => { pending.delete(id); reject(new Error(method)); }, 20000); pending.set(id, { resolve, reject, timer, method }); ws.send(JSON.stringify({ id, method, params })); }); }
-  await command('session.new', { capabilities: { alwaysMatch: {} } });
-  const { context } = await command('browsingContext.create', { type: 'tab' });
-  async function evaluate(expression) { const r = await command('script.evaluate', { expression, target: { context }, awaitPromise: true }); if (r.type === 'exception') throw new Error(r.exceptionDetails.text); return r.result.value; }
+
+  const chromeBin = process.env.CHROME_BIN || (process.platform === 'win32'
+    ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : 'google-chrome');
+  chrome = spawn(chromeBin, ['--headless=new', '--no-first-run', '--disable-background-networking',
+    '--remote-debugging-port=' + debug, '--user-data-dir=' + profile, 'about:blank'], { stdio: 'ignore', windowsHide: true });
+  let tabs;
+  await waitFor(async () => { tabs = await (await fetch('http://127.0.0.1:' + debug + '/json/list')).json(); return tabs.some(tab => tab.type === 'page'); }, 'Chrome');
+  ws = new WebSocket(tabs.find(tab => tab.type === 'page').webSocketDebuggerUrl);
+  await new Promise((resolve, reject) => { ws.onopen = resolve; ws.onerror = reject; });
+  let sequence = 0;
+  const pending = new Map();
+  function command(method, params = {}) {
+    const id = ++sequence;
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => { pending.delete(id); reject(new Error(method)); }, 20000);
+      pending.set(id, { resolve, reject, timer, method });
+      ws.send(JSON.stringify({ id, method, params }));
+    });
+  }
+  ws.onmessage = async ({ data }) => {
+    const body = JSON.parse(data);
+    if (body.method === 'Fetch.requestPaused') {
+      const { request, requestId } = body.params;
+      try {
+        const url = new URL(request.url);
+        const response = await fetch('http://127.0.0.1:' + apiPort + url.pathname.slice(4) + url.search,
+          { method: request.method, headers: request.headers, body: request.postData });
+        const responseHeaders = [...response.headers].map(([name, value]) => ({ name, value }));
+        await command('Fetch.fulfillRequest', { requestId, responseCode: response.status, responseHeaders,
+          body: Buffer.from(await response.arrayBuffer()).toString('base64') });
+      } catch {
+        await command('Fetch.failRequest', { requestId, errorReason: 'Failed' }).catch(() => {});
+      }
+      return;
+    }
+    const item = pending.get(body.id);
+    if (!item) return;
+    clearTimeout(item.timer);
+    pending.delete(body.id);
+    if (body.error) item.reject(new Error(item.method + ': ' + body.error.message));
+    else item.resolve(body.result);
+  };
+  await command('Page.enable');
+  if (process.env.FUNCIONARIOS_ORIGIN) await command('Fetch.enable', { patterns: [{ urlPattern: origin + '/api/*' }] });
+  async function evaluate(expression) {
+    const result = await command('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
+    if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description || result.exceptionDetails.text);
+    return result.result.value;
+  }
+  const viewport = (width, height = 1000) => command('Emulation.setDeviceMetricsOverride',
+    { width, height, deviceScaleFactor: 1, mobile: false });
   const click = s => evaluate(`document.querySelector(${JSON.stringify(s)}).click()`);
+  const acao = async rotulo => {
+    const botao = `[...document.querySelectorAll('dialog button')].find(b => b.textContent.trim() === ${JSON.stringify(rotulo)} || b.querySelector('strong')?.textContent === ${JSON.stringify(rotulo)})`;
+    await waitFor(() => evaluate(`!!(${botao})`), rotulo);
+    await evaluate(`(${botao}).click()`);
+  };
+  async function abrirServicos() {
+    await click('[aria-label="Ver perfil de Profissional teste"]');
+    await shot('perfil');
+    await acao('Serviços');
+    await text('Serviços da filial');
+    await acao('Editar serviços');
+    await text('Salvar configurações');
+    await waitFor(() => evaluate('!!document.querySelector(".funcionario-servico")'), 'serviços consultados');
+  }
+  async function shot(nome) {
+    const destino = process.env.FUNCIONARIOS_SCREENSHOT_DIR;
+    if (!destino) return;
+    await mkdir(destino, { recursive: true });
+    const { data } = await command('Page.captureScreenshot', { format: 'png' });
+    await writeFile(join(destino, nome + '.png'), Buffer.from(data, 'base64'));
+  }
+  const acaoFiltro = rotulo => evaluate(`[...document.querySelectorAll('.agenda-seletor-painel button')].find(b => b.textContent.trim() === ${JSON.stringify(rotulo)}).click()`);
   const text = t => waitFor(() => evaluate(`document.body.textContent.includes(${JSON.stringify(t)})`), t);
   async function fill(selector, value) { await evaluate(`(()=>{const e=document.querySelector(${JSON.stringify(selector)});Object.getOwnPropertyDescriptor(e instanceof HTMLSelectElement?HTMLSelectElement.prototype:HTMLInputElement.prototype,'value').set.call(e,${JSON.stringify(value)});e.dispatchEvent(new Event(e instanceof HTMLSelectElement?'change':'input',{bubbles:true}));})()`); }
-  await command('browsingContext.navigate', { context, url: `${origin}/login`, wait: 'none' });
-  await waitFor(() => evaluate(`location.origin === ${JSON.stringify(origin)} && document.readyState !== 'loading'`), 'login');
-  await evaluate("localStorage.setItem('token','token-ficticio')");
-  const navigate = () => command('browsingContext.navigate', { context, url: `${origin}/funcionarios`, wait: 'interactive' });
+  const navigate = () => command('Page.navigate', { url: origin + '/funcionarios' });
   await navigate(); await text('Profissional teste');
-  for (const width of [1440, 768, 320]) { await command('browsingContext.setViewport', { context, viewport: { width, height: 1000 } }); assert.ok(await evaluate('document.documentElement.scrollWidth<=document.documentElement.clientWidth'), `sem overflow global ${width}`); }
-  await click('.funcionarios header button'); await text('Novo funcionário');
+  for (const width of [1440, 768, 320]) { await viewport(width); assert.ok(await evaluate('document.documentElement.scrollWidth<=document.documentElement.clientWidth'), `sem overflow global ${width}`); }
+  await viewport(1366);
+  const extras = Array.from({ length: 11 }, (_, i) => ({
+    ...admin, id: 'extra-' + i, nome: 'Equipe teste ' + i, perfil: 'recepcao', ativo: i < 10,
+  }));
+  users.push(...extras);
+  await click('[aria-label="Atualizar lista"]');
+  await text('Mostrando 1–10 de 13 funcionários');
+  await click('[aria-label="Página 2"]');
+  await text('Mostrando 11–13 de 13 funcionários');
+  await fill('.clientes-pesquisa input', 'Profissional');
+  await text('Mostrando 1–1 de 1 funcionário');
+  await click('[aria-label="Limpar busca"]');
+  await text('Mostrando 1–10 de 13 funcionários');
+  await click('.agenda-seletor:first-child .agenda-seletor-controle');
+  assert.ok(await evaluate('(() => { const p = document.querySelector(".agenda-seletor-painel").getBoundingClientRect(); const b = document.querySelector(".agenda-seletor-controle").getBoundingClientRect(); return p.width >= 150 && p.width <= 180 && Math.abs(p.right - b.right) <= 1; })()'));
+  await shot('listagem');
+  await acaoFiltro('Inativos');
+  await text('Equipe teste 10');
+  await click('.agenda-seletor:nth-child(2) .agenda-seletor-controle');
+  await acaoFiltro('Administrador');
+  await text('Nenhum funcionário encontrado');
+  await click('.agenda-seletor:nth-child(2) .agenda-seletor-controle');
+  await acaoFiltro('Todos os perfis');
+  await click('.agenda-seletor:first-child .agenda-seletor-controle');
+  await acaoFiltro('Todas as situações');
+  users.splice(2);
+  await click('[aria-label="Atualizar lista"]');
+  await text('Mostrando 1–2 de 2 funcionários');
+  await click('.clientes-topo-acoes .clientes-primario'); await text('Novo funcionário');
   const form = '.funcionario-form';
   await fill(`${form} input[autocomplete="name"]`, 'Funcionária nova');
   await fill(`${form} input[type="email"]`, 'nova@example.com');
-  await fill(`${form} input[type="password"]`, 'senha-ficticia');
+  await fill(`${form} input[type="password"]`, 'senha-ficticia-QA-42');
   await fill(`${form} select`, 'recepcao');
   await click(`${form} button[type="submit"]`); await text('Selecione ao menos uma filial.'); assert.equal(calls.length, 0);
   await click(`${form} input[type="checkbox"]`); atraso = 400; perderResposta = true;
@@ -103,7 +222,7 @@ try {
   await text('Resultado não confirmado.');
   assert.equal(await evaluate(`document.querySelector('${form} input[type=password]').value`), '');
   assert.equal(await evaluate(`document.querySelector('${form} input[autocomplete=name]').value`), 'Funcionária nova');
-  assert.equal(await evaluate("JSON.stringify(sessionStorage).includes('senha-ficticia')"), false);
+  assert.equal(await evaluate("JSON.stringify(sessionStorage).includes('senha-ficticia-QA-42')"), false);
   await click(`${form}>button:first-of-type`);
   await text('Funcionário salvo com sucesso.'); atraso = 0;
   assert.equal(calls.filter(c => c.method === 'POST').length, 1);
@@ -114,40 +233,296 @@ try {
   await click(`${form} button[type="submit"]`); await text('Resultado não confirmado.');
   await click(`${form}>button:first-of-type`); await text('Funcionária editada');
   duasFiliais=true;await navigate();await text('Profissional teste');
-  await click('[aria-label="Editar Profissional teste"]');await text('Serviços que não realiza');await text('Salvar serviços que não realiza');
-  const secao='section[aria-labelledby="restricoes-titulo"]';
+  const inicioPerfil = consultas.length;
+  falharServicos = true;
+  await click('[aria-label="Ver perfil de Profissional teste"]');
+  await text('Resumo profissional');
+  assert.equal(await evaluate('document.querySelectorAll(".funcionario-visao-cards button").length'), 4);
+  assert.equal(await evaluate('document.querySelector(".funcionario-visao-cards button").textContent.includes("Consultar")'), true);
+  assert.equal(consultas.slice(inicioPerfil).filter(url => url.endsWith('/restricoes-servicos')).length, 0);
+  await click('.funcionario-visao-cards button:first-child');
+  assert.equal(await evaluate('document.querySelector("[role=tab][aria-selected=true]").textContent'), 'Serviços');
+  await text('Catálogo indisponível no teste');
+  const consultasComErro = consultas.filter(url => url.endsWith('/restricoes-servicos')).length;
+  await acao('Filiais');
+  await text('Filiais do profissional');
+  await acao('Serviços');
+  await text('Catálogo indisponível no teste');
+  assert.equal(consultas.filter(url => url.endsWith('/restricoes-servicos')).length, consultasComErro);
+  falharServicos = false;
+  await acao('Consultar serviços novamente');
+  await text('Corte');
+  const antesRevalidar = consultas.filter(url => url === '/filiais').length;
+  await evaluate("window.dispatchEvent(new Event('focus'))");
+  await waitFor(async () => consultas.filter(url => url === '/filiais').length > antesRevalidar, 'revalidação de filiais');
+  for (const aba of ['Visão geral', 'Comissões', 'Filiais', 'Serviços', 'Comissões', 'Serviços']) await acao(aba);
+  await text('Corte');
+  await shot('perfil');
+  await acao('Editar serviços');
+  await text('Salvar configurações');
+  const redePerfil = consultas.slice(inicioPerfil);
+  assert.equal(redePerfil.filter(url => url.endsWith('/usuarios') && url.startsWith('/filiais/')).length, 2);
+  assert.equal(redePerfil.filter(url => url.endsWith('/restricoes-servicos')).length, 2, 'uma falha e uma nova tentativa');
+  assert.equal(redePerfil.filter(url => url.startsWith('/comissoes/profissionais/')).length, 1);
+  const secao='.funcionario-servicos';
   assert.equal(await evaluate(`document.querySelectorAll('${secao} input:checked').length`),0);
   perderResposta = true;
-  await click(`${secao} input`);await click(`${secao} button[type=submit]`);await text('Confira as restrições sem descartar');
-  await click(`${secao} > button`);await text('As restrições atuais correspondem');
-  const comissao = 'section[aria-label="Comissões por item"]';
-  await waitFor(() => evaluate(`!!document.querySelector('${comissao} option[value="servico:corte"]')`), 'serviço da exceção');
-  await fill(`${comissao} select`,'servico:corte');
-  await fill(`${comissao} input[type=number]`,'25');
+  await click(`${secao} input[type=checkbox]`);
+  await fill('.funcionario-servicos input[type=search]', 'Barba');
+  await text('1 exceção selecionada');
+  assert.equal(await evaluate('document.querySelectorAll(".funcionario-servico input:checked").length'), 0);
+  await viewport(390, 844);
+  await shot('servicos-mobile');
+  await viewport(1366);
+  await click(`${secao} button[type=submit]`);await text('O servidor ainda não confirmou o salvamento');
+  await acao('Conferir resultado');await text('Serviços que não realiza salvos nesta filial.');
+  await click('.funcionario-servicos-cancelar');
+  await acao('Comissões');
+  const comissao = '.comissoes-perfil';
+  const modalComissao = '.comissoes-perfil-editor';
+  await waitFor(() => evaluate('document.querySelectorAll(".comissoes-perfil .comissoes-perfil-tabela tbody tr").length === 3'), 'itens de comissão');
+  const redeComissao = consultas.filter(url => url === '/estoque/catalogos/categorias').length;
+  assert.equal(redeComissao, 0);
+  assert.equal(await evaluate('Array.from(document.querySelectorAll(".comissoes-perfil .comissoes-perfil-tabela thead th")).map(th => th.textContent).join(",")'), 'Item,Padrão,Aplicada,Ações');
+  assert.equal(await evaluate('document.querySelectorAll(".comissoes-perfil .comissoes-perfil-tabela tbody tr").length'), 3);
+  await evaluate("document.querySelector('.comissoes-perfil button[aria-pressed=false]:nth-child(3)').click()");
+  assert.equal(await evaluate('document.querySelectorAll(".comissoes-perfil .comissoes-perfil-tabela tbody tr").length'), 1);
+  await fill(comissao + ' input[type=search]', 'inexistente');
+  await text('Nenhum item corresponde');
+  await fill(comissao + ' input[type=search]', '');
+  await acao('Todos');
+  await evaluate("Array.from(document.querySelectorAll('.comissoes-perfil [aria-pressed]')).find(b=>b.textContent==='Serviços').click()");
+  assert.equal(await evaluate('document.querySelectorAll(".comissoes-perfil .comissoes-perfil-tabela tbody tr").length'), 2);
+  await fill(comissao + ' input[type=search]', 'córte');
+  assert.equal(await evaluate('document.querySelectorAll(".comissoes-perfil .comissoes-perfil-tabela tbody tr").length'), 1);
+  await click('[aria-label="Editar comissão de Corte"]');
+  await waitFor(() => evaluate('!document.querySelector(".comissoes-perfil-editor input[name=percentual]")'), 'padrão sem campo percentual');
+  await click(modalComissao + ' input[value="personalizada"]');
+  assert.equal(await evaluate('document.querySelector(".comissoes-perfil-editor input[name=percentual]").type'), 'text');
+  await fill(modalComissao + ' input[name=percentual]', '25,001');
+  assert.equal(await evaluate('document.querySelector(".comissoes-perfil-editor input[name=percentual]").checkValidity()'), false);
+  await fill(modalComissao + ' input[name=percentual]', '25,5');
   perderResposta = true;
-  await click(`${comissao} button[type=submit]`);await text('Confira a exceção atual');
-  assert.equal(await evaluate(`document.querySelector('${comissao} input[type=number]').value`),'25');
-  await click(`${comissao} > button`);await text('A exceção atual corresponde aos dados enviados.');
-  assert.equal(gravacoesComissao,1);
-  await click(`${form}>button`);
-  const botaoJornada = "[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='Jornada')";
+  await click(modalComissao + ' button[type=submit]');
+  await text('Confira a exceção atual');
+  assert.equal(await evaluate('document.querySelector(".comissoes-perfil-editor input[name=percentual]").value'), '25,5');
+  await acao('Conferir comissão');
+  await text('A exceção atual corresponde aos dados enviados.');
+  assert.equal(gravacoesComissao, 1);
+  await acao('Visão geral');
+  const metricasPerfil = () => evaluate('Array.from(document.querySelectorAll(".funcionario-visao-cards strong")).map(e => e.textContent).join(",")');
+  await waitFor(async () => await metricasPerfil() === '1,1,2,1', 'resumo profissional com exceção ativa');
+  await text('Informações de contato');
+  await text('Unidades de atuação');
+  assert.equal(await evaluate('document.querySelector(".funcionario-visao-unidades small").textContent'), 'Filial selecionada');
+  await viewport(390, 844);
+  await shot('visao-geral-mobile');
+  await viewport(1366);
+  await acao('Comissões');
+  await acao('Personalizadas');
+  await click('[aria-label="Editar comissão de Corte"]');
+  await fill(modalComissao + ' input[name=percentual]', '0');
+  await click(modalComissao + ' button[type=submit]');
+  await text('Exceção de comissão salva.');
+  const aplicadaPersonalizada = '.comissoes-perfil-percentual[data-personalizada=true]';
+  assert.match(await evaluate('document.querySelector('+JSON.stringify(aplicadaPersonalizada)+').textContent'), /0%/);
+  await shot('perfil-comissoes');
+  await click('[aria-label="Editar comissão de Corte"]');
+  await click(modalComissao + ' input[value="padrao"]');
+  await waitFor(() => evaluate('!document.querySelector(".comissoes-perfil-editor input[name=percentual]")'), 'padrão sem campo percentual');
+  await shot('editar-comissao');
+  await click(modalComissao + ' button[type=submit]');
+  await text('O percentual padrão foi restaurado.');
+  assert.equal(await evaluate('document.querySelectorAll(".comissoes-perfil .comissoes-perfil-tabela tbody tr").length'), 0);
+  await fill(comissao + ' input[type=search]', '');
+  await acao('Todos');
+  assert.equal(await evaluate('document.querySelectorAll(".comissoes-perfil .comissoes-perfil-tabela tbody tr").length'), 3);
+  assert.deepEqual(calls.filter(c => c.path.startsWith('/comissoes/profissionais/')).map(c => [c.data.percentual, c.data.ativo]), [['25.5', true], ['0', true], ['0', false]]);
+  assert.equal(consultas.filter(url => url === '/estoque/catalogos/categorias').length, redeComissao);
+  await acao('Visão geral');
+  await waitFor(async () => await metricasPerfil() === '1,1,2,0', 'resumo profissional após restaurar padrão');
+  const botaoJornada = "[...document.querySelectorAll('button')].find(b=>b.querySelector('strong')?.textContent==='Jornada de trabalho')";
   await waitFor(() => evaluate(`(${botaoJornada})?.disabled === false`), 'ação de jornada');
+  falharConsultaJornada = true;
   await evaluate(`(${botaoJornada}).click()`);
-  await text('Salvar jornada');
-  const jornada = 'section[aria-label="Jornada do barbeiro"]';
-  await click(`${jornada} fieldset input[type=checkbox]`);
+  await text('Consulta de jornada indisponível no teste');
+  assert.equal(await evaluate('!!document.querySelector(".jornada-semana-editavel")'), false);
+  await shot('jornada-erro');
+  falharConsultaJornada = false;
+  await click('[aria-label="Atualizar jornada"]');
+  await text('Utilizar expediente da filial');
+  await text('Horários da filial');
+  assert.equal(await evaluate('document.querySelectorAll(".jornada-expediente tbody tr").length'), 4);
+  assert.ok(await evaluate('Array.from(document.querySelectorAll(".jornada-expediente tbody tr")).some(r=>r.textContent.includes("08:00–18:00"))'));
+  assert.ok(await evaluate('Array.from(document.querySelectorAll(".jornada-expediente tbody tr")).some(r=>r.textContent.includes("Fechado"))'));
+  const consultasExpediente = consultas.filter(url => url.endsWith('/horarios')).length;
+  await text('Quarta-feira a sexta-feira');
+  await text('Sábado a domingo');
+  await shot('jornada-expediente');
+  assert.equal(await evaluate('!!document.querySelector(".jornada-semana-editavel")'), false);
+  const antesJornada = calls.filter(c => c.path.endsWith('/jornada')).length;
+  const primeira = '.jornada-dia[aria-label="Segunda-feira"]';
+  const terca = '.jornada-dia[aria-label="Terça-feira"]';
+  const domingo = '.jornada-dia[aria-label="Domingo"]';
+  await acao('Personalizar jornada');
+  await text('Horários da filial copiados para o rascunho.');
+  assert.equal(consultas.filter(url => url.endsWith('/horarios')).length, consultasExpediente, 'personalização reutiliza o expediente');
+  await waitFor(() => evaluate('document.querySelector(".jornada-semana-colunas").innerText.includes("Situação")'), 'cabeçalho compartilhado');
+  await text('Nenhuma exceção por data');
+  assert.equal(await evaluate('document.querySelectorAll(".jornada-dia[aria-label]").length'), 7);
+  assert.equal(await evaluate('document.querySelector('+JSON.stringify(terca+' select')+').value'), 'folga');
+  await click(primeira + ' .jornada-adicionar > button');
+  assert.equal(await evaluate('document.querySelector(".jornada-adicionar > button").getAttribute("aria-expanded")'), 'true');
+  await click(primeira + ' .jornada-adicionar-opcoes button:first-child');
+  const horasSegunda = primeira + ' input.jornada-campo-hora';
+  const preencherHora = (indice, valor) => fill(horasSegunda + '[data-qa-hora="' + indice + '"]', valor);
+  const marcarHoras = () => evaluate('Array.from(document.querySelectorAll('+JSON.stringify(horasSegunda)+')).forEach((e,i)=>e.dataset.qaHora=i)');
+  await marcarHoras();
+  assert.equal(await evaluate('document.querySelector(".jornada-campo-hora").type'), 'text');
+  assert.equal(await evaluate('document.querySelector(".jornada-campo-hora").value'), '08:00');
+  await preencherHora(2, '25:00');
+  assert.equal(await evaluate('document.querySelectorAll(".jornada-campo-hora[data-qa-hora]")[2].checkValidity()'), false);
+  await preencherHora(2, '12:00');
+  await preencherHora(3, '13:00');
+  await click(primeira + ' .jornada-adicionar > button');
+  assert.equal(await evaluate('(() => { const m = document.querySelector(".jornada-adicionar-opcoes").getBoundingClientRect(); const c = document.querySelector(".jornada-conteudo").getBoundingClientRect(); return m.top >= c.top && m.bottom <= c.bottom && m.left >= 0 && m.right <= innerWidth; })()'), true);
+  await click(primeira + ' .jornada-adicionar-opcoes button:nth-child(2)');
+  await marcarHoras();
+  await preencherHora(1, '20:00');
+  await preencherHora(5, '19:00');
+  await acao('Repetir segunda nos dias úteis');
+  assert.equal(await evaluate('document.querySelector('+JSON.stringify(terca+' select')+').value'), 'trabalha');
+  assert.equal(await evaluate('document.querySelectorAll('+JSON.stringify(terca+' input.jornada-campo-hora')+').length'), 6);
+  assert.equal(await evaluate('document.querySelectorAll('+JSON.stringify(domingo+' input.jornada-campo-hora')+').length'), 0);
+  await acao('Adicionar exceção');
+  await fill('.jornada-nova-excecao input[type=date]', '2099-12-14');
+  await acao('Confirmar data');
+  await text('14/12/2099');
+  assert.equal(await evaluate('document.querySelector(".jornada-editor-excecao select").value'), 'folga');
+  await fill('.jornada-editor-excecao select','trabalha');
+  await text('Horário personalizado');
+  assert.equal(calls.filter(c => c.path.endsWith('/jornada')).length, antesJornada, 'a cópia e as exceções são locais');
+  await shot('jornada-desktop');
+  await evaluate('document.querySelector(".jornada-conteudo").scrollTop=10000');
+  await shot('jornada-excecoes-desktop');
+  await viewport(390, 844);
+  await evaluate('document.querySelector(".jornada-conteudo").scrollTop=0');
+  await shot('jornada-mobile');
+  assert.ok(await evaluate('document.querySelector(".jornada-modal").scrollWidth <= document.querySelector(".jornada-modal").clientWidth'));
+  await evaluate('document.querySelector(".jornada-conteudo").scrollTop=10000');
+  await shot('jornada-excecoes-mobile');
+  await viewport(1366);
+
+  await preencherHora(3, '11:00');
+  await click('.jornada-modal button[type=submit]');
+  await text('os intervalos devem estar em ordem');
+  await preencherHora(3, '13:00');
+  bloquear = true;
+  await click('.jornada-modal button[type=submit]');
+  await text('Há agendamentos futuros');
+  await shot('jornada-conflito');
+  bloquear = false;
   perderResposta = true;
-  await click(`${jornada} button[type=submit]`); await text('Confira a jornada atual sem descartar');
-  await click(`${jornada} > button`); await text('A jornada atual corresponde aos dados enviados.');
+  await click('.jornada-modal button[type=submit]');
+  await text('Confira a jornada atual sem descartar');
+  await acao('Conferir resultado');
+  await text('A jornada atual corresponde aos dados enviados.');
+  const jornadaSalva = calls.filter(c => c.path.endsWith('/jornada')).at(-1).data;
+  assert.equal(jornadaSalva.dias[0].intervalos.length, 2);
+  assert.equal(jornadaSalva.dias[6].fechado, true);
+  assert.equal(jornadaSalva.excecoes[0].data, '2099-12-14');
+  assert.equal(jornadaSalva.excecoes[0].fechado, false);
+  assert.equal(await evaluate('document.querySelector(".jornada-modo").textContent.includes("Descartar personalização")'), false);
+  await click('[aria-label="Remover exceção de 14/12/2099"]');
+  await text('Nenhuma exceção por data');
+  await click('.jornada-modal button[type=submit]');
+  await text('Jornada salva com sucesso.');
+  assert.equal(calls.filter(c => c.path.endsWith('/jornada')).at(-1).data.excecoes.length, 0);
+  await click('[aria-label="Fechar jornada"]');
+  await click('[aria-label="Fechar perfil"]');
   await waitFor(()=>evaluate(`!!document.querySelector('select[aria-label="Filial ativa"] option[value="${outraFilial.id}"]')`),'outra filial carregada');
   await fill('select[aria-label="Filial ativa"]',outraFilial.id);await text('Profissional teste');
-  await click('[aria-label="Editar Profissional teste"]');await text('Salvar serviços que não realiza');
+  await abrirServicos();
   assert.equal(await evaluate(`document.querySelectorAll('${secao} input:checked').length`),0,'excecao nao vaza para outra filial');
+  await click('.funcionario-servicos-cancelar');
+  await click('[aria-label="Fechar perfil"]');
   await fill('select[aria-label="Filial ativa"]',filial.id);await text('Profissional teste');
-  await click('[aria-label="Editar Profissional teste"]');await text('Salvar serviços que não realiza');
+  await abrirServicos();
   assert.equal(await evaluate(`document.querySelectorAll('${secao} input:checked').length`),1,'excecao persistida na filial original');
-  await click(`${secao} input`);await click(`${secao} button[type=submit]`);await text('Serviços que não realiza salvos nesta filial.');
-  assert.deepEqual(calls.filter(c=>c.path.endsWith('/restricoes-servicos')).map(c=>c.data.servicos),[['corte'],[]]);
+  falharGravacaoServicos = true;
+  await click(`${secao} input[type=checkbox]`);
+  atraso = 400;
+  await click(`${secao} button[type=submit]`);
+  await text('Gravando as exceções nesta filial');
+  await text('O servidor ainda não confirmou o salvamento');
+  atraso = 0;
+  await acao('Conferir resultado');
+  await text('O rascunho foi mantido');
+  assert.equal(await evaluate(`document.querySelectorAll('${secao} input:checked').length`), 0);
+  await click(`${secao} button[type=submit]`);
+  await text('Serviços que não realiza salvos nesta filial.');
+  assert.equal(await evaluate("document.querySelector('.funcionario-servicos-cancelar').textContent"), 'Fechar');
+  assert.deepEqual(calls.filter(c=>c.path.endsWith('/restricoes-servicos')).map(c=>c.data.servicos),[['corte'],[],[]]);
+  await click('.funcionario-servicos-cancelar');
+  await click('[aria-label="Fechar perfil"]');
+  servicos.unshift({ id: 'inativo', nome: 'Serviço arquivado', ativo: false });
+  const caminhoRestricoes = '/filiais/' + filial.id + '/barbeiros/' + users[1].id + '/restricoes-servicos';
+  restricoes[caminhoRestricoes] = ['inativo'];
+  await click('[aria-label="Ver perfil de Profissional teste"]');
+  await acao('Serviços');
+  const contagemServicos = () => evaluate('Array.from(document.querySelectorAll(".servicos-perfil .funcionario-comissao-cards strong")).map(el => el.textContent).join(",")');
+  await waitFor(async () => await contagemServicos() === '2,0', 'contadores de serviços ativos');
+  assert.equal(await evaluate('document.querySelector(".servicos-perfil-topo").textContent.includes("Profissional teste")'), false);
+  assert.deepEqual(await evaluate('Array.from(document.querySelectorAll(".servicos-perfil-lista tbody th")).map(el => el.textContent)'), ['Corte', 'Barba', 'Serviço arquivado']);
+  await acao('Realiza');
+  assert.equal(await evaluate('document.querySelectorAll(".servicos-perfil-lista tbody tr").length'), 2);
+  await acao('Não realiza');
+  await text('Nenhum serviço corresponde à pesquisa e ao filtro');
+  await acao('Inativos');
+  await text('Inativo no catálogo');
+  await text('Exceção registrada');
+  await text('1 de 3 serviços');
+  assert.equal(await contagemServicos(), '2,0');
+  await fill('.servicos-perfil input[type=search]', 'córte');
+  await text('Nenhum serviço corresponde à pesquisa e ao filtro');
+  assert.equal(await contagemServicos(), '2,0');
+  await fill('.servicos-perfil input[type=search]', '');
+  await acao('Editar serviços');
+  await waitFor(() => evaluate('document.querySelectorAll(".funcionario-servicos input:checked").length === 1'), 'exceção inativa preservada no modal');
+  await evaluate("Array.from(document.querySelectorAll('.funcionario-servico')).find(l => l.querySelector('strong').textContent === 'Corte').querySelector('input').click()");
+  await click('.funcionario-servicos button[type=submit]');
+  await text('Serviços que não realiza salvos nesta filial.');
+  assert.deepEqual(restricoes[caminhoRestricoes], ['inativo', 'corte']);
+  await click('.funcionario-servicos-cancelar');
+  await waitFor(async () => await contagemServicos() === '1,1', 'contadores atualizados após edição');
+  await viewport(390, 844);
+  await shot('aba-servicos-mobile');
+  await viewport(1366);
+  await shot('aba-servicos');
+  await acao('Visão geral');
+  await click('.funcionario-visao-acoes button:last-child');
+  await shot('recuperacao');
+  await fill('.funcionario-recuperacao input[name=senhaAtual]', 'senha-admin-ficticia');
+  await click('[aria-label="Mostrar senha de administrador"]');
+  assert.equal(await evaluate('document.querySelector("[name=senhaAtual]").type'), 'text');
+  await fill('.funcionario-recuperacao input[autocomplete=new-password]', 'senha-substituta-ficticia-42');
+  await fill('.funcionario-recuperacao input[name=motivo]', 'Solicitação de recuperação no teste');
+  await click('.funcionario-recuperacao button[type=submit]');
+  await text('Senha redefinida e sessões do funcionário encerradas.');
+  assert.deepEqual(calls.find(c => c.path.endsWith('/recuperacao-administrativa'))?.data, {
+    senha_atual_admin: 'senha-admin-ficticia', senha: 'senha-substituta-ficticia-42', motivo: 'Solicitação de recuperação no teste',
+  });
+  await click('[aria-label="Fechar perfil"]');
+  await click('[aria-label="Editar Profissional teste"]');
+  await shot('edicao');
+  await fill(form + ' input[autocomplete=name]', 'Profissional com alteração pendente');
+  await acao('Configurar serviços');
+  await waitFor(() => evaluate('!!document.querySelector(".funcionario-servicos-cancelar")'), 'atalho de serviços');
+  await click('.funcionario-servicos-cancelar');
+  await acao('Configurar comissões');
+  await waitFor(() => evaluate(`!!document.querySelector('dialog section[aria-label="Comissões por item"]')`), 'atalho de comissões');
+  await click('[aria-label="Voltar à edição"]');
+  assert.equal(await evaluate('document.querySelector(".funcionario-form input[autocomplete=name]").value'), 'Profissional com alteração pendente');
   bloquear = true;
   await evaluate('window.confirm=()=>false');
   const antes = calls.length;
@@ -156,20 +531,70 @@ try {
   await evaluate('window.confirm=()=>true'); await click(`${form} button[type="submit"]`);
   await text('Há agendamentos futuros');
   assert.equal(users[1].ativo, true);
-  await click(`${form}>button`); bloquear = false;
+  await click('[aria-label="Fechar formulário"]'); bloquear = false;
   await text('Profissional teste'); await click('[aria-label="Filiais de Profissional teste"]');
-  await text('Vínculo ativo'); await click('[aria-label="Vínculos com filiais"] li button');
-  await waitFor(async()=>links[0].ativo===false,'vinculo desativado');
-  await waitFor(()=>evaluate("document.querySelector('[aria-label=\"Vínculos com filiais\"] li button')?.textContent==='Ativar vínculo' && !document.querySelector('[aria-label=\"Vínculos com filiais\"] li button').disabled"),'vinculos atualizados');
-  await click('[aria-label="Vínculos com filiais"] li button');await waitFor(async()=>links[0].ativo===true,'vinculo reativado');
+  await text('Vínculo ativo'); await shot('filiais');
+  await fill('.funcionario-vinculos input[type=search]', 'Unidade teste');
+  assert.equal(await evaluate('document.querySelectorAll(".funcionario-vinculos li").length'), 1);
+  await click('.funcionario-vinculos li button');
+  await waitFor(async()=>vinculoPrincipal.ativo===false,'vinculo desativado');
+  await waitFor(()=>evaluate("document.querySelector('.funcionario-vinculos li button')?.textContent==='Reativar vínculo' && !document.querySelector('.funcionario-vinculos li button').disabled"),'vinculos atualizados');
+  await click('.funcionario-vinculos li button');await waitFor(async()=>vinculoPrincipal.ativo===true,'vinculo reativado');
+
+  await click('[aria-label="Fechar vínculos"]');
+  delete servicos[1].comissao_padrao;
+  await click('[aria-label="Ver perfil de Profissional teste"]');
+  await acao('Comissões');
+  await waitFor(() => evaluate("document.querySelectorAll('.comissoes-perfil .comissoes-perfil-tabela abbr[title]').length === 2"), 'percentuais ausentes com explicação');
+  assert.equal(await evaluate("Array.from(document.querySelectorAll('.comissoes-perfil .comissoes-perfil-tabela abbr')).map(el => el.textContent).join('')"), '——');
+  await click('[aria-label="Fechar perfil"]');
+  vinculoPrincipal.ativo = false;
+  erroOutraFilial = true;
+  await click('[aria-label="Ver perfil de Profissional teste"]');
+  await acao('Filiais');
+  await text('Não foi possível consultar todos os vínculos.');
+  await text('Vínculo inativo');
+  assert.equal(await evaluate('!!document.querySelector(".filiais-perfil-resumo")'), false);
+  assert.equal(await evaluate('!!document.querySelector(".filiais-perfil-vazio")'), false);
+  erroOutraFilial = false;
+  await acao('Tentar novamente');
+  await text('Vínculo ativo');
+  assert.deepEqual(await evaluate('Array.from(document.querySelectorAll(".filiais-perfil-lista strong")).map(e=>e.textContent)'), ['Outra filial', 'Unidade teste']);
+  assert.deepEqual(await evaluate('Array.from(document.querySelectorAll(".filiais-perfil-resumo strong")).map(e=>e.textContent)'), ['1', '1']);
+  assert.equal(await evaluate('document.querySelector(".filiais-perfil-lista small").textContent'), 'Filial selecionada');
+  await viewport(390, 844);
+  await shot('aba-filiais-mobile');
+  await viewport(1366);
+  await click('[aria-label="Fechar perfil"]');
+  semVinculos = true;
+  await text('Profissional teste');
+  await click('[aria-label="Ver perfil de Profissional teste"]');
+  await text('Para usar esta configuração, vincule o profissional');
+  await acao('Serviços');
+  await text('Para usar esta configuração, vincule o profissional');
+  assert.equal(await evaluate('!!document.querySelector(".funcionario-servicos")'), false);
+  await acao('Comissões');
+  await text('Para usar esta configuração, vincule o profissional');
+  assert.equal(await evaluate('!!document.querySelector(".funcionario-comissao-cards")'), false);
+  await acao('Filiais');
+  await text('Nenhum vínculo cadastrado.');
+  assert.deepEqual(await evaluate('Array.from(document.querySelectorAll(".filiais-perfil-resumo strong")).map(e=>e.textContent)'), ['0', '0']);
+  await acao('Gerenciar filiais');
+  await text('Sem vínculo');
+  await acao('Fechar');
+  await click('[aria-label="Fechar perfil"]');
+  await click('[aria-label="Ver perfil de Funcionária editada"]');
+  assert.equal(await evaluate('document.querySelectorAll("[role=tab]").length'), 2);
+  assert.equal(await evaluate('!!document.querySelector(".funcionario-visao-resumo")'), false);
+  await click('[aria-label="Fechar perfil"]');
   for (const perfil of ['recepcao', 'barbeiro', 'barbeiro_chefe']) {
     role = perfil; await navigate(); await text('Somente administradores');
     assert.equal(await evaluate('!!document.querySelector(".funcionarios-tabela")'), false);
     assert.equal(await evaluate(`!!document.querySelector('nav a[href="/funcionarios"]')`), false);
   }
-  console.log('PASS funcionários: excecoes negativas, salvar/editar/limpar, isolamento ao trocar filial, cadastro, clique duplo, edição, conflitos, vínculos, quatro perfis e 320px; API simulada.');
-  await command('session.end');
+  console.log('PASS funcionários: paginação, filtros, serviços por filial, comissões, jornada, recuperação, cadastro, edição, vínculos, permissões e responsividade; API simulada.');
+  await command('Browser.close').catch(() => {});
 } finally {
-  ws?.close(); vite?.kill('SIGTERM'); firefox?.kill('SIGTERM'); server.closeAllConnections(); await new Promise(r => server.close(r));
+  ws?.close(); vite?.kill('SIGTERM'); chrome?.kill('SIGTERM'); server.closeAllConnections(); await new Promise(r => server.close(r));
   await new Promise(r => setTimeout(r, 300)); await rm(profile, { recursive: true, force: true, maxRetries: 8, retryDelay: 150 });
 }
