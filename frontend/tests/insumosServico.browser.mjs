@@ -14,15 +14,27 @@ const servico = '20000000-0000-4000-8000-000000000001';
 const creme = { id: 'creme', nome: 'Creme', unidade: 'ml', ativo: true, consumo: true };
 const chamadas = [];
 let receita = [];
-let cadastro, escritas = 0;
+let cadastro, escritas = 0, rejeitarCadastro = true;
+const categorias = [{ id: 'cabelo', nome: 'Cabelo' }];
 const fisico = createServer(async (req, res) => {
   res.setHeader('Access-Control-Allow-Origin', req.headers.origin || '*');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, Idempotency-Key, If-Match');
+  res.setHeader('Access-Control-Allow-Credentials', 'true');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, Idempotency-Key, If-Match, X-Equipe-CSRF');
   res.setHeader('Access-Control-Expose-Headers', 'ETag');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, OPTIONS');
   if (req.method === 'OPTIONS') return res.writeHead(204).end();
   const url = new URL(req.url, 'http://local');
   const reply = data => { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(data)); };
+  if (url.pathname === '/auth/csrf') return reply({ csrf: 'csrf-fixture' });
+  if (url.pathname === '/servicos/administracao') return reply(cadastro ? [cadastro.dados] : []);
+  if (url.pathname === '/estoque/alertas') return reply([]);
+  if (url.pathname === '/servicos/categorias') {
+    if (req.method === 'GET') return reply(categorias);
+    let raw = ''; for await (const chunk of req) raw += chunk;
+    const criada = { id: 'barba', ...JSON.parse(raw) };
+    categorias.push(criada);
+    return reply(criada);
+  }
   if (url.pathname === '/auth/me') return reply({ id: 'admin', nome: 'ADMIN QA', email: 'qa@example.com', perfil: 'admin', ativo: true });
   if (url.pathname === '/filiais') return reply([{ id: filial, nome: 'QA', fuso_horario: 'America/Recife' }]);
   if (url.pathname === '/estoque/produtos') return reply([creme, { ...creme, id: 'revenda', nome: 'Revenda', consumo: false }]);
@@ -32,8 +44,17 @@ const fisico = createServer(async (req, res) => {
   }
   if ((url.pathname === '/servicos/' && req.method === 'POST') || (url.pathname === '/servicos/' + servico && req.method === 'PUT')) {
     let raw = ''; for await (const chunk of req) raw += chunk;
-    const dados = { ...JSON.parse(raw), id: servico };
-    if (req.method === 'POST') assert.ok(req.headers['idempotency-key']);
+    const payload = JSON.parse(raw);
+    if (req.method === 'POST') {
+      assert.ok(req.headers['idempotency-key']);
+      assert.deepEqual(payload, { nome: 'Corte', preco: 120.5, tempo_estimado: 30, comissao_padrao: 25, categorias_ids: ['cabelo', 'barba'] });
+      if (rejeitarCadastro) {
+        rejeitarCadastro = false;
+        res.statusCode = 422;
+        return reply({ detail: 'Revise os campos do cadastro.' });
+      }
+    }
+    const dados = { ...payload, id: servico, ativo: true, categorias: categorias.filter(item => payload.categorias_ids.includes(item.id)) };
     cadastro = { chave: req.headers['idempotency-key'], dados };
     escritas++;
     res.statusCode = 504; return reply({});
@@ -95,20 +116,43 @@ try {
   const botao = texto => `[...document.querySelectorAll(${JSON.stringify(form + ' button')})].find(e=>e.textContent===${JSON.stringify(texto)})`;
   await comando('browsingContext.navigate', { context, url: origem + '/login', wait: 'none' });
   await espera(() => avaliar(`location.origin === ${JSON.stringify(origem)} && document.readyState !== 'loading'`), 'login');
-  await avaliar("localStorage.setItem('token','ficticio')");
   await ir('/servicos/novo');
-  const campo = (seletor, valor) => avaliar(`(()=>{const e=document.querySelector(${JSON.stringify('.servico-form ' + seletor)});Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,${JSON.stringify(valor)});e.dispatchEvent(new Event('input',{bubbles:true}));})()`);
+  const campo = (seletor, valor) => avaliar(`(()=>{const e=document.querySelector(${JSON.stringify('form:not([aria-label]) ' + seletor)});Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,${JSON.stringify(valor)});e.dispatchEvent(new Event('input',{bubbles:true}));})()`);
   const mensagem = async texto => {
     try { await espera(() => avaliar(`document.body.textContent.includes(${JSON.stringify(texto)})`), texto); }
     catch (erro) { throw new Error(`${erro.message}. ${await avaliar("location.pathname + ' ' + (document.querySelector('main')?.innerText ?? document.body.innerText)")}`); }
   };
-  const acao = texto => avaliar(`[...document.querySelectorAll('.servico-form button')].find(b=>b.textContent===${JSON.stringify(texto)}).click()`);
+  const acao = texto => avaliar(`[...document.querySelectorAll('form:not([aria-label]) button')].find(b=>b.textContent.trim()===${JSON.stringify(texto)}).click()`);
   await mensagem('Novo serviço');
-  await campo('input[placeholder="Ex: Corte de cabelo"]', 'Corte');
-  await campo('input[placeholder="Ex: 30"]', '30');
-  await acao('Salvar e configurar insumos'); await mensagem('Resultado não confirmado.');
-  assert.ok(await avaliar('document.querySelector(".servico-form button[type=submit]").disabled'));
+  await espera(() => avaliar('!!document.querySelector("dialog[open]")'), 'modal aberto sobre a lista');
+  assert.equal(await avaliar('!!document.querySelector(".listagem-servicos")'), true);
+  await comando('browsingContext.setViewport', { context, viewport: { width: 390, height: 650 } });
+  assert.ok(await avaliar('document.querySelector("dialog[open]").getBoundingClientRect().width < innerWidth'));
+  await comando('browsingContext.setViewport', { context, viewport: { width: 1440, height: 900 } });
+  assert.ok(await avaliar('document.querySelector("dialog[open]").getBoundingClientRect().width >= 600'));
+  assert.equal(await avaliar('!!document.querySelector(".novo-servico-nova-categoria")'), false);
+  await campo('input[name=nome]', 'Corte');
+  await campo('input[name=preco]', '120,50');
+  await campo('input[name=duracao]', '30');
+  await campo('input[name=comissao]', '25');
+  assert.deepEqual(JSON.parse(await avaliar('JSON.stringify(Array.from(document.querySelectorAll(".novo-servico-estimativa dd"), e=>e.textContent.replace(/\\s/g,"")))')), ['R$30,13', 'R$90,37']);
+  await avaliar('document.querySelector(".novo-servico-categorias summary").click()');
+  await espera(() => avaliar('!!document.querySelector(".novo-servico-categorias input[type=checkbox]")'), 'categorias');
+  await avaliar('document.querySelector(".novo-servico-categorias input[type=checkbox]").click()');
+  await acao('Nova categoria');
+  await campo('input[placeholder="Ex: Barba"]', 'Barba');
+  await acao('Criar categoria');
+  await espera(() => avaliar('document.querySelectorAll(".novo-servico-categorias input:checked").length === 2'), 'categoria criada e vinculada');
+  await acao('Cadastrar serviço'); await mensagem('Revise os campos do cadastro.');
+  assert.equal(await avaliar('document.querySelector("input[name=nome]").value'), 'Corte');
+  assert.equal(await avaliar('document.querySelector("input[name=preco]").value'), '120,50');
+  await acao('Cadastrar serviço'); await mensagem('Resultado não confirmado.');
+  assert.ok(await avaliar('document.querySelector(".novo-servico-form button[type=submit]").disabled'));
   await acao('Conferir resultado'); await mensagem('Serviço cadastrado com sucesso.');
+  await espera(() => avaliar('location.pathname === "/servicos" && !document.querySelector("dialog[open]")'), 'retorno para a lista');
+  assert.equal(chamadas.length, 0);
+  await avaliar('document.querySelector(".servicos-link-insumos").click()');
+  await espera(() => avaliar('location.pathname.endsWith("/editar") && !!document.querySelector(' + JSON.stringify(form) + ')'), 'atalho para configurar insumos');
   await campo('input[placeholder="Ex: Corte de cabelo"]', 'Corte atualizado');
   await acao('Salvar'); await mensagem('Resultado não confirmado.');
   await acao('Conferir resultado'); await mensagem('Serviço atualizado com sucesso.');

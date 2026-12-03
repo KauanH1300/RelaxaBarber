@@ -4,6 +4,7 @@ import { RecuperarSenhaEquipe } from './pages/auth/RecuperarSenhaEquipe';
 import { BrowserRouter, Routes, Route, Link, Navigate } from 'react-router-dom';
 import App from './pages/auth/Login';
 import { ListaServicos } from './pages/servicos/ListaServicos';
+import { NovoServico } from './pages/servicos/NovoServico';
 import { FormServico } from './pages/servicos/FormServico';
 import { Layout } from './components/layout';
 import  Agenda from './pages/agendamentos/Agenda';
@@ -64,8 +65,9 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
         <Route path="/agendamentos" element={<Agenda />} />
         <Route path="/agendamentos/novo" element={<NovoAgendamentoPagina />} />
         <Route path="/agendamentos/:id/reagendar" element={<ReagendamentoPagina />} />
-        <Route path="/servicos" element={<ListaServicos />} />
-        <Route path="/servicos/novo" element={<SomenteAdministrador><FormServico /></SomenteAdministrador>} />
+        <Route path="/servicos" element={<ListaServicos />}>
+          <Route path="novo" element={<SomenteAdministrador><NovoServico /></SomenteAdministrador>} />
+        </Route>
         <Route path="/servicos/:id/editar" element={<SomenteAdministrador><FormServico /></SomenteAdministrador>} />
       </Route>
 

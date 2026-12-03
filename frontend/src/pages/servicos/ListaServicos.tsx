@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, Outlet } from 'react-router-dom';
 import { AlertasEstoque } from '../../components/AlertasEstoque';
 import { Icone } from '../../components/Icone';
 import { mensagemErro, escritaIncerta } from '../../services/erros';
 import { useFilial } from '../../services/filialEstado';
 import { ativarServico, consultarServico, excluirServico, listarServicos, listarServicosAdministrativos } from '../../services/servico';
-import type { Servico } from '../../services/servico';
+import type { Servico, ServicoAdministrativo } from '../../services/servico';
 import { useConferencia } from '../../services/useConferencia';
 import { podeGerenciarServicos, useUsuario } from '../../services/usuario';
 import { SeletorOpcoes } from '../portal/SeletoresReagendamento';
@@ -32,6 +32,7 @@ export function ListaServicos() {
 }
 
 function Listagem({ gerencia, permiteAlertas }: { gerencia: boolean; permiteAlertas: boolean }) {
+  const usuario = useUsuario();
   const { filiais, filialId } = useFilial();
   const filial = filiais.find(item => item.id === filialId);
   const [servicos, setServicos] = useState<ItemServico[] | null>(null);
@@ -39,6 +40,7 @@ function Listagem({ gerencia, permiteAlertas }: { gerencia: boolean; permiteAler
   const [erroLista, setErroLista] = useState('');
   const [erroAcao, setErroAcao] = useState('');
   const [sucesso, setSucesso] = useState('');
+  const [cadastro, setCadastro] = useState<ServicoAdministrativo | null>(null);
   const [busca, setBusca] = useState('');
   const [situacao, setSituacao] = useState<Situacao>('todos');
   const [pagina, setPagina] = useState(1);
@@ -70,6 +72,13 @@ function Listagem({ gerencia, permiteAlertas }: { gerencia: boolean; permiteAler
     return () => consulta.current?.abort();
   }, [carregar]);
 
+  function confirmarCadastro(servico: ServicoAdministrativo) {
+    setSucesso('');
+    setCadastro(servico);
+    setServicos(itens => itens && [...itens.filter(item => item.id !== servico.id), servico]);
+    void carregar();
+  }
+
   function confirmarAlteracao({ id, ativo }: Alteracao, atualizado?: ItemServico) {
     setServicos(itens => itens?.map(item => item.id === id ? atualizado ?? { ...item, ativo } : item) ?? null);
     setSucesso(ativo ? 'Serviço ativado.' : 'Serviço inativado.');
@@ -89,6 +98,7 @@ function Listagem({ gerencia, permiteAlertas }: { gerencia: boolean; permiteAler
     setAlterando(true);
     setErroAcao('');
     setSucesso('');
+    setCadastro(null);
     try {
       if (ativo) {
         const { data } = await ativarServico(servico.id);
@@ -161,6 +171,10 @@ function Listagem({ gerencia, permiteAlertas }: { gerencia: boolean; permiteAler
         ))}
       </dl>
 
+      {cadastro && <p className="servicos-retorno" role="status">
+        Serviço cadastrado com sucesso.{' '}
+        <Link className="servicos-link-insumos" to={'/servicos/' + cadastro.id + '/editar'}>Editar e configurar insumos</Link>
+      </p>}
       {sucesso && <p className="servicos-retorno" role="status">{sucesso}</p>}
       {erroAcao && <p className="servicos-retorno" role="alert">{erroAcao}</p>}
       {incerto && <div className="clientes-painel servicos-retorno">
@@ -241,6 +255,7 @@ function Listagem({ gerencia, permiteAlertas }: { gerencia: boolean; permiteAler
           </nav>}
         </footer>}
       </section>
+      <Outlet context={{ usuario, confirmarCadastro }} />
     </section>
   );
 }
