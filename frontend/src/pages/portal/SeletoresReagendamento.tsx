@@ -104,7 +104,7 @@ export function SeletorProfissionalReagendamento({ selecionado, profissionais, d
     icone="person" desabilitado={desabilitado} alterar={alterar} />;
 }
 
-export function SeletorOpcoes({ rotulo, selecionado, opcoes, icone, compacto, painelFixo, larguraPainel, desabilitado = false, alterar }: {
+export function SeletorOpcoes({ rotulo, selecionado, opcoes, icone, compacto, painelFixo, larguraPainel, desabilitado = false, pesquisar, alterar }: {
   rotulo: string;
   selecionado?: string;
   opcoes: { id: string; nome: string; desabilitada?: boolean }[];
@@ -113,9 +113,13 @@ export function SeletorOpcoes({ rotulo, selecionado, opcoes, icone, compacto, pa
   painelFixo?: boolean;
   larguraPainel?: number;
   desabilitado?: boolean;
+  pesquisar?: string;
   alterar: (id: string) => void;
 }) {
   const atual = opcoes.find(opcao => opcao.id === selecionado) ?? opcoes[0];
+  const [busca, setBusca] = useState('');
+  const normalizar = (valor: string) => valor.trim().toLocaleLowerCase('pt-BR').normalize('NFD').replace(/\p{M}/gu, '');
+  const filtradas = pesquisar ? opcoes.filter(opcao => normalizar(opcao.nome).includes(normalizar(busca))) : opcoes;
   return <Seletor rotulo={rotulo} valor={atual?.nome ?? 'Selecione uma opção'}
     icone={icone} compacto={compacto} painelFixo={painelFixo} larguraPainel={larguraPainel} desabilitado={desabilitado}>
     <div className="agenda-profissionais-opcoes" role="group" aria-label={rotulo} onKeyDown={evento => {
@@ -126,9 +130,14 @@ export function SeletorOpcoes({ rotulo, selecionado, opcoes, icone, compacto, pa
       const destino = atual + (evento.key === 'ArrowDown' ? 1 : -1);
       botoes[Math.max(0, Math.min(botoes.length - 1, destino))]?.focus();
     }}>
-      {opcoes.map(opcao => <button key={opcao.id} type="button" disabled={opcao.desabilitada} aria-pressed={opcao.id === atual?.id} data-fechar-seletor
-        data-foco-inicial={opcao.id === atual?.id ? '' : undefined}
-        onClick={() => { if (opcao.id !== selecionado) alterar(opcao.id); }}>
+      {pesquisar && <input className="agenda-opcoes-busca" type="search" data-foco-inicial aria-label={pesquisar}
+        placeholder={pesquisar} value={busca}
+        onKeyDown={evento => { if (evento.key === 'Enter') evento.preventDefault(); }}
+        onChange={evento => setBusca(evento.target.value)} />}
+      {!filtradas.length && pesquisar && <p role="status">Nenhuma opção encontrada.</p>}
+      {filtradas.map(opcao => <button key={opcao.id} type="button" disabled={opcao.desabilitada} aria-pressed={opcao.id === atual?.id} data-fechar-seletor
+        data-foco-inicial={!pesquisar && opcao.id === atual?.id ? '' : undefined}
+        onClick={() => { setBusca(''); if (opcao.id !== selecionado) alterar(opcao.id); }}>
         <span>{opcao.nome}</span>{opcao.id === atual?.id && <Icone nome="check" />}
       </button>)}
     </div>

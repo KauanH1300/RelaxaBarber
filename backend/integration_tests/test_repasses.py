@@ -7,10 +7,18 @@ import pytest
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 from test_financeiro_persistencia import data, legado, financeiro
-from test_financeiro_servicos import caso
+from test_complementos_agenda import cabecalhos_sessao
+from test_financeiro_servicos import caso as caso_base
 from test_financeiro_http import api
 
 INICIO, FIM = date(2099,1,1), date(2099,1,31)
+
+@pytest.fixture
+def caso(pg, caso_base):
+    with pg.begin() as conn:
+        conn.execute(text('UPDATE usuarios SET email_confirmado_em=now() WHERE id=:id'),
+                     {'id': caso_base['atores']['admin']})
+    return caso_base
 
 @pytest.fixture
 def pronto(runtime_pg,pg,caso):
@@ -41,7 +49,7 @@ def test_fechamento_pagamento_estorno_e_complemento(runtime_pg,pg,pronto,api):
             scope = dict(scope, headers=[*scope['headers'], (b'idempotency-key', str(chave).encode())])
             await api(scope, receive, send)
         return chamar(com_header, f"/repasses/profissionais/{s['user']}/operacao?filial_id={s['filial']}{sufixo}",
-                      token=criar_token(s['atores'][perfil]))
+                      cabecalhos=cabecalhos_sessao(criar_token(s['atores'][perfil])))
     assert conferir(chave) == (200, {'id': None})
     assert conferir(chave, perfil='recepcao')[0] == 403
     with Session(runtime_pg,expire_on_commit=False) as db:
@@ -134,15 +142,17 @@ def test_api_autenticacao_e_perfis(api,pronto):
     from app.core.security import criar_token
     from test_seguranca_horarios import chamar
     s=pronto;rota=f"/repasses/profissionais/{s['user']}?filial_id={s['filial']}&inicio={INICIO}&fim={FIM}"
+    def consultar(caminho, perfil):
+        return chamar(api, caminho, cabecalhos=cabecalhos_sessao(criar_token(s['atores'][perfil])))
+
     assert chamar(api,rota)[0]==401
-    assert chamar(api,rota,token=criar_token(s['atores']['admin']))[0]==200
-    assert chamar(api,rota,token=criar_token(s['atores']['recepcao']))[0]==403
-    assert chamar(api,rota,token=criar_token(s['atores']['barbeiro_chefe']))[0]==403
-    from test_financeiro_http import requisitar
-    assert requisitar(api,s,query=f"?filial_id={s['filial']}")[0]==200
-    assert chamar(api,rota,token=criar_token(s['atores']['barbeiro']))[0]==403
+    assert consultar(rota, 'admin')[0]==200
+    assert consultar(rota, 'recepcao')[0]==403
+    assert consultar(rota, 'barbeiro_chefe')[0]==403
+    assert consultar(f"/comandas/{s['comanda']}/financeiro?filial_id={s['filial']}", 'recepcao')[0]==200
+    assert consultar(rota, 'barbeiro')[0]==403
     proibida=rota.replace(str(s['filial']),str(s['outra_filial']))
-    assert chamar(api,proibida,token=criar_token(s['atores']['recepcao']))[0]==403
+    assert consultar(proibida, 'recepcao')[0]==403
 
 def test_recebimento_estorno_real_do_cliente_preserva_repasse(runtime_pg,pg,caso):
     from app.models import Comanda, ItemComanda
