@@ -53,13 +53,6 @@
   text-align: left;
   justify-content: space-between;
 }
-.funcionario-paginacao, .funcionario-paginacao nav { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
-.funcionario-paginacao { justify-content: space-between; }
-.funcionarios-pagina .funcionario-paginacao button { min-width: 34px; padding: 4px 8px; }
-.funcionarios-pagina .funcionario-paginacao button[aria-current=page] {
-  border-color: var(--color-primary);
-  color: var(--color-primary);
-}
 @media (max-width: 540px) {
   .funcionarios-pagina .clientes-ferramentas .agenda-seletor { flex: 1 1 95px; width: auto; }
 }

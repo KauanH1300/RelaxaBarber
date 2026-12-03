@@ -9,6 +9,7 @@ import type { Servico, ServicoAdministrativo } from '../../services/servico';
 import { useConferencia } from '../../services/useConferencia';
 import { podeGerenciarServicos, useUsuario } from '../../services/usuario';
 import { SeletorOpcoes } from '../portal/SeletoresReagendamento';
+import '../../components/ListagemPainel.css';
 import '../unidade/ListagemClientes.css';
 import './ListagemServicos.css';
 
@@ -162,7 +163,7 @@ function Listagem({ gerencia, permiteAlertas }: { gerencia: boolean; permiteAler
         </div>
       </header>
 
-      <dl className="servicos-indicadores">
+      <dl className="listagem-indicadores">
         {indicadores.map(({ rotulo, icone, valor }) => (
           <div className="clientes-painel" key={rotulo}>
             <dt><Icone nome={icone} />{rotulo}</dt>

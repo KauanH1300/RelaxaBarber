@@ -1,0 +1,27 @@
+.listagem-indicadores {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0 0 14px;
+}
+.listagem-indicadores > div { position: relative; padding: 10px 12px; }
+.listagem-indicadores dt {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--clientes-suave);
+  font-size: .8125rem;
+}
+.listagem-indicadores .icone { width: 15px; height: 15px; flex: none; }
+.listagem-indicadores dd { margin: 3px 0 0; font-size: 1.25rem; font-weight: 700; line-height: 1.3; }
+
+.listagem-paginacao,
+.listagem-paginacao nav { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.listagem-paginacao { justify-content: space-between; }
+.clientes-pagina .listagem-paginacao button { min-width: 34px; padding: 4px 8px; }
+.clientes-pagina .listagem-paginacao button[aria-current=page] { border-color: var(--color-primary); color: var(--color-primary); }
+
+@container (max-width: 440px) {
+  .listagem-indicadores > div { padding: 8px; }
+  .listagem-indicadores dt { flex-wrap: wrap; overflow-wrap: anywhere; }
+}

@@ -1,0 +1,84 @@
+﻿.estoque-listagem .clientes-topo { flex-wrap: wrap; }
+.estoque-listagem .listagem-indicadores { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.estoque-listagem button.estoque-filtrar-indicador {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+}
+.listagem-indicadores > div:has(.estoque-filtrar-indicador:is(:hover, [aria-pressed=true]):not(:disabled)) {
+  background: #24282d;
+  border-color: var(--color-primary);
+}
+.estoque-listagem .baixo { color: #f2d475; }
+.estoque-listagem .esgotado { color: #ffaaa5; }
+.estoque-finalidades { display: flex; flex-wrap: wrap; gap: 2px 8px; padding: 5px 12px 0; border-bottom: 1px solid var(--clientes-borda); }
+.estoque-listagem .estoque-finalidades button {
+  border-width: 0 0 2px;
+  border-color: transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--clientes-suave);
+  min-height: 33px;
+  padding-inline: 6px;
+}
+.estoque-listagem .estoque-finalidades button[aria-pressed=true] { color: var(--color-primary); border-color: var(--color-primary); }
+.estoque-finalidades span { padding: 0 5px; border-radius: 99px; background: #ffffff0b; font-variant-numeric: tabular-nums; }
+.estoque-listagem .clientes-ferramentas-acoes { justify-content: flex-end; }
+.estoque-listagem .agenda-seletor {
+  width: 164px;
+  --cliente-borda: var(--clientes-borda);
+  --cliente-painel: var(--clientes-painel);
+  --cliente-controle: #24282d;
+  --cliente-ouro: var(--color-primary);
+}
+.estoque-listagem .agenda-seletor > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.estoque-listagem .agenda-seletor-painel { inset-inline: auto 0; width: 100%; padding: 4px; z-index: 10; }
+.estoque-listagem .agenda-seletor-painel button { justify-content: space-between; min-height: 30px; text-align: left; }
+.estoque-listagem .estoque-limpar { background: transparent; border-color: transparent; color: var(--clientes-suave); }
+.estoque-tabela { font-size: .875rem; }
+.estoque-tabela thead th { width: auto; white-space: nowrap; font-size: .8125rem; }
+.estoque-tabela thead th:nth-child(1) { width: 27%; }
+.estoque-tabela thead th:nth-child(2) { width: 16%; }
+.estoque-tabela thead th:nth-child(4), .estoque-tabela thead th:nth-child(5) { width: 126px; text-align: right; }
+.estoque-tabela thead th:last-child { width: 96px; text-align: right; }
+.estoque-tabela .clientes-pessoa { text-align: left; }
+.estoque-tabela .clientes-avatar .icone { width: 17px; height: 17px; }
+.estoque-metadado { display: block; margin-top: 3px; color: var(--clientes-suave); font-weight: 400; }
+.estoque-tags, .estoque-saldo { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 7px; }
+.estoque-saldo strong { white-space: nowrap; }
+.estoque-saldo .normal { color: #a8dcc5; background: #73d9a914; }
+.estoque-saldo .baixo { background: #f2d47512; }
+.estoque-saldo .esgotado { background: #ffaaa514; }
+.estoque-preco { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.estoque-preco span { display: none; }
+
+@container (max-width: 790px) {
+  .estoque-tabela, .estoque-tabela tbody { display: block; }
+  .estoque-tabela thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .estoque-tabela tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 8px;
+    height: auto;
+    align-items: start;
+    padding: 10px 12px;
+  }
+  .estoque-tabela tbody :is(th, td) { padding: 0; min-width: 0; }
+  .estoque-tabela tbody th { grid-area: 1 / 1 / 2 / 3; padding-inline-end: 78px; }
+  .estoque-tabela .clientes-linha-acoes { grid-area: 1 / 2; justify-self: end; }
+  .estoque-tabela .estoque-finalidade { grid-area: 2 / 1; }
+  .estoque-tabela .estoque-quantidade { grid-area: 2 / 2; }
+  .estoque-tabela .estoque-preco { text-align: left; }
+  .estoque-tabela .estoque-preco span { display: block; color: var(--clientes-suave); font-size: 11px; }
+}
+
+@container (max-width: 510px) {
+  .estoque-finalidades { gap: 2px 4px; padding-inline: 8px; }
+  .estoque-listagem .listagem-indicadores { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .estoque-listagem .clientes-pesquisa { max-width: none; }
+}

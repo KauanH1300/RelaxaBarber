@@ -21,23 +21,6 @@
 }
 .servicos-editar:hover { background: #30363c; }
 
-.servicos-indicadores {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-  margin: 0 0 14px;
-}
-.servicos-indicadores > div { padding: 10px 12px; }
-.servicos-indicadores dt {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--clientes-suave);
-  font-size: .8125rem;
-}
-.servicos-indicadores .icone { width: 15px; height: 15px; flex: none; }
-.servicos-indicadores dd { margin: 3px 0 0; font-size: 1.25rem; font-weight: 700; line-height: 1.3; }
-
 .servicos-filtros .agenda-seletor { width: 164px; }
 .servicos-filtros .agenda-seletor-painel {
   inset-inline-start: auto;
@@ -86,7 +69,5 @@
 .servicos-retorno[role="alert"] { color: #ffb4ab; }
 
 @container (max-width: 440px) {
-  .servicos-indicadores > div { padding: 8px; }
-  .servicos-indicadores dt { flex-wrap: wrap; overflow-wrap: anywhere; }
   .listagem-servicos .clientes-pesquisa { max-width: none; }
 }
