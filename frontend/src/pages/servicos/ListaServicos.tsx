@@ -8,6 +8,7 @@ import { ativarServico, consultarServico, excluirServico, listarServicos, listar
 import type { Servico } from '../../services/servico';
 import { useConferencia } from '../../services/useConferencia';
 import { podeGerenciarServicos, useUsuario } from '../../services/usuario';
+import { SeletorOpcoes } from '../portal/SeletoresReagendamento';
 import '../unidade/ListagemClientes.css';
 import './ListagemServicos.css';
 
@@ -16,6 +17,7 @@ type Situacao = 'todos' | 'ativos' | 'inativos';
 type Alteracao = { id: string; ativo: boolean };
 
 const tamanhoPagina = 10;
+const ordemNome = new Intl.Collator('pt-BR', { sensitivity: 'base' });
 const moeda = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 const percentual = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 2 });
 
@@ -120,8 +122,10 @@ function Listagem({ gerencia, permiteAlertas }: { gerencia: boolean; permiteAler
     { rotulo: 'Ativos', icone: 'check_circle', valor: ativos },
     { rotulo: 'Inativos', icone: 'visibility_off', valor: gerencia && servicos && ativos !== undefined ? servicos.length - ativos : undefined },
   ];
-  const filtrados = (servicos ?? []).filter(item => normalizar(item.nome).includes(termo) &&
-    (situacao === 'todos' || item.ativo === (situacao === 'ativos')));
+  const filtrados = (servicos ?? [])
+    .filter(item => normalizar(item.nome).includes(termo) &&
+      (situacao === 'todos' || item.ativo === (situacao === 'ativos')))
+    .sort((a, b) => Number(b.ativo) - Number(a.ativo) || ordemNome.compare(a.nome, b.nome));
   const totalPaginas = Math.max(1, Math.ceil(filtrados.length / tamanhoPagina));
   const paginaAtual = Math.min(pagina, totalPaginas);
   const inicio = (paginaAtual - 1) * tamanhoPagina;
@@ -139,7 +143,7 @@ function Listagem({ gerencia, permiteAlertas }: { gerencia: boolean; permiteAler
       <header className="clientes-topo">
         <div>
           <h1 id="servicos-titulo">Serviços</h1>
-          <p>Consulte o catálogo de serviços da barbearia.</p>
+          <p>Gerencie o catálogo de serviços da sua unidade.</p>
           {filial && <p className="clientes-unidade-ativa"><Icone nome="location_on" />{filial.nome}</p>}
         </div>
         <div className="clientes-topo-acoes">
@@ -174,15 +178,15 @@ function Listagem({ gerencia, permiteAlertas }: { gerencia: boolean; permiteAler
             <input type="search" placeholder="Buscar serviço por nome" aria-label="Buscar serviço por nome" value={busca}
               onChange={e => { setBusca(e.target.value); setPagina(1); }} />
           </label>
-          <label className="servicos-situacao">
-            <span>Situação</span>
-            <select value={situacao} onChange={e => { setSituacao(e.target.value as Situacao); setPagina(1); }}>
-              <option value="todos">Todos</option>
-              <option value="ativos">Ativos</option>
-              <option value="inativos" disabled={!gerencia}>Inativos</option>
-            </select>
-            <Icone nome="expand_more" />
-          </label>
+          <div className="clientes-ferramentas-acoes servicos-filtros">
+            <SeletorOpcoes rotulo="Situação" selecionado={situacao} compacto
+              alterar={valor => { setSituacao(valor as Situacao); setPagina(1); }}
+              opcoes={[
+                { id: 'todos', nome: 'Todas as situações' },
+                { id: 'ativos', nome: 'Ativos' },
+                { id: 'inativos', nome: 'Inativos', desabilitada: !gerencia },
+              ]} />
+          </div>
         </div>
 
         {erroLista && <div className="servicos-retorno">

@@ -107,7 +107,7 @@ export function SeletorProfissionalReagendamento({ selecionado, profissionais, d
 export function SeletorOpcoes({ rotulo, selecionado, opcoes, icone, compacto, painelFixo, larguraPainel, desabilitado = false, alterar }: {
   rotulo: string;
   selecionado?: string;
-  opcoes: { id: string; nome: string }[];
+  opcoes: { id: string; nome: string; desabilitada?: boolean }[];
   icone?: string;
   compacto?: boolean;
   painelFixo?: boolean;
@@ -121,12 +121,12 @@ export function SeletorOpcoes({ rotulo, selecionado, opcoes, icone, compacto, pa
     <div className="agenda-profissionais-opcoes" role="group" aria-label={rotulo} onKeyDown={evento => {
       if (evento.key !== 'ArrowDown' && evento.key !== 'ArrowUp') return;
       evento.preventDefault();
-      const botoes = [...evento.currentTarget.querySelectorAll('button')];
+      const botoes = [...evento.currentTarget.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')];
       const atual = botoes.findIndex(botao => botao === document.activeElement);
       const destino = atual + (evento.key === 'ArrowDown' ? 1 : -1);
       botoes[Math.max(0, Math.min(botoes.length - 1, destino))]?.focus();
     }}>
-      {opcoes.map(opcao => <button key={opcao.id} type="button" aria-pressed={opcao.id === atual?.id} data-fechar-seletor
+      {opcoes.map(opcao => <button key={opcao.id} type="button" disabled={opcao.desabilitada} aria-pressed={opcao.id === atual?.id} data-fechar-seletor
         data-foco-inicial={opcao.id === atual?.id ? '' : undefined}
         onClick={() => { if (opcao.id !== selecionado) alterar(opcao.id); }}>
         <span>{opcao.nome}</span>{opcao.id === atual?.id && <Icone nome="check" />}
