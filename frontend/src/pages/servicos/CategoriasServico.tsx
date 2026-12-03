@@ -3,12 +3,11 @@ import { criarCategoriaServico, listarCategoriasServico, type CategoriaServico }
 import { mensagemErro } from '../../services/erros';
 import { Icone } from '../../components/Icone';
 
-export function CategoriasServico({ selecionadas, alterar, informarCriacao, bloqueado, compacto = false }: {
+export function CategoriasServico({ selecionadas, alterar, informarCriacao, bloqueado }: {
   selecionadas: string[];
   alterar: (ids: string[]) => void;
   informarCriacao: (criando: boolean) => void;
   bloqueado: boolean;
-  compacto?: boolean;
 }) {
   const [categorias, setCategorias] = useState<CategoriaServico[]>([]);
   const [nome, setNome] = useState('');
@@ -50,7 +49,7 @@ export function CategoriasServico({ selecionadas, alterar, informarCriacao, bloq
     }
   }
 
-  if (compacto) return <fieldset disabled={bloqueado || criando} className="novo-servico-categorias">
+  return <fieldset disabled={bloqueado || criando} className="novo-servico-categorias">
     <legend>Categorias do serviço</legend>
     <div className="novo-servico-categorias-acoes">
       <details className="novo-servico-categorias-seletor">
@@ -93,37 +92,5 @@ export function CategoriasServico({ selecionadas, alterar, informarCriacao, bloq
         {criando ? 'Criando…' : 'Criar categoria'}
       </button>
     </div>}
-  </fieldset>;
-
-  return <fieldset disabled={bloqueado || criando} className="grid gap-2">
-    <legend>Categorias do serviço</legend>
-    <p>Selecione as categorias e salve o serviço para confirmar os vínculos.</p>
-    {carregando && <p role="status">Carregando categorias…</p>}
-    {erro && <div><p role="alert">{erro}</p>
-      <button type="button" onClick={() => {
-        setErro('');
-        setCarregando(true);
-        setTentativa(atual => atual + 1);
-      }}>Recarregar categorias</button>
-    </div>}
-    <div className="grid gap-2">
-      {categorias.map(categoria => <label key={categoria.id} className="servico-categoria-opcao items-center">
-        <input className="w-auto" type="checkbox" checked={selecionadas.includes(categoria.id)}
-          onChange={evento => alterar(evento.target.checked
-            ? [...selecionadas, categoria.id] : selecionadas.filter(id => id !== categoria.id))} />
-        {categoria.nome}
-      </label>)}
-    </div>
-    <label>Nova categoria
-      <input value={nome} maxLength={80} onChange={evento => setNome(evento.target.value)}
-        onKeyDown={evento => {
-          if (evento.key !== 'Enter') return;
-          evento.preventDefault();
-          void cadastrar();
-        }} />
-    </label>
-    <button type="button" disabled={!nome.trim() || carregando} onClick={() => void cadastrar()}>
-      {criando ? 'Criando…' : 'Criar categoria'}
-    </button>
   </fieldset>;
 }

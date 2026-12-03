@@ -72,9 +72,9 @@ function Listagem({ gerencia, permiteAlertas }: { gerencia: boolean; permiteAler
     return () => consulta.current?.abort();
   }, [carregar]);
 
-  function confirmarCadastro(servico: ServicoAdministrativo) {
-    setSucesso('');
-    setCadastro(servico);
+  function confirmarServico(servico: ServicoAdministrativo, editando: boolean) {
+    setSucesso(editando ? 'Serviço atualizado com sucesso.' : '');
+    setCadastro(editando ? null : servico);
     setServicos(itens => itens && [...itens.filter(item => item.id !== servico.id), servico]);
     void carregar();
   }
@@ -173,7 +173,7 @@ function Listagem({ gerencia, permiteAlertas }: { gerencia: boolean; permiteAler
 
       {cadastro && <p className="servicos-retorno" role="status">
         Serviço cadastrado com sucesso.{' '}
-        <Link className="servicos-link-insumos" to={'/servicos/' + cadastro.id + '/editar'}>Editar e configurar insumos</Link>
+        <Link className="servicos-link-insumos" to={'/servicos/' + cadastro.id + '/editar/insumos'}>Configurar insumos</Link>
       </p>}
       {sucesso && <p className="servicos-retorno" role="status">{sucesso}</p>}
       {erroAcao && <p className="servicos-retorno" role="alert">{erroAcao}</p>}
@@ -255,7 +255,7 @@ function Listagem({ gerencia, permiteAlertas }: { gerencia: boolean; permiteAler
           </nav>}
         </footer>}
       </section>
-      <Outlet context={{ usuario, confirmarCadastro }} />
+      <Outlet context={{ usuario, confirmarServico }} />
     </section>
   );
 }

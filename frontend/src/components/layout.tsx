@@ -125,7 +125,7 @@ function Shell({ usuario, sair, saindo, erroSaida, confirmar, confirmado }: { us
   const paginaComandas = location.pathname === '/comandas';
   const paginaClientes = location.pathname === '/clientes';
   const paginaFuncionarios = location.pathname === '/funcionarios';
-  const paginaServicos = ['/servicos', '/servicos/novo'].includes(location.pathname);
+  const paginaServicos = /^\/servicos(?:\/novo|\/[^/]+\/editar(?:\/insumos)?)?$/.test(location.pathname);
   const novoAgendamento = location.pathname === '/agendamentos/novo' || /^\/agendamentos\/[^/]+\/reagendar$/.test(location.pathname);
   return (
     <div className={`app-shell min-h-screen bg-surface${paginaAgenda ? ' app-shell-agenda' : novoAgendamento ? ' app-shell-agenda app-shell-agenda-formulario' : ''}`}>

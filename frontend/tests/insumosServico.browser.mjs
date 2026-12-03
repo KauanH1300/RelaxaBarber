@@ -14,8 +14,11 @@ const servico = '20000000-0000-4000-8000-000000000001';
 const creme = { id: 'creme', nome: 'Creme', unidade: 'ml', ativo: true, consumo: true };
 const chamadas = [];
 let receita = [];
-let cadastro, escritas = 0, rejeitarCadastro = true;
+let cadastro, escritas = 0, rejeitarCadastro = true, rejeitarEdicao = true;
 const categorias = [{ id: 'cabelo', nome: 'Cabelo' }];
+const servicosIniciais = Array.from({ length: 10 }, (_, i) => ({
+  id: 'outro-' + i, nome: 'A Corte ' + i, preco: 70, comissao_padrao: 20, tempo_estimado: 30, ativo: true,
+}));
 const fisico = createServer(async (req, res) => {
   res.setHeader('Access-Control-Allow-Origin', req.headers.origin || '*');
   res.setHeader('Access-Control-Allow-Credentials', 'true');
@@ -26,7 +29,7 @@ const fisico = createServer(async (req, res) => {
   const url = new URL(req.url, 'http://local');
   const reply = data => { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(data)); };
   if (url.pathname === '/auth/csrf') return reply({ csrf: 'csrf-fixture' });
-  if (url.pathname === '/servicos/administracao') return reply(cadastro ? [cadastro.dados] : []);
+  if (url.pathname === '/servicos/administracao') return reply(cadastro ? [...servicosIniciais, cadastro.dados] : servicosIniciais);
   if (url.pathname === '/estoque/alertas') return reply([]);
   if (url.pathname === '/servicos/categorias') {
     if (req.method === 'GET') return reply(categorias);
@@ -52,6 +55,13 @@ const fisico = createServer(async (req, res) => {
         rejeitarCadastro = false;
         res.statusCode = 422;
         return reply({ detail: 'Revise os campos do cadastro.' });
+      }
+    } else {
+      assert.deepEqual(payload, { nome: 'Corte atualizado', preco: 200, tempo_estimado: 30, comissao_padrao: 30, categorias_ids: ['cabelo'] });
+      if (rejeitarEdicao) {
+        rejeitarEdicao = false;
+        res.statusCode = 422;
+        return reply({ detail: 'Revise os campos da edição.' });
       }
     }
     const dados = { ...payload, id: servico, ativo: true, categorias: categorias.filter(item => payload.categorias_ids.includes(item.id)) };
@@ -134,6 +144,8 @@ try {
   await campo('input[name=nome]', 'Corte');
   await campo('input[name=preco]', '120,50');
   await campo('input[name=duracao]', '30');
+  assert.ok(await avaliar('document.querySelector("input[name=comissao]").value === "0"'));
+  assert.ok(await avaliar('["0", "100", "0.01"].every((valor, i) => document.querySelector("input[name=comissao]")[["min", "max", "step"][i]] === valor)'));
   await campo('input[name=comissao]', '25');
   assert.deepEqual(JSON.parse(await avaliar('JSON.stringify(Array.from(document.querySelectorAll(".novo-servico-estimativa dd"), e=>e.textContent.replace(/\\s/g,"")))')), ['R$30,13', 'R$90,37']);
   await avaliar('document.querySelector(".novo-servico-categorias summary").click()');
@@ -152,11 +164,8 @@ try {
   await espera(() => avaliar('location.pathname === "/servicos" && !document.querySelector("dialog[open]")'), 'retorno para a lista');
   assert.equal(chamadas.length, 0);
   await avaliar('document.querySelector(".servicos-link-insumos").click()');
-  await espera(() => avaliar('location.pathname.endsWith("/editar") && !!document.querySelector(' + JSON.stringify(form) + ')'), 'atalho para configurar insumos');
-  await campo('input[placeholder="Ex: Corte de cabelo"]', 'Corte atualizado');
-  await acao('Salvar'); await mensagem('Resultado não confirmado.');
-  await acao('Conferir resultado'); await mensagem('Serviço atualizado com sucesso.');
-  assert.equal(escritas, 2);
+  await espera(() => avaliar('location.pathname.endsWith("/editar/insumos") && !!document.querySelector(' + JSON.stringify(form) + ')'), 'atalho para configurar insumos');
+  assert.equal(await avaliar('document.activeElement.closest("dialog").getAttribute("aria-label")'), 'Configurar insumos');
   await espera(() => avaliar('!!' + buscar('option[value=creme]')), 'opções de uso interno');
   assert.equal(await avaliar('!!' + buscar('option[value=revenda]')), false);
   await avaliar(`(()=>{const e=${buscar('select')};e.value='creme';e.dispatchEvent(new Event('change',{bubbles:true}));})()`);
@@ -174,6 +183,43 @@ try {
   await avaliar(`${botao('Salvar insumos')}.click()`);
   await espera(() => Promise.resolve(chamadas.length === 2), 'remoção');
   assert.deepEqual(chamadas[1], { filial, receita: [] });
+  await avaliar('document.querySelector(".servicos-modal-insumos button[aria-label=Fechar]").click()');
+  await espera(() => avaliar('location.pathname.endsWith("/editar") && !document.querySelector(".servicos-modal-insumos")'), 'retorno para a edição');
+  await acao('Cancelar');
+  await espera(() => avaliar('location.pathname === "/servicos"'), 'retorno para a lista');
+  await avaliar(`(() => {
+    const campo = document.querySelector('.clientes-pesquisa input');
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(campo, 'Corte');
+    campo.dispatchEvent(new Event('input', { bubbles: true }));
+  })()`);
+  await avaliar('document.querySelector(".servicos-filtros .agenda-seletor-controle").click()');
+  await espera(() => avaliar('document.querySelectorAll(".servicos-filtros [data-fechar-seletor]").length === 3'), 'opcoes do filtro');
+  await avaliar('document.querySelectorAll(".servicos-filtros [data-fechar-seletor]")[1].click()');
+  await avaliar('document.querySelector(".servicos-paginacao nav button:last-child").click()');
+  await mensagem('Página 2 de 2');
+  await avaliar('document.querySelector(".servicos-editar").click()');
+  await mensagem('Atualize os dados e a precificação do serviço');
+  await espera(() => avaliar('document.querySelector("input[name=nome]")?.value === "Corte"'), 'dados reais da edição');
+  assert.equal(await avaliar('document.querySelector("input[name=preco]").value'), '120,50');
+  assert.equal(await avaliar('document.querySelector("input[name=comissao]").value'), '25');
+  await avaliar('document.querySelector(".novo-servico-categorias summary").click()');
+  await espera(() => avaliar('document.querySelectorAll(".novo-servico-categorias input:checked").length === 2'), 'vínculos na edição');
+  await avaliar(`[...document.querySelectorAll('.novo-servico-categorias label')].find(e=>e.textContent.trim()==='Barba').querySelector('input').click()`);
+  await campo('input[name=nome]', 'Corte atualizado');
+  await campo('input[name=preco]', '200,00');
+  await campo('input[name=comissao]', '30');
+  await mensagem('60,00');
+  await acao('Salvar alterações'); await mensagem('Revise os campos da edição.');
+  assert.equal(await avaliar('document.querySelector("input[name=nome]").value'), 'Corte atualizado');
+  assert.equal(await avaliar('document.querySelectorAll(".novo-servico-categorias input:checked").length'), 1);
+  await acao('Salvar alterações'); await mensagem('Resultado não confirmado.');
+  await acao('Conferir resultado'); await mensagem('Serviço atualizado com sucesso.');
+  assert.equal(escritas, 2);
+  assert.equal(await avaliar('!!document.querySelector("dialog[open]")'), false);
+  assert.equal(await avaliar('document.querySelector(".clientes-pesquisa input").value'), 'Corte');
+  assert.equal(await avaliar('document.querySelector(".servicos-filtros .agenda-seletor-controle").textContent.trim()'), 'Ativos');
+  assert.ok(await avaliar('document.querySelector(".servicos-paginacao nav").textContent.includes("Página 2 de 2")'));
+  assert.equal(await avaliar('document.querySelector("tbody th").textContent.trim()'), 'Corte atualizado');
   await comando('session.end');
   console.log('PASS Firefox: cadastro e remoção de insumos na filial selecionada.');
 } finally {

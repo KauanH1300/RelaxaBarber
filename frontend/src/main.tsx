@@ -4,8 +4,8 @@ import { RecuperarSenhaEquipe } from './pages/auth/RecuperarSenhaEquipe';
 import { BrowserRouter, Routes, Route, Link, Navigate } from 'react-router-dom';
 import App from './pages/auth/Login';
 import { ListaServicos } from './pages/servicos/ListaServicos';
-import { NovoServico } from './pages/servicos/NovoServico';
 import { FormServico } from './pages/servicos/FormServico';
+import { ModalInsumosServico } from './pages/servicos/ModalInsumosServico';
 import { Layout } from './components/layout';
 import  Agenda from './pages/agendamentos/Agenda';
 import { NovoAgendamentoPagina, ReagendamentoPagina } from './pages/agendamentos/NovoAgendamentoPagina';
@@ -66,9 +66,11 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
         <Route path="/agendamentos/novo" element={<NovoAgendamentoPagina />} />
         <Route path="/agendamentos/:id/reagendar" element={<ReagendamentoPagina />} />
         <Route path="/servicos" element={<ListaServicos />}>
-          <Route path="novo" element={<SomenteAdministrador><NovoServico /></SomenteAdministrador>} />
+          <Route path="novo" element={<SomenteAdministrador><FormServico /></SomenteAdministrador>} />
+          <Route path=":id/editar" element={<SomenteAdministrador><FormServico /></SomenteAdministrador>}>
+            <Route path="insumos" element={<ModalInsumosServico />} />
+          </Route>
         </Route>
-        <Route path="/servicos/:id/editar" element={<SomenteAdministrador><FormServico /></SomenteAdministrador>} />
       </Route>
 
 <Route path="/" element={<InicioPublico />} />
