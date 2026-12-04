@@ -1,3 +1,4 @@
+import { Filiais } from './pages/filiais/Filiais';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { RecuperarSenhaEquipe } from './pages/auth/RecuperarSenhaEquipe';
@@ -61,6 +62,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
         <Route path="/estoque" element={<Estoque />}>
           <Route path=":id/editar" element={<EditarProduto />} />
         </Route>
+        <Route path="/filiais" element={<Filiais />} />
         <Route path="/expediente" element={<HorariosFilial />} />
         <Route path="/perfil" element={<Perfil />} />
         <Route path="/agendamentos" element={<Agenda />} />

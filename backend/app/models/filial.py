@@ -22,6 +22,7 @@ class Filial(Base):
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     empresa_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("empresas.id", name="fk_filiais_empresa"), nullable=False)
+    assinatura_cadastro: Mapped[str | None] = mapped_column(String(64), nullable=True)
     nome: Mapped[str] = mapped_column(String(150), nullable=False)
     endereco: Mapped[str | None] = mapped_column(String(300), nullable=True)
     antecedencia_reserva_horas: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default='0')

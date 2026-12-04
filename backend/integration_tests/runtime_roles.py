@@ -26,7 +26,7 @@ def conceder_runtime_legado(engine):
     tabelas = ('usuarios', 'empresas', 'filiais', 'usuario_filiais', 'clientes', 'cliente_filiais',
                'servicos', 'agendamentos', 'agendamento_servicos', 'comandas', 'itens_comanda')
     updates = {
-        'usuarios': 'id, senha_hash, atualizado_em', 'empresas': 'id', 'filiais': 'ativa, atualizado_em, endereco, agenda_publica, '
+        'usuarios': 'id, senha_hash, atualizado_em', 'empresas': 'id', 'filiais': 'nome, ativa, atualizado_em, endereco, agenda_publica, '
                   'antecedencia_reserva_horas, antecedencia_maxima_reserva_dias, antecedencia_cancelamento_horas',
         'usuario_filiais': 'ativo, atualizado_em',
         'clientes': 'nome, telefone, email, ativo, atualizado_em, senha_hash, conta_ativada, data_nascimento, preferencias',
@@ -43,6 +43,12 @@ def conceder_runtime_legado(engine):
             conn.execute(text(f'GRANT SELECT ON TABLE public.{tabela} TO relaxabarber_runtime'))
             if tabela not in ('empresas', 'filiais'):
                 conn.execute(text(f'GRANT INSERT ON TABLE public.{tabela} TO relaxabarber_runtime'))
+            if tabela == 'filiais':
+                conn.execute(text(
+                    'GRANT INSERT (id, empresa_id, nome, endereco, ativa, agenda_publica, assinatura_cadastro, '
+                    'antecedencia_reserva_horas, antecedencia_cancelamento_horas, antecedencia_maxima_reserva_dias) '
+                    'ON public.filiais TO relaxabarber_runtime'
+                ))
             if tabela in updates:
                 conn.execute(text(f'GRANT UPDATE ({updates[tabela]}) ON public.{tabela} TO relaxabarber_runtime'))
 
