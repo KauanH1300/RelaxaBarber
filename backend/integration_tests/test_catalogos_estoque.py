@@ -27,6 +27,13 @@ def test_catalogos_e_produtos_por_filial(api, runtime_pg, pg, caso):
     assert status == 201 and sem['categoria_id'] is None and sem['marca_id'] is None
     status, item = chamar(api, produtos, method='POST', dados=body | {'categoria_id':categoria['id'],'marca_id':marca['id']}, token=admin)
     assert status == 201 and item['categoria_id'] == categoria['id'] and item['marca_id'] == marca['id']
+    for tipo, registro in (('categorias', categoria), ('marcas', marca)):
+        endpoint = f"/estoque/catalogos/{tipo}/{registro['id']}?filial_id={filial}"
+        assert chamar(api, endpoint, method='PUT', dados={'nome': 'Nome novo'}, token=recepcao)[0] == 403
+        assert chamar(api, endpoint, method='PUT', dados={'nome': '  Nome novo  '}, token=admin) == (200, {'id': registro['id'], 'nome': 'Nome novo'})
+        assert any(x['id'] == registro['id'] and x['nome'] == 'Nome novo' for x in chamar(api, f'/estoque/catalogos/{tipo}?filial_id={filial}', token=admin)[1])
+        assert chamar(api, endpoint, method='PUT', dados={'nome': '   '}, token=admin)[0] == 422
+    assert any(p['id'] == item['id'] and p['categoria_id'] == categoria['id'] and p['marca_id'] == marca['id'] for p in chamar(api, produtos, token=admin)[1])
     url = f"/estoque/produtos/{item['id']}?filial_id={filial}"
     status, item = chamar(api, url, method='PUT', dados=body, token=admin)
     assert status == 200 and item['categoria_id'] == categoria['id'] and item['marca_id'] == marca['id']
@@ -35,10 +42,25 @@ def test_catalogos_e_produtos_por_filial(api, runtime_pg, pg, caso):
     outra_categoria = uuid4()
     with pg.begin() as conn:
         conn.execute(text("INSERT INTO categorias_estoque(id,filial_id,nome) VALUES (:id,:filial,'Cabelo')"), {'id':outra_categoria, 'filial':caso['outra_filial']})
+    assert chamar(api, f'/estoque/catalogos/categorias/{outra_categoria}?filial_id={filial}', method='PUT', dados={'nome':'Inválida'}, token=admin)[0] == 404
     assert chamar(api, url, method='PUT', dados=body | {'categoria_id':str(outra_categoria)}, token=admin)[0] == 404
     assert all(c['id'] != str(outra_categoria) for c in chamar(api, base, token=admin)[1])
     status, item = chamar(api, url, method='PUT', dados=body | {'categoria_id':None,'marca_id':None}, token=admin)
     assert status == 200 and item['categoria_id'] is None and item['marca_id'] is None
+
+def test_renomeacao_concorrente(api, caso):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+    from app.core.security import criar_token
+    token = criar_token(caso['atores']['admin'])
+    base = f"/estoque/catalogos/marcas?filial_id={caso['filial']}"
+    ids = [chamar(api, base, method='POST', dados={'nome': nome}, token=token)[1]['id'] for nome in ('Primeira', 'Segunda')]
+    barrier = Barrier(2)
+    def renomear(ident):
+        barrier.wait()
+        return chamar(api, f"/estoque/catalogos/marcas/{ident}?filial_id={caso['filial']}", method='PUT', dados={'nome':'Mesmo nome'}, token=token)[0]
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        assert sorted(pool.map(renomear, ids)) == [200, 409]
 
 @pytest.mark.parametrize('nome', ['', '   ', 'linha\nquebrada', 'x' * 101])
 def test_nome_invalido(nome):

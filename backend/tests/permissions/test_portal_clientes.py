@@ -205,6 +205,26 @@ def test_recuperacao_generica_redefine_e_revoga_sessoes(portal,monkeypatch):
     assert logar(p,body|{'senha':pedido['senha']})
 
 
+@pytest.mark.parametrize('expirado', [False, True])
+def test_recuperacao_cliente_rejeita_codigo_invalido_ou_expirado(portal, monkeypatch, expirado):
+    from app.services import portal_cliente as service
+
+    dados, _ = ativar(portal)
+    instante = service.agora() + timedelta(minutes=2)
+    monkeypatch.setattr(service, 'agora', lambda: instante)
+    status, solicitacao, _ = call(portal, 'recuperar', {'email': dados['email']})
+    assert status == 202
+    codigo = portal.cartas[-1][1]
+    if expirado:
+        instante += timedelta(minutes=10)
+    else:
+        codigo = '000001' if codigo == '000000' else '000000'
+    pedido = {'solicitacao_id': solicitacao['solicitacao_id'], 'codigo': codigo, 'senha': 'Nova-senha-ficticia-123'}
+    assert call(portal, 'redefinir', pedido)[0] == 400
+    assert call(portal, 'login', {'email': dados['email'], 'senha': pedido['senha']})[0] == 401
+    assert logar(portal, dados)
+
+
 def test_smtp_ausente_ou_falhando_nao_finge_envio(portal,monkeypatch):
     from app.services import entrega_codigo_cliente as entrega
     from app.models import DesafioPortalCliente,Cliente

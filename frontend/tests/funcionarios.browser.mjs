@@ -1,3 +1,4 @@
+import { selecionarFilial } from './helpers/selecionarFilial.mjs';
 /** Chrome real com API simulada no loopback; sem banco ou credenciais reais. */
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
@@ -451,13 +452,13 @@ try {
   assert.equal(calls.filter(c => c.path.endsWith('/jornada')).at(-1).data.excecoes.length, 0);
   await click('[aria-label="Fechar jornada"]');
   await click('[aria-label="Fechar perfil"]');
-  await waitFor(()=>evaluate(`!!document.querySelector('select[aria-label="Filial ativa"] option[value="${outraFilial.id}"]')`),'outra filial carregada');
-  await fill('select[aria-label="Filial ativa"]',outraFilial.id);await text('Profissional teste');
+  await waitFor(()=>evaluate("!!document.querySelector('.sidebar-filial-gatilho')"),"seletor de filial montado");
+  await selecionarFilial(evaluate,outraFilial.id);await text('Profissional teste');
   await abrirServicos();
   assert.equal(await evaluate(`document.querySelectorAll('${secao} input:checked').length`),0,'excecao nao vaza para outra filial');
   await click('.funcionario-servicos-cancelar');
   await click('[aria-label="Fechar perfil"]');
-  await fill('select[aria-label="Filial ativa"]',filial.id);await text('Profissional teste');
+  await selecionarFilial(evaluate,filial.id);await text('Profissional teste');
   await abrirServicos();
   assert.equal(await evaluate(`document.querySelectorAll('${secao} input:checked').length`),1,'excecao persistida na filial original');
   falharGravacaoServicos = true;

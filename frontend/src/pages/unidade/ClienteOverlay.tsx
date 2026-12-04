@@ -21,8 +21,9 @@ export function ClienteOverlay({ drawer = false, aninhado = false, fechar, child
     window.scrollTo(scroll);
     return () => { modal?.close(); document.body.style.overflow = overflow; document.body.style.width = largura; anterior?.focus({ preventScroll: true }); window.scrollTo(scroll); };
   }, [aninhado]);
-  return createPortal(<div className="clientes-unidade cliente-overlay-raiz"><dialog ref={ref} className={`agenda-cancelamento-dialogo cliente-overlay ${drawer ? 'cliente-drawer' : 'cliente-modal'}`}
+  const conteudo = (<div className="clientes-unidade cliente-overlay-raiz"><dialog ref={ref} className={`agenda-cancelamento-dialogo cliente-overlay ${drawer ? 'cliente-drawer' : 'cliente-modal'}`}
     aria-label={rotulo ?? (drawer ? 'Perfil do cliente' : 'Cadastro do cliente')} onCancel={e => { e.preventDefault(); fechar(); }}>
     {children}
-  </dialog></div>, document.body);
+  </dialog></div>);
+  return typeof document === 'undefined' ? conteudo : createPortal(conteudo, document.body);
 }

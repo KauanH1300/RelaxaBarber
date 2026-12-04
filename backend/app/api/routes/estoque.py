@@ -154,6 +154,19 @@ def criar_catalogo(tipo: str, dados: NomeCatalogo, filial_id: UUID | None = None
     recarregar_confirmado(db, item)
     return item
 
+@router.put('/catalogos/{tipo}/{id}', response_model=CatalogoOut)
+def renomear_catalogo(tipo: str, id: UUID, dados: NomeCatalogo, filial_id: UUID | None = None, db: Session = Depends(get_db), usuario=Depends(get_current_user)):
+    modelo = modelo_catalogo(tipo)
+    with transacao_escrita(db):
+        ator, filial = contexto(db, usuario, filial_id, escrita=True)
+        if ator.perfil != PerfilEnum.ADMIN: raise HTTPException(403, 'Somente administrador pode editar')
+        item = db.scalar(select(modelo).where(modelo.id == id, modelo.filial_id == filial.id).with_for_update())
+        if item is None: raise HTTPException(404, 'Classificação não encontrada nesta filial')
+        item.nome = dados.nome
+        db.flush()
+    recarregar_confirmado(db, item)
+    return item
+
 def validar_catalogos(db, filial, dados):
     for modelo, ident in ((CategoriaEstoque, dados.categoria_id), (MarcaEstoque, dados.marca_id)):
         if ident is not None and not db.scalar(select(modelo.id).where(modelo.id == ident, modelo.filial_id == filial.id)):

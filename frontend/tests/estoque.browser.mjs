@@ -28,6 +28,8 @@ const server=createServer(async(req,res)=>{
  const catalogo=url.pathname.match(/^\/estoque\/catalogos\/(categorias|marcas)$/);
  if(catalogo && req.method==='GET')return reply(200,catalogos[catalogo[1]]);
  if(catalogo && req.method==='POST'){const item={id:`${catalogo[1]}-${catalogos[catalogo[1]].length}`,nome:body.nome};catalogos[catalogo[1]].push(item);return reply(201,item);}
+ const edicaoCatalogo=url.pathname.match(/^\/estoque\/catalogos\/(categorias|marcas)\/([^/]+)$/);
+ if(edicaoCatalogo && req.method==='PUT'){const item=catalogos[edicaoCatalogo[1]].find(x=>x.id===edicaoCatalogo[2]);if(!item)return reply(404,{});item.nome=body.nome;return reply(200,item);}
  if(url.pathname==='/estoque/alertas'){
   assert.equal(url.searchParams.get('filial_id'),filial);
   return reply(200,produtos.filter(p=>p.ativo && Number(p.saldo)<=Number(p.estoque_minimo)));
@@ -323,6 +325,12 @@ try{
  assert.equal(await evaluate('document.querySelectorAll(".est-historico li").length'),0);
  assert.equal(await evaluate('document.querySelectorAll(".produto-finalidades input:checked").length'),1);
  await waitFor(()=>evaluate('document.querySelector(".produto-catalogo .agenda-seletor-controle").textContent.includes("Categoria teste") && document.querySelectorAll(".produto-catalogo .agenda-seletor-controle")[1].textContent.includes("Marca teste")'),'categoria e marca da edi??o');
+ for (const [rotulo, nome] of [['categoria','Categoria renomeada'], ['marca','Marca renomeada']]) {
+  await evaluate("[...document.querySelectorAll('.produto-catalogo button')].find(botao=>botao.textContent.trim()===" + JSON.stringify('Renomear '+rotulo) + ").click()");
+  await fill('.produto-catalogo-novo input',nome);
+  await evaluate('Array.from(document.querySelectorAll(".produto-catalogo-novo button")).find(botao=>botao.textContent==="Salvar nome").click()');
+  await waitText(nome);
+ }
  await aba('vitrine');
  await click('.produto-form input[name=visivel_vitrine]');
  await capturaFormulario('estoque-edicao');
