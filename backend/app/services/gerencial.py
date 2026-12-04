@@ -7,11 +7,11 @@ from decimal import Decimal, ROUND_HALF_UP
 from io import StringIO
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import func, select
+from sqlalchemy import case, func, select
 from sqlalchemy.orm import selectinload
 
-from app.models import Agendamento, Comanda, PerfilEnum, Usuario
-from app.models.comissao import EventoComissao
+from app.models import Agendamento, Comanda, ItemComanda, PerfilEnum, Usuario
+from app.models.comissao import ComissaoItem, EventoComissao
 from app.models.financeiro import ControleFinanceiroComanda, EstornoPagamento, FechamentoFinanceiroComanda, PagamentoComanda
 from app.services import filiais, repasses
 from app.services.comissoes_calculo import ratear
@@ -63,7 +63,7 @@ def acumular(destino, valores):
 def apurar(fechamentos, caixa, agenda, fuso, granularidade):
     total = fatia_financeira()
     series = defaultdict(fatia_financeira)
-    profissionais = defaultdict(lambda: dict(fatia_financeira(), concluidos=0))
+    profissionais = defaultdict(lambda: dict(fatia_financeira(), concluidos=0, base_ticket=0, valor_ticket=ZERO))
     ranking = {}
     produtos = {}
     composicao = dict(servicos=ZERO, produtos=ZERO)
@@ -84,6 +84,8 @@ def apurar(fechamentos, caixa, agenda, fuso, granularidade):
         if comanda.tipo == 'agendada':
             valor_ticket += fechamento.total
             base_ticket += 1
+            profissionais[comanda.barbeiro_id]['valor_ticket'] += fechamento.total
+            profissionais[comanda.barbeiro_id]['base_ticket'] += 1
 
         ativos = [item for item in comanda.itens if item.ativo]
         bases = {item.id: subtotal_item(item) for item in ativos}
@@ -115,6 +117,13 @@ def apurar(fechamentos, caixa, agenda, fuso, granularidade):
         'periodos': [dict(valores, periodo=dia) for dia, valores in sorted(series.items())],
         'dias': dict(sorted(Counter(a.data.weekday() for a in concluidos).items())),
         'horarios': dict(sorted(Counter(a.hora_inicio.hour for a in concluidos).items())),
+        'desempenho': {
+            'servicos_realizados': None,
+            'produtos_vendidos': sum(p['quantidade'] for p in produtos.values()),
+            'movimento': [dict(dia_semana=dia, hora=hora, quantidade=qtd) for (dia, hora), qtd in
+                          sorted(Counter((a.data.weekday(), a.hora_inicio.hour) for a in concluidos).items())],
+            'estados_agenda': dict(sorted(estados.items())),
+        },
         'servicos': list(ranking.values()),
         'produtos': list(produtos.values()),
         'composicao': composicao,
@@ -134,6 +143,54 @@ def consulta_caixa(db, filtros, desde, ate, fuso):
             yield profissional, data, valor if modelo is PagamentoComanda else ZERO, valor if modelo is EstornoPagamento else ZERO
 
 
+def apurar_financeiro(resultado, fechamentos, snapshots, eventos, fuso, granularidade):
+    """Comissões das mesmas vendas, pelos eventos da operação de fechamento.
+
+    Não consulta catálogo nem usa liberação ou pagamento de comissões como despesa.
+    Ausência de evidência histórica propaga indisponibilidade, nunca saldo parcial.
+    """
+    vinculos = defaultdict(dict)
+    registros = defaultdict(dict)
+    for snapshot in snapshots:
+        vinculos[snapshot.comanda_id][snapshot.item_id] = snapshot
+    for evento in eventos:
+        registros[evento.comanda_id][evento.item_id] = evento
+    comissoes = defaultdict(lambda: ZERO)
+    faltantes = defaultdict(int)
+    for fechamento, comanda in fechamentos:
+        grupo = periodo(fechamento.registrado_em.astimezone(fuso).date(), granularidade)
+        itens = {item.id: item for item in comanda.itens if item.ativo}
+        esperados = {i.id for i in itens.values() if
+                     (i.tipo == 'servico' and i.servico_id is not None) or
+                     (i.tipo == 'produto' and getattr(i, 'comissao_profissional_id', None) is not None)}
+        fixados, historico = vinculos[comanda.id], registros[comanda.id]
+        if comanda.comissoes_ativas:
+            valido = (esperados <= fixados.keys() and fixados.keys() == historico.keys()
+                      and all(e.chave_operacao == fechamento.chave_idempotencia
+                              and e.profissional_id == fixados[e.item_id].profissional_id
+                              and e.percentual == fixados[e.item_id].percentual
+                              and (e.item_id in itens or e.gerada == ZERO)
+                              for e in historico.values()))
+            valor = sum((e.gerada for e in historico.values()), ZERO)
+            valido = valido and ZERO <= valor <= fechamento.total
+        else:
+            valido, valor = not fixados and not historico, ZERO
+        if valido:
+            comissoes[grupo] += valor
+        else:
+            faltantes[grupo] += 1
+
+    def linha(valores, gerada, indisponiveis):
+        return dict(valores, descontos_cortesias=valores['bruto'] - valores['faturado'],
+                    comissoes_vendas=None if indisponiveis else gerada,
+                    receita_apos_comissoes=None if indisponiveis else valores['faturado'] - gerada,
+                    comandas_comissao_indisponivel=indisponiveis)
+    resultado['financeiro_periodos'] = [linha(p, comissoes[p['periodo']], faltantes[p['periodo']])
+                                       for p in resultado['periodos']]
+    valores = {k: resultado['indicadores'][k] for k in fatia_financeira()}
+    resultado['financeiro'] = linha(valores, sum(comissoes.values(), ZERO), sum(faltantes.values()))
+
+
 def consultar(db, filial, inicio, fim, profissional_id, granularidade, busca, ordem, ordem_equipe):
     desde, ate = limites(filial, inicio, fim)
     filtros = [Comanda.filial_id == filial.id]
@@ -150,8 +207,21 @@ def consultar(db, filial, inicio, fim, profissional_id, granularidade, busca, or
             .where(*filtros, fechamento.registrado_em >= desde, fechamento.registrado_em < ate)
             .options(selectinload(Comanda.itens))
             .order_by(fechamento.registrado_em, Comanda.id))
-    resultado = apurar(db.execute(stmt).all(), consulta_caixa(db, filtros, desde, ate, filial.fuso_horario),
-                       db.scalars(agenda).all(), desde.tzinfo, granularidade)
+    fechamentos = db.execute(stmt).all()
+    atendimentos = db.scalars(agenda).all()
+    resultado = apurar(fechamentos, consulta_caixa(db, filtros, desde, ate, filial.fuso_horario),
+                       atendimentos, desde.tzinfo, granularidade)
+    ids_concluidos = {a.id for a in atendimentos if a.status == 'concluido'}
+    operacionais = db.execute(select(Comanda.agendamento_id, Comanda.status,
+        func.coalesce(func.sum(case(((ItemComanda.ativo.is_(True)) & (ItemComanda.tipo == 'servico'),
+                                    ItemComanda.quantidade), else_=0)), 0))
+        .outerjoin(ItemComanda, ItemComanda.comanda_id == Comanda.id)
+        .where(Comanda.filial_id == filial.id, Comanda.agendamento_id.in_(ids_concluidos))
+        .group_by(Comanda.agendamento_id, Comanda.status)).all() if ids_concluidos else []
+    sem_comanda = len(ids_concluidos - {a for a, _, _ in operacionais})
+    inconsistentes = sem_comanda + sum(status == 'cancelada' for _, status, _ in operacionais)
+    resultado['desempenho']['servicos_realizados'] = None if inconsistentes else sum(qtd for _, _, qtd in operacionais)
+    resultado['desempenho']['atendimentos_sem_base_servicos'] = inconsistentes
     series = {linha['periodo']: linha for linha in resultado['periodos']}
     dia = inicio
     while dia <= fim:
@@ -159,6 +229,17 @@ def consultar(db, filial, inicio, fim, profissional_id, granularidade, busca, or
         series.setdefault(grupo, dict(fatia_financeira(), periodo=grupo))
         dia += timedelta(days=1)
     resultado['periodos'] = [series[grupo] for grupo in sorted(series)]
+    ids_fechados = [c.id for _, c in fechamentos]
+    snapshots = db.scalars(select(ComissaoItem).where(ComissaoItem.filial_id == filial.id,
+                                                    ComissaoItem.comanda_id.in_(ids_fechados))).all()
+    eventos_vendas = db.scalars(select(EventoComissao).join(fechamento,
+        (fechamento.comanda_id == EventoComissao.comanda_id) &
+        (fechamento.filial_id == EventoComissao.filial_id) &
+        (fechamento.chave_idempotencia == EventoComissao.chave_operacao))
+        .where(EventoComissao.filial_id == filial.id, EventoComissao.comanda_id.in_(ids_fechados),
+               EventoComissao.operacao.in_(['recebimento', 'fechamento', 'beneficio', 'ajuste_item']))
+        .order_by(EventoComissao.ordem)).all()
+    apurar_financeiro(resultado, fechamentos, snapshots, eventos_vendas, desde.tzinfo, granularidade)
     formas = dict(db.execute(select(PagamentoComanda.forma, func.sum(PagamentoComanda.valor))
         .join(Comanda, (Comanda.id == PagamentoComanda.comanda_id) & (Comanda.filial_id == PagamentoComanda.filial_id))
         .where(*filtros, PagamentoComanda.recebido_em >= desde, PagamentoComanda.recebido_em < ate)
@@ -195,7 +276,9 @@ def consultar(db, filial, inicio, fim, profissional_id, granularidade, busca, or
     ids = [pid for pid in desempenho if pid is not None]
     nomes = dict(db.execute(select(Usuario.id, Usuario.nome).where(Usuario.id.in_(ids))).all()) if ids else {}
     resultado['profissionais'] = [
-        dict(dict.fromkeys(comissoes, ZERO) | linha, id=pid, nome=nomes.get(pid, 'Sem profissional'))
+        dict(dict.fromkeys(comissoes, ZERO) | {k: v for k, v in linha.items() if k != 'valor_ticket'},
+             ticket_medio=moeda_media(linha['valor_ticket'], linha['base_ticket']),
+             id=pid, nome=nomes.get(pid, 'Sem profissional'))
         for pid, linha in desempenho.items()
     ]
     resultado['profissionais'].sort(key=lambda linha: (-linha[ordem_equipe], linha['nome'].casefold(), str(linha['id'])))
@@ -224,7 +307,7 @@ def exportar(resultado, *, filial, inicio, fim, profissional_id, granularidade, 
     linha(['Profissional', profissional_id or 'Todos', 'Agrupamento', granularidade])
     linha(['Busca de serviços', busca, 'Ordenação dos serviços', ordem])
     linha(['Ordenação do desempenho', ordem_equipe])
-    for secao in ('indicadores', 'comissoes', 'periodos', 'servicos', 'profissionais', 'dias', 'horarios'):
+    for secao in ('indicadores', 'comissoes', 'periodos', 'servicos', 'profissionais', 'dias', 'horarios', 'financeiro', 'financeiro_periodos'):
         linha([])
         linha([secao])
         dados = resultado[secao]

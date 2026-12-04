@@ -237,6 +237,14 @@ button.agenda-controle, .agenda-alertas-estoque > summary { cursor: pointer; }
 }
 .agenda-detalhes button:not(.btn-novo) { border: 1px solid var(--agenda-borda); }
 .agenda-detalhes button:not(.btn-novo):hover:not(:disabled) { background: #ffffff0a; }
+.agenda-detalhes button.btn-novo {
+  background: var(--color-primary);
+  color: #161b22;
+  border: 1px solid var(--color-primary);
+  font-weight: 700;
+}
+.agenda-detalhes button.btn-novo:hover:not(:disabled) { filter: brightness(1.1); }
+.agenda-detalhes button.btn-novo:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
 .agenda-detalhes button.agenda-detalhes-fechar { color: var(--agenda-suave); border-color: transparent; padding: 5px; }
 .agenda-detalhes button.agenda-detalhes-cancelar { color: #e9a8a7; border-color: #a45e644d; background: #a45e6412; }
 .agenda-detalhes button:disabled { opacity: .55; cursor: not-allowed; }
