@@ -14,13 +14,15 @@ const admin = { id: '20000000-0000-4000-8000-000000000001', nome: 'Admin teste',
 let origin;
 
 let consultas=0;
+const consultasFiltros=[];
+const inicioMes = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Recife' }).format(new Date()).slice(0, 8) + '01';
 const dados={
  indicadores:{bruto:'150',faturado:'120',recebido:'100',estornos:'5',recebido_liquido:'95',concluidos:5,clientes:4,cancelados:1,agendamentos:7,faltas:1,taxa_cancelamento:'14.29',taxa_falta:'14.29',ticket_medio:'24',base_ticket:5},
  a_receber_clientes:'25',comissoes_a_pagar:'12',comissoes_aguardando_cliente:'6',comandas_sem_verificacao:0,
  periodos:[{periodo:'2026-12-01',bruto:'50',faturado:'40',recebido:'40',estornos:'0',recebido_liquido:'40'},{periodo:'2026-12-02',bruto:'100',faturado:'80',recebido:'60',estornos:'5',recebido_liquido:'55'}],
  servicos:[{id:'corte',nome:'Corte',quantidade:4,faturado:'80'}],produtos:[{id:'pomada',nome:'Pomada',quantidade:2,faturado:'40'}],composicao:{servicos:'80',produtos:'40'},
  formas_pagamento:[{forma:'pix',recebido:'70'},{forma:'dinheiro',recebido:'30'}],
- profissionais:[{id:admin.id,nome:'Carlos',concluidos:5,faturado:'120',recebido_liquido:'95',gerada:'24',paga:'6'}],
+ profissionais:[{id:admin.id,nome:'Carlos',concluidos:5,faturado:'120',recebido_liquido:'95',gerada:'24',paga:'6'}, {id:'sem',nome:'Sem movimento',concluidos:0,faturado:'0',recebido_liquido:'0',gerada:'0',paga:'0'}],
  dias:{'0':2,'1':3},horarios:{'9':3,'10':2},comissoes:{gerada:'24',liberada:'18',elegivel:'10',paga:'6'}
 };
 const server=createServer((req,res)=>{
@@ -31,7 +33,10 @@ const server=createServer((req,res)=>{
  else if(u.pathname==='/usuarios/barbeiros')data=[{id:admin.id,nome:'Carlos'}];
  else if(u.pathname==='/estoque/alertas')data=[];
  else if(u.pathname==='/gerencial/historico')data={total:0,tamanho:25,itens:[]};
- else if(u.pathname==='/gerencial/resumo'){consultas++;data=dados;}
+ else if(u.pathname==='/gerencial/resumo'){
+   consultas++;consultasFiltros.push(Object.fromEntries(u.searchParams));data=dados;
+   if(u.searchParams.get('fim') < inicioMes) data={...dados,indicadores:{...dados.indicadores,faturado:'60',recebido_liquido:'0',ticket_medio:null,taxa_cancelamento:'7'}};
+ }
  else {res.statusCode=404;data={};}
  res.end(JSON.stringify(data));
 });
@@ -101,7 +106,27 @@ try {
  await viewport(1440,1000);
  await command('Page.navigate',{url:origin+'/gerencial'});
  await texto('Comiss'+String.fromCharCode(245)+'es a pagar');
- await waitFor(()=>evaluate('document.querySelectorAll(".recharts-surface").length>=5'),'graficos');
+ await waitFor(()=>evaluate('document.querySelectorAll(".recharts-surface").length>=2'),'graficos');
+ await waitFor(()=>evaluate('document.querySelectorAll(".gerencial-comparacao").length===5'),'comparacao com periodo anterior');
+ assert.ok(await evaluate('document.querySelector(".gerencial-indicadores > div:first-child .gerencial-comparacao").textContent.includes("+100%")'));
+ assert.ok(await evaluate('document.querySelector(".gerencial-indicadores > div:nth-child(2)").textContent.includes("Sem base anterior para comparar")'));
+ assert.equal(await evaluate('document.querySelector(".gerencial-indicadores > div:nth-child(7) .gerencial-comparacao")'),null);
+ assert.ok(await evaluate('document.querySelector(".gerencial-indicadores > div:nth-child(8) .gerencial-comparacao").textContent.includes("+7,3 p.p.")'));
+ assert.equal(await evaluate('[...document.querySelectorAll(".gerencial-ranking")].find(e=>e.textContent.includes("Profissionais em destaque")).textContent.includes("Sem movimento")'),false);
+ const periodos=consultasFiltros.filter(f=>f.inicio&&f.fim);
+ const atual=periodos.reduce((a,b)=>a.inicio>b.inicio?a:b);
+ const anterior=periodos.find(p=>p.fim<atual.inicio);
+ assert.ok(anterior,'consulta real do periodo anterior');
+ assert.equal(Date.parse(atual.fim)-Date.parse(atual.inicio),Date.parse(anterior.fim)-Date.parse(anterior.inicio));
+ assert.equal(Date.parse(atual.inicio)-Date.parse(anterior.fim),86400000);
+ assert.equal(atual.profissional_id,anterior.profissional_id);
+ assert.equal(atual.filial_id,anterior.filial_id);
+ assert.equal(await evaluate('document.querySelectorAll(".gerencial-horas > div").length'),24);
+ assert.equal(await evaluate('document.querySelectorAll(".gerencial-dias > div").length'),7);
+ assert.ok(await evaluate('!!document.querySelector(".gerencial-rosca-centro strong")'));
+ assert.ok(await evaluate('document.querySelectorAll(".recharts-bar").length>=2'));
+ await botao('Linhas');
+ await waitFor(()=>evaluate('!!document.querySelector(".recharts-area")'),'linhas com gradiente');
  assert.equal(await evaluate('document.querySelectorAll(".gerencial-indicadores > div").length'),8);
  assert.equal(await evaluate('[...document.querySelectorAll("main button")].filter(b=>b.textContent.includes("Exportar")).length'),1);
  assert.equal(await evaluate('document.querySelectorAll("main table").length'),0);
@@ -117,8 +142,10 @@ try {
  await botao('Hist'+String.fromCharCode(243)+'rico');
  await texto('Nenhum evento nesta p'+String.fromCharCode(225)+'gina.');
  await botao('Vis'+String.fromCharCode(227)+'o geral');
- if(process.env.GERENCIAL_SCREENSHOT){const r=await command('Page.captureScreenshot',{format:'png'});await writeFile(process.env.GERENCIAL_SCREENSHOT,Buffer.from(r.data,'base64'));}
+ if(process.env.GERENCIAL_SCREENSHOT){const m=await command('Page.getLayoutMetrics'); const r=await command('Page.captureScreenshot',{format:'png',captureBeyondViewport:true,clip:{x:0,y:0,width:1440,height:m.cssContentSize.height,scale:1}});await writeFile(process.env.GERENCIAL_SCREENSHOT,Buffer.from(r.data,'base64'));}
  await viewport(390,844);
  await waitFor(()=>evaluate('document.documentElement.scrollWidth<=innerWidth'),'layout mobile');
+ await botao('Personalizado');
+ assert.ok(await evaluate('document.querySelector(".gerencial-periodo-seletor").open'));
  console.log('PASS: 8 cards, graficos Recharts, abas, filtros, exportacao unica e responsividade.');
 } finally {ws?.close();chrome?.kill();vite?.kill();server.closeAllConnections();await new Promise(r=>server.close(r));await rm(profile,{recursive:true,force:true,maxRetries:10,retryDelay:150});}

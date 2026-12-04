@@ -22,6 +22,16 @@ As referências históricas permanecem identificadores dos eventos originais. O 
 
 Nenhum indicador de despesas, margem ou lucro é calculado.
 
+## Refinamento da visão geral
+
+A comparação consulta o mesmo endpoint para o intervalo imediatamente anterior, com a mesma quantidade de dias e os mesmos filtros de filial e profissional. São comparados faturamento, recebido líquido, atendimentos concluídos, clientes distintos, ticket médio e taxa de cancelamento. A taxa usa diferença em pontos percentuais. Uma base anterior nula não gera comparação; uma base zero não gera percentual de variação. Falhas na consulta comparativa não apagam o dashboard e não produzem valores simulados.
+
+Saldos a receber e comissões a pagar não têm comparação: o contrato retorna posições atuais por origem, sem snapshots históricos. Comparar dois conjuntos de origens diferentes não provaria a evolução histórica desses saldos.
+
+Na investigação somente leitura da base local, a comanda sem verificação no intervalo de 01/12/2026 a 03/12/2026 pertence a uma reserva do portal, está pendente, possui itens e não possui pagamentos registrados. A conferência explícita de `habilitacao_financeira.conferir` está disponível. A ausência do controle é uma proteção existente: não comprova dívida nem pagamento. O dashboard não deve criar o controle automaticamente. Nenhum registro foi habilitado, conciliado ou modificado nesta investigação.
+
+O movimento por dia e horário usa exclusivamente atendimentos concluídos da consulta completa, incluindo contagens zero. O destaque de maior volume é descritivo, sem projeções, e só aparece com pelo menos três atendimentos e um único agrupamento de maior contagem. O ranking de produtos é exibido quando há produtos faturados; os rankings resumidos não alteram a coleção completa da aba Desempenho.
+
 ## Verificação
 
 O teste `frontend/tests/gerencial.browser.mjs` utiliza uma API simulada exclusivamente no navegador de teste e verifica os oito indicadores, os gráficos, a exportação única, a preservação de consultas ao alternar abas e o layout móvel. Pode ser executado com `node tests/gerencial.browser.mjs`; `GERENCIAL_ORIGIN` permite verificar a interface servida na porta de homologação.

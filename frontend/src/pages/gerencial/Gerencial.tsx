@@ -9,6 +9,7 @@ import { Icone } from '../../components/Icone';
 import '../unidade/ListagemClientes.css';
 import '../../components/ListagemPainel.css';
 import { Barras, Composicao, Evolucao } from './Evolucao';
+import { Movimento, Pagamentos, Ranking } from './ResumoVisual';
 import './Gerencial.css';
 
 type Valores = { bruto: string; faturado: string; recebido: string; estornos: string; recebido_liquido: string };
@@ -47,6 +48,8 @@ export function Gerencial() {
   });
   const [form, setForm] = useState(filtros);
   const [resumo, setResumo] = useState<Resumo | null>(null);
+  const [anterior, setAnterior] = useState<Resumo['indicadores'] | null>(null);
+  const [erroComparacao, setErroComparacao] = useState(false);
   const [carregando, setCarregando] = useState(true);
   const [periodoDados, setPeriodoDados] = useState('');
   const [equipe, setEquipe] = useState<Profissional[]>([]);
@@ -89,6 +92,21 @@ export function Gerencial() {
       .finally(() => { if (!controller.signal.aborted) setCarregando(false); });
     return () => controller.abort();
   }, [filialId, filtros, tentativa]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setAnterior(null); setErroComparacao(false);
+    const de = new Date(inicio + 'T12:00:00Z');
+    const dias = (new Date(fim + 'T12:00:00Z').getTime() - de.getTime()) / 86400000 + 1;
+    if (!Number.isFinite(dias) || dias < 1 || dias > 366) return;
+    const ate = new Date(de.getTime() - 86400000).toISOString().slice(0, 10);
+    const desde = new Date(de.getTime() - dias * 86400000).toISOString().slice(0, 10);
+    api.get<Resumo>('/gerencial/resumo', { params: { inicio: desde, fim: ate, filial_id: filialId,
+      profissional_id: filtros.profissional_id || undefined }, signal: controller.signal })
+      .then(({ data }) => { if (!controller.signal.aborted) setAnterior(data.indicadores); })
+      .catch(() => { if (!controller.signal.aborted) setErroComparacao(true); });
+    return () => controller.abort();
+  }, [filialId, inicio, fim, filtros.profissional_id, tentativa]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -144,6 +162,27 @@ export function Gerencial() {
   const graficoServicos = <Barras titulo="Serviços com maior faturamento" moeda dados={ranking.slice(0, 6).map(p => ({ nome: p.nome, valor: Number(p.faturado) }))} />;
   const paginasServicos = Math.max(1, Math.ceil((resumo?.servicos.length ?? 0) / 10));
   const paginaAtual = Math.min(paginaServicos, paginasServicos);
+  const iconesIndicadores = ['receipt_long', 'payments', 'schedule', 'group', 'task_alt', 'person', 'credit_card', 'event_busy'];
+  const complementos = ['Após descontos e cortesias', 'Recebimentos menos estornos',
+    resumo?.a_receber_clientes == null ? (resumo?.comandas_sem_verificacao ? `${resumo.comandas_sem_verificacao} comanda(s) aguardam verificação` : 'Agregação indisponível nesta consulta') : 'Saldo atual por origem no período',
+    'Liberadas e ainda não repassadas', 'Pela data do atendimento', 'Clientes distintos no período', 'Por atendimento faturado', 'Sobre os agendamentos do período'];
+  function comparacao(indice: number) {
+    const campos = ['faturado', 'recebido_liquido', null, null, 'concluidos', 'clientes', 'ticket_medio', 'taxa_cancelamento'] as const;
+    const campo = campos[indice];
+    if (!campo || carregando || erro) return null;
+    if (erroComparacao) return <small className="gerencial-comparacao">Comparação indisponível</small>;
+    if (!anterior || !valores || anterior[campo] === null || valores[campo] === null) return null;
+    const base = Number(anterior[campo]), atual = Number(valores[campo]);
+    if (!base && indice !== 7) return <small className="gerencial-comparacao">Sem base anterior para comparar</small>;
+    const variacao = indice === 7 ? atual - base : (atual - base) / Math.abs(base) * 100;
+    return <small className={`gerencial-comparacao ${variacao === 0 ? '' : (indice === 7 ? variacao < 0 : variacao > 0) ? 'positiva' : 'negativa'}`} title="Comparação com o período imediatamente anterior, de mesma duração, com a mesma filial e profissional. Taxa de cancelamento em pontos percentuais.">
+      {variacao > 0 ? '+' : ''}{variacao.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}{indice === 7 ? ' p.p.' : '%'} <span>vs. período anterior</span>
+    </small>;
+  }
+  function agrupar(valor: string) {
+    setFiltros(f => ({ ...f, granularidade: valor }));
+    setForm(f => ({ ...f, granularidade: valor }));
+  }
 
   function aplicar() {
     if (inicio !== form.inicio || fim !== form.fim) setPagina(1);
@@ -152,7 +191,7 @@ export function Gerencial() {
     setErroExportacao('');
   }
   function atalho(nome: string) {
-    if (nome === 'Personalizado') { document.querySelector<HTMLInputElement>('.gerencial-filtros input')?.focus(); return; }
+    if (nome === 'Personalizado') { const seletor = document.querySelector<HTMLDetailsElement>('.gerencial-periodo-seletor'); if (seletor) seletor.open = true; document.querySelector<HTMLInputElement>('.gerencial-filtros input')?.focus(); return; }
     const hoje = diaLocal(), data = new Date(hoje + 'T12:00:00Z');
     let inicio = hoje, fim = hoje;
     if (nome === 'Últimos 7 dias') { data.setUTCDate(data.getUTCDate() - 6); inicio = data.toISOString().slice(0, 10); }
@@ -171,16 +210,17 @@ export function Gerencial() {
         <button disabled={exportando || !resumo} onClick={() => void exportar()}>{exportando ? 'Exportando…' : 'Exportar relatório'}</button>
       </div>
     </header>
-    <form className="gerencial-painel gerencial-filtros" onSubmit={e => { e.preventDefault(); aplicar(); }}>
+    <form className="gerencial-painel gerencial-filtros gerencial-filtros-globais" onSubmit={e => { e.preventDefault(); aplicar(); document.querySelector<HTMLDetailsElement>('.gerencial-periodo-seletor')?.removeAttribute('open'); }}>
+      <details className="gerencial-periodo-seletor"><summary><Icone nome="calendar_today" /><strong>{periodoTexto}</strong><Icone nome="expand_more" /></summary><div className="gerencial-periodo-campos">
       <label>Data inicial<input type="date" required value={form.inicio} onChange={e => setForm({ ...form, inicio: e.target.value })} /></label>
       <label>Data final<input type="date" required min={form.inicio} value={form.fim} onChange={e => setForm({ ...form, fim: e.target.value })} /></label>
+      </div></details>
       <label>Profissional<select value={form.profissional_id} onChange={e => setForm({ ...form, profissional_id: e.target.value })}>
         <option value="">Todos</option>{equipe.map(p => <option key={p.id} value={p.id}>{p.nome}</option>)}
       </select></label>
       <button type="submit">Aplicar filtros</button>
       <div className="gerencial-atalhos">{['Hoje', 'Últimos 7 dias', 'Este mês', 'Mês anterior', 'Personalizado'].map(nome =>
         <button type="button" key={nome} onClick={() => atalho(nome)}>{nome}</button>)}</div>
-      <strong className="gerencial-periodo">{periodoTexto}</strong>
     </form>
     <div className="gerencial-abas" role="group" aria-label="Seções gerenciais">
       {['Visão geral', 'Financeiro', 'Desempenho', 'Histórico'].map(nome =>
@@ -193,12 +233,15 @@ export function Gerencial() {
     {!resumo && !erro && <div className="gerencial-skeleton" role="status" aria-label="Carregando relatório">{Array.from({ length: 8 }, (_, i) => <span key={i} />)}</div>}
     {resumo && valores && <>
       {aba === 'Visão geral' && <>
-        <dl className="gerencial-indicadores">{indicadores?.map(([nome, valor, explicacao]) =>
-          <div key={nome}><dt title={explicacao}>{nome}<span tabIndex={0} title={explicacao} aria-label={explicacao}> ⓘ</span></dt><dd>{valor}</dd></div>)}</dl>
-        {!!resumo.comandas_sem_verificacao && <p>Saldo a receber indisponível porque existem {resumo.comandas_sem_verificacao} comandas sem verificação financeira na seleção.</p>}
-        <Evolucao valores={resumo.periodos} />
-        <div className="gerencial-graficos"><Composicao valores={resumo.composicao} />{formas}{graficoServicos}
-          <Barras titulo="Atendimentos por profissional" dados={resumo.profissionais.slice(0, 6).map(p => ({ nome: p.nome, valor: p.concluidos }))} /></div>
+        <dl className="gerencial-indicadores gerencial-indicadores-resumo">{indicadores?.map(([nome, valor, explicacao], i) =>
+          <div key={nome} className={i < 2 ? 'gerencial-indicador-destaque' : ''}><dt><span className="gerencial-indicador-icone"><Icone nome={iconesIndicadores[i]} /></span><span>{nome}</span><span className="gerencial-ajuda" tabIndex={0} title={explicacao} aria-label={explicacao}><Icone nome="info" /></span></dt><dd className={valor === 'Indisponível' || valor === '—' ? 'gerencial-indisponivel' : ''}>{valor === 'Indisponível' ? 'A verificar' : valor}</dd><small>{complementos[i]}</small>{comparacao(i)}</div>)}</dl>
+        <Evolucao valores={resumo.periodos} total={valores.faturado} agrupamento={filtros.granularidade} aoAgrupar={agrupar} />
+        <div className="gerencial-graficos"><Composicao valores={resumo.composicao} /><Pagamentos formas={resumo.formas_pagamento} />
+          <Ranking titulo="Serviços com maior faturamento" aoVer={() => setAba('Desempenho')} itens={ranking.filter(p => Number(p.faturado) > 0).slice(0, 5).map(p => ({ ...p, valor: p.faturado }))} />
+          <Ranking titulo="Profissionais em destaque" aoVer={() => setAba('Desempenho')} itens={[...resumo.profissionais].filter(p => p.concluidos > 0 || Number(p.faturado) > 0).sort((a,b) => Number(b.faturado) - Number(a.faturado) || b.concluidos - a.concluidos).slice(0, 5).map(p => ({ id: p.id ?? 'sem', nome: p.nome, quantidade: p.concluidos, valor: p.faturado }))} />
+        </div>
+        <Movimento dias={resumo.dias} horarios={resumo.horarios} aoVer={() => setAba('Desempenho')} />
+        {!!resumo.produtos?.length && <Ranking titulo="Produtos mais vendidos" porQuantidade aoVer={() => setAba('Desempenho')} itens={[...resumo.produtos].filter(p => p.quantidade > 0).sort((a,b) => b.quantidade - a.quantidade).slice(0, 3).map(p => ({ ...p, valor: p.faturado }))} />}
       </>}
       {aba === 'Financeiro' && <>
         <div className="gerencial-painel gerencial-filtros"><label>Agrupamento<select value={filtros.granularidade}
