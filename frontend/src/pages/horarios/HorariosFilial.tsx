@@ -11,6 +11,7 @@ import '../unidade/ListagemClientes.css';
 import './horarios.css';
 import { Icone } from '../../components/Icone';
 import { AlertasEstoque } from '../../components/AlertasEstoque';
+import { EVENTO_TROCA_FILIAL } from '../../services/filialAtiva';
 
 export function HorariosFilial() {
   const { filialId, filiais } = useFilial();
@@ -112,15 +113,16 @@ function EditorHorarios({ filialId }: { filialId: string }) {
       }
     };
     const trocar = (event: Event) => {
-      if (!(event.target instanceof Element) || !event.target.matches('select[aria-label="Filial ativa"]')) return;
-      if (!window.confirm('Há alterações não salvas. Trocar de filial?')) {
-        event.stopPropagation(); (event.target as HTMLSelectElement).value = filialId;
+      if (event.defaultPrevented) return;
+      const atualizando = (event as CustomEvent).detail?.motivo === 'atualizacao';
+      if (!window.confirm(atualizando ? 'Há alterações não salvas. Atualizar as unidades?' : 'Há alterações não salvas. Trocar de filial?')) {
+        event.preventDefault();
       }
     };
     window.addEventListener('beforeunload', sair);
     document.addEventListener('click', navegar, true);
-    document.addEventListener('change', trocar, true);
-    return () => { window.removeEventListener('beforeunload', sair); document.removeEventListener('click', navegar, true); document.removeEventListener('change', trocar, true); };
+    window.addEventListener(EVENTO_TROCA_FILIAL, trocar);
+    return () => { window.removeEventListener('beforeunload', sair); document.removeEventListener('click', navegar, true); window.removeEventListener(EVENTO_TROCA_FILIAL, trocar); };
   }, [pendente, salvando, filialId]);
 
   function alterar(dia: DiaHorario) {

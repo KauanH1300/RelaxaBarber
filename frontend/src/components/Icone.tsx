@@ -48,6 +48,8 @@ const caminhos: Record<string, string> = {
   copy: 'M8 8h12v12H8z M16 8V4H4v12h4',
   add: 'M12 5v14 M5 12h14',
   logout: 'M9 4H4v16h5 M9 12h12 M16 7l5 5-5 5',
+  devices: 'M14 17H3V4h18v4 M6 21h5 M8 17v4 M16 10h6v11h-6z M18 18h2',
+  block: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18 M6 6l12 12',
 };
 export function Icone({ nome }: { nome: string }) {
   return <svg className="icone" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d={caminhos[nome] ?? caminhos.info} /></svg>;
