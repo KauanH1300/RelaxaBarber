@@ -12,7 +12,7 @@ from sqlalchemy.orm import selectinload
 
 from app.models import Agendamento, Comanda, PerfilEnum, Usuario
 from app.models.comissao import EventoComissao
-from app.models.financeiro import EstornoPagamento, FechamentoFinanceiroComanda, PagamentoComanda
+from app.models.financeiro import ControleFinanceiroComanda, EstornoPagamento, FechamentoFinanceiroComanda, PagamentoComanda
 from app.services import filiais, repasses
 from app.services.comissoes_calculo import ratear
 from app.services.errors import FilialObrigatoria, SemPermissao
@@ -65,6 +65,8 @@ def apurar(fechamentos, caixa, agenda, fuso, granularidade):
     series = defaultdict(fatia_financeira)
     profissionais = defaultdict(lambda: dict(fatia_financeira(), concluidos=0))
     ranking = {}
+    produtos = {}
+    composicao = dict(servicos=ZERO, produtos=ZERO)
     valor_ticket = ZERO
     base_ticket = 0
     for fechamento, comanda in fechamentos:
@@ -87,10 +89,10 @@ def apurar(fechamentos, caixa, agenda, fuso, granularidade):
         bases = {item.id: subtotal_item(item) for item in ativos}
         abatimentos = ratear(calculo['desconto_geral'], bases)
         for item in ativos:
-            if item.tipo != 'servico':
-                continue
-            chave = item.servico_id or item.descricao
-            linha = ranking.setdefault(chave, dict(id=str(chave), nome=item.descricao, quantidade=0, faturado=ZERO))
+            destino = ranking if item.tipo == 'servico' else produtos
+            composicao['servicos' if item.tipo == 'servico' else 'produtos'] += bases[item.id] - abatimentos[item.id]
+            chave = getattr(item, 'servico_id', None) or getattr(item, 'produto_id', None) or item.descricao
+            linha = destino.setdefault(chave, dict(id=str(chave), nome=item.descricao, quantidade=0, faturado=ZERO))
             linha['quantidade'] += item.quantidade
             linha['faturado'] += bases[item.id] - abatimentos[item.id]
 
@@ -114,6 +116,8 @@ def apurar(fechamentos, caixa, agenda, fuso, granularidade):
         'dias': dict(sorted(Counter(a.data.weekday() for a in concluidos).items())),
         'horarios': dict(sorted(Counter(a.hora_inicio.hour for a in concluidos).items())),
         'servicos': list(ranking.values()),
+        'produtos': list(produtos.values()),
+        'composicao': composicao,
         'profissionais': profissionais,
     }
 
@@ -148,9 +152,43 @@ def consultar(db, filial, inicio, fim, profissional_id, granularidade, busca, or
             .order_by(fechamento.registrado_em, Comanda.id))
     resultado = apurar(db.execute(stmt).all(), consulta_caixa(db, filtros, desde, ate, filial.fuso_horario),
                        db.scalars(agenda).all(), desde.tzinfo, granularidade)
+    series = {linha['periodo']: linha for linha in resultado['periodos']}
+    dia = inicio
+    while dia <= fim:
+        grupo = periodo(dia, granularidade)
+        series.setdefault(grupo, dict(fatia_financeira(), periodo=grupo))
+        dia += timedelta(days=1)
+    resultado['periodos'] = [series[grupo] for grupo in sorted(series)]
+    formas = dict(db.execute(select(PagamentoComanda.forma, func.sum(PagamentoComanda.valor))
+        .join(Comanda, (Comanda.id == PagamentoComanda.comanda_id) & (Comanda.filial_id == PagamentoComanda.filial_id))
+        .where(*filtros, PagamentoComanda.recebido_em >= desde, PagamentoComanda.recebido_em < ate)
+        .group_by(PagamentoComanda.forma)).all())
+    resultado['formas_pagamento'] = [{'forma': forma, 'recebido': valor} for forma, valor in formas.items()]
+    origem = func.coalesce(Agendamento.data, func.date(func.timezone(filial.fuso_horario, Comanda.data_abertura)))
+    pendentes = db.scalars(select(Comanda).outerjoin(Agendamento, Agendamento.id == Comanda.agendamento_id)
+        .where(*filtros, origem.between(inicio, fim), Comanda.status != 'cancelada')
+        .options(selectinload(Comanda.itens))).all()
+    ids = [c.id for c in pendentes]
+    verificados = set(db.scalars(select(ControleFinanceiroComanda.comanda_id)
+                                .where(ControleFinanceiroComanda.comanda_id.in_(ids))))
+    def somas(modelo):
+        return dict(db.execute(select(modelo.comanda_id, func.sum(modelo.valor))
+            .where(modelo.comanda_id.in_(ids), modelo.filial_id == filial.id)
+            .group_by(modelo.comanda_id)).all())
+    recebidos, devolvidos = somas(PagamentoComanda), somas(EstornoPagamento)
+    saldo_clientes = ZERO
+    for comanda in pendentes:
+        if comanda.id not in verificados:
+            continue
+        total = resumo_totais(comanda.itens, comanda.desconto_tipo, comanda.desconto_valor)['total']
+        saldo_clientes += max(ZERO, total - recebidos.get(comanda.id, ZERO) + devolvidos.get(comanda.id, ZERO))
+    resultado['a_receber_clientes'] = saldo_clientes if len(verificados) == len(ids) else None
+    resultado['comandas_sem_verificacao'] = len(ids) - len(verificados)
     comissoes = dict(gerada=ZERO, liberada=ZERO, elegivel=ZERO, paga=ZERO)
+    a_pagar = ZERO
     for profissional in db.scalars(eventos):
-        resumo = repasses.resumo_por_origem(db, filial.id, profissional, inicio, fim)
+        resumo, saldo = repasses.resumo_dashboard(db, filial.id, profissional, inicio, fim)
+        a_pagar += saldo
         acumular(comissoes, resumo)
         resultado['profissionais'][profissional].update(resumo)
     desempenho = resultado['profissionais']
@@ -162,6 +200,8 @@ def consultar(db, filial, inicio, fim, profissional_id, granularidade, busca, or
     ]
     resultado['profissionais'].sort(key=lambda linha: (-linha[ordem_equipe], linha['nome'].casefold(), str(linha['id'])))
     resultado['comissoes'] = comissoes
+    resultado['comissoes_a_pagar'] = a_pagar
+    resultado['comissoes_aguardando_cliente'] = comissoes['gerada'] - comissoes['liberada']
     resultado['servicos'] = sorted(
         (linha for linha in resultado['servicos'] if busca.strip().casefold() in linha['nome'].casefold()),
         key=lambda linha: (-linha[ordem], linha['nome'].casefold(), linha['id']),

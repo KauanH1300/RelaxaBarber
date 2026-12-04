@@ -124,8 +124,11 @@ function Shell({ usuario, sair, saindo, erroSaida, confirmar, confirmado }: { us
   const paginaAgenda = location.pathname === '/agendamentos';
   const paginaComandas = location.pathname === '/comandas';
   const paginaClientes = location.pathname === '/clientes';
-  const paginaExpediente = location.pathname === '/expediente';
+  const paginaEstoque = /^\/estoque(?:\/[^/]+\/editar)?\/?$/.test(location.pathname);
   const paginaFuncionarios = location.pathname === '/funcionarios';
+  const paginaExpediente = location.pathname === '/expediente';
+  const paginaRepasses = ['/repasses', '/gerencial'].includes(location.pathname);
+  const paginaServicos = /^\/servicos(?:\/novo|\/[^/]+\/editar(?:\/insumos)?)?$/.test(location.pathname);
   const novoAgendamento = location.pathname === '/agendamentos/novo' || /^\/agendamentos\/[^/]+\/reagendar$/.test(location.pathname);
   return (
     <div className={`app-shell min-h-screen bg-surface${paginaAgenda ? ' app-shell-agenda' : novoAgendamento ? ' app-shell-agenda app-shell-agenda-formulario' : ''}`}>
@@ -204,13 +207,16 @@ function Shell({ usuario, sair, saindo, erroSaida, confirmar, confirmado }: { us
           E-mail pendente. <button type="button" className="underline" onClick={confirmar}>Confirmar e-mail</button>
         </p>}
         {confirmado && <p role="status" className="mb-4 text-sm">E-mail confirmado com sucesso.</p>}
-        {contexto.erro && <p role="alert">{contexto.erro}</p>}
-        {!paginaAgenda && !paginaComandas && !paginaClientes && !paginaFuncionarios && !paginaExpediente && !novoAgendamento && !contexto.carregando && contexto.filialId && ['admin', 'recepcao'].includes(usuario.perfil) &&
+        {contexto.erro && <div className="mb-4 text-sm">
+          <p role="alert">{contexto.erro}</p>
+          <button type="button" className="underline" disabled={contexto.carregando} onClick={contexto.recarregar}>Tentar validar filiais novamente</button>
+        </div>}
+        {!paginaAgenda && !paginaComandas && !paginaClientes && !paginaFuncionarios && !paginaServicos && !paginaRepasses && !paginaEstoque && !paginaExpediente && !novoAgendamento && !contexto.carregando && contexto.filialId && ['admin', 'recepcao'].includes(usuario.perfil) &&
           <AlertasEstoque key={`${contexto.filialId}:${contexto.versao}`} filialId={contexto.filialId} />}
         {location.pathname === '/perfil' ? <Outlet context={{ usuario }} />
           : contexto.carregando ? <p role="status">Validando unidade...</p>
           : contexto.filialId ? <>
-            {!paginaAgenda && !paginaComandas && !paginaClientes && !paginaFuncionarios && !paginaExpediente && !novoAgendamento && <p>Unidade: {contexto.filiais.find((f) => f.id === contexto.filialId)?.nome}</p>}
+            {!paginaAgenda && !paginaComandas && !paginaClientes && !paginaFuncionarios && !paginaServicos && !paginaRepasses && !paginaEstoque && !paginaExpediente && !novoAgendamento && <p>Unidade: {contexto.filiais.find((f) => f.id === contexto.filialId)?.nome}</p>}
             <Outlet key={`${contexto.filialId}:${contexto.versao}`} context={{ usuario }} />
           </> : <section>
             <p>{contexto.filiais.length ? 'Selecione uma filial no menu do perfil.' : 'Você não possui acesso a uma unidade ativa.'}</p>

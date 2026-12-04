@@ -2,6 +2,7 @@
 import asyncio
 import importlib
 import json
+from datetime import datetime, timezone
 from decimal import Decimal
 from types import SimpleNamespace
 from uuid import uuid4
@@ -60,7 +61,13 @@ async def requisicao(app, caminho, metodo='GET', dados=None, token=None):
         mensagens.append(message)
     headers = [(b'content-type', b'application/json')]
     if token:
-        headers.append((b'authorization', f'Bearer {token}'.encode()))
+        from app.core.ambiente import origens_permitidas
+        from app.core.cookies_equipe import COOKIE, assinar
+        headers.extend([
+            (b'cookie', f'{COOKIE}={token}'.encode()),
+            (b'x-equipe-csrf', assinar(token).encode()),
+            (b'origin', sorted(origens_permitidas())[0].encode()),
+        ])
     await asyncio.wait_for(app({
         'type': 'http', 'asgi': {'version': '3.0'}, 'http_version': '1.1',
         'scheme': 'http', 'method': metodo, 'path': caminho, 'raw_path': caminho.encode(),
@@ -86,7 +93,8 @@ def http_catalogo(memory_session, models, monkeypatch):
     db = memory_session
     tokens = {None: None}
     for perfil in ['admin', 'recepcao', 'barbeiro', 'barbeiro_chefe']:
-        user = models.Usuario(nome=perfil, email=f'{perfil}@example.com', senha_hash='ficticio', perfil=perfil)
+        user = models.Usuario(nome=perfil, email=f'{perfil}@example.com', senha_hash='ficticio', perfil=perfil,
+                              email_confirmado_em=datetime.now(timezone.utc))
         db.add(user)
         db.flush()
         tokens[perfil] = criar_token(user.id)
@@ -167,6 +175,22 @@ def test_crud_admin_e_atualizacao_parcial(http_catalogo):
     assert s.chamar(path, 'DELETE', perfil='admin')[0] == 204
     assert s.chamar(path)[0] == 404
     assert s.chamar(path, perfil='admin')[1]['ativo'] is False
+
+
+@pytest.mark.parametrize('perfil', [None, 'admin', 'recepcao', 'barbeiro', 'barbeiro_chefe'])
+def test_listagem_administrativa_completa(http_catalogo, perfil):
+    s = http_catalogo
+    status, dados = s.chamar('/servicos/administracao', perfil=perfil)
+    if perfil != 'admin':
+        assert status == (401 if perfil is None else 403)
+        return
+    assert status == 200
+    assert {item['id']: (item['ativo'], item['comissao_padrao']) for item in dados} == {
+        str(s.ativo): (True, 0),
+        str(s.inativo): (False, 0),
+    }
+    assert s.chamar(f'/servicos/{s.inativo}', 'PUT', {'ativo': True}, 'admin')[0] == 200
+    assert {item['id'] for item in s.chamar('/servicos/')[1]} == {str(s.ativo), str(s.inativo)}
 
 
 def test_token_invalido_nao_recebe_dados(http_catalogo):

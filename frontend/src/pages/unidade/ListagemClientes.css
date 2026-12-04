@@ -36,7 +36,16 @@
   background: #24282d;
   font-size: 12px;
 }
-.clientes-topo-acoes .agenda-alertas-estoque > summary [role='status'] { padding-block: 0; }
+.clientes-topo-acoes .agenda-alertas-estoque > summary [role='status'] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 19px;
+  min-height: 18px;
+  padding: 0 5px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
 .clientes-topo-acoes .agenda-alertas-painel { width: min(280px, 80vw); }
 .clientes-painel {
   min-width: 0;

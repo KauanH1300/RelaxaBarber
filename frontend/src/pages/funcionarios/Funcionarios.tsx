@@ -19,6 +19,7 @@ import { ComissoesFuncionario } from './ComissoesFuncionario';
 import { useConferencia } from '../../services/useConferencia';
 import { Icone } from '../../components/Icone';
 import { AlertasEstoque } from '../../components/AlertasEstoque';
+import { PaginacaoListagem } from '../../components/PaginacaoListagem';
 import { iniciaisAgenda } from '../../services/agenda';
 import { SeletorOpcoes } from '../portal/SeletoresReagendamento';
 import '../unidade/ListagemClientes.css';
@@ -533,16 +534,12 @@ function GestaoFuncionarios() {
     </tbody></table></div>
     {!ocupado && !erro && !filtrados.length && <div className="clientes-estado"><Icone nome="group" /><strong>{filtrando ? 'Nenhum funcionário encontrado' : 'Nenhum funcionário cadastrado'}</strong><p>{filtrando ? 'Revise a pesquisa ou os filtros selecionados.' : 'Use Novo funcionário para cadastrar a equipe.'}</p></div>}
     {erro && <div className="clientes-estado"><button disabled={ocupado} onClick={atualizarLista}><Icone nome="refresh" />Tentar novamente</button></div>}
-    <footer className="clientes-rodape funcionario-paginacao">
+    <footer className="clientes-rodape listagem-paginacao">
       <span role="status">{ocupado ? 'Atualizando funcionários…' : erro ? 'Listagem indisponível' : filtrados.length
         ? `Mostrando ${inicio + 1}–${inicio + visiveis.length} de ${filtrados.length} ${filtrados.length === 1 ? 'funcionário' : 'funcionários'}`
         : '0 funcionários encontrados'}</span>
-      {!erro && totalPaginas > 1 && <nav aria-label="Paginação de funcionários">
-        <button type="button" aria-label="Página anterior" disabled={paginaAtual === 1} onClick={() => setPagina(paginaAtual - 1)}><Icone nome="chevron_left" /></button>
-        {Array.from({ length: totalPaginas }, (_, i) => i + 1).map(numero =>
-          <button type="button" key={numero} aria-label={`Página ${numero}`} aria-current={numero === paginaAtual ? 'page' : undefined} onClick={() => setPagina(numero)}>{numero}</button>)}
-        <button type="button" aria-label="Próxima página" disabled={paginaAtual === totalPaginas} onClick={() => setPagina(paginaAtual + 1)}><Icone nome="chevron_right" /></button>
-      </nav>}
+      {!erro && totalPaginas > 1 && <PaginacaoListagem rotulo="Paginação de funcionários"
+        pagina={paginaAtual} total={totalPaginas} mudar={setPagina} />}
     </footer></div>
   </section>;
 }

@@ -24,8 +24,13 @@ export function FilialProvider({ usuarioId, token, children }: { usuarioId: stri
 
   useEffect(() => {
     let ativo = true;
+    let requisicao: AbortController | undefined;
     mudarContexto(token, null);
     async function atualizar(invalidar = false) {
+      if (requisicao && !invalidar) return;
+      requisicao?.abort();
+      const atual = new AbortController();
+      requisicao = atual;
       const tentativa = ++sequencia.current;
       if (invalidar) {
         setFiliais([]);
@@ -35,7 +40,7 @@ export function FilialProvider({ usuarioId, token, children }: { usuarioId: stri
         setCarregando(true);
       }
       try {
-        const { data } = await api.get<Filial[]>('/filiais');
+        const { data } = await api.get<Filial[]>('/filiais', { signal: atual.signal });
         if (!ativo || tentativa !== sequencia.current || obterToken() !== token) return;
         const id = filialRestauravel(data, selecionada.current ?? lerPreferencia(usuarioId));
         setFiliais(data);
@@ -46,6 +51,7 @@ export function FilialProvider({ usuarioId, token, children }: { usuarioId: stri
         if (!ativo || tentativa !== sequencia.current || obterToken() !== token) return;
         setErro(mensagemErro(falha, 'Não foi possível validar as filiais'));
       } finally {
+        if (requisicao === atual) requisicao = undefined;
         if (ativo && tentativa === sequencia.current) setCarregando(false);
       }
     }
@@ -57,6 +63,7 @@ export function FilialProvider({ usuarioId, token, children }: { usuarioId: stri
     void atualizar();
     return () => {
       ativo = false;
+      requisicao?.abort();
       window.clearInterval(timer);
       window.removeEventListener(EVENTO_ACESSO_FILIAIS, revalidar);
       window.removeEventListener('focus', foco);

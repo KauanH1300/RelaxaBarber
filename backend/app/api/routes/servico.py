@@ -1,13 +1,13 @@
 import uuid
 from typing import Annotated
-from fastapi import APIRouter, Body, Depends, Header, HTTPException, Response, status
-from fastapi.security import OAuth2PasswordBearer
+from fastapi import APIRouter, Body, Depends, Header, HTTPException, Request, Response, status
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session, selectinload
 
+from app.core.cookies_equipe import COOKIE
 from app.models.usuario import Usuario
-from app.api.deps import get_db, exigir_perfil, get_current_user
+from app.api.deps import get_db, exigir_perfil, get_current_user, get_session_user
 from app.models.usuario import PerfilEnum
 from app.models.servico import CategoriaServico, Servico
 from app.schemas.servico import (
@@ -24,15 +24,14 @@ from app.services.errors import FilialObrigatoria, HorarioAgendamentoInvalido, R
 router = APIRouter(prefix="/servicos", tags=["Serviços"])
 
 
-oauth2_opcional = OAuth2PasswordBearer(tokenUrl="/auth/login", auto_error=False)
-
-
 def usuario_catalogo(
-    token: str | None = Depends(oauth2_opcional),
+    request: Request,
     db: Session = Depends(get_db),
 ) -> Usuario | None:
-    # Credenciais fornecidas devem ser validadas; ausência mantém catálogo público.
-    return get_current_user(token, db) if token is not None else None
+    token = request.cookies.get(COOKIE)
+    if not token:
+        return None
+    return get_current_user(get_session_user(token, db))
 
 
 def resposta_servico(servico: Servico, usuario: Usuario | None):
@@ -42,12 +41,27 @@ def resposta_servico(servico: Servico, usuario: Usuario | None):
 
 @router.get("/", response_model=list[ServicoOut | ServicoCatalogoOut])
 def listar_servicos(
+    response: Response,
     db: Session = Depends(get_db),
     usuario: Usuario | None = Depends(usuario_catalogo),
 ):
     """Catálogo ativo público; apenas administrador recebe comissão e datas."""
+    response.headers["Vary"] = "Cookie"
+    if usuario and usuario.perfil == PerfilEnum.ADMIN:
+        response.headers["Cache-Control"] = "private, no-store"
     return [resposta_servico(servico, usuario)
             for servico in db.query(Servico).options(selectinload(Servico.categorias)).filter(Servico.ativo == True).all()]
+
+
+@router.get("/administracao", response_model=list[ServicoOut])
+def listar_servicos_administrativos(
+    response: Response,
+    db: Session = Depends(get_db),
+    _: Usuario = Depends(exigir_perfil(PerfilEnum.ADMIN)),
+):
+    response.headers["Cache-Control"] = "private, no-store"
+    consulta = select(Servico).options(selectinload(Servico.categorias)).order_by(Servico.nome, Servico.id)
+    return db.scalars(consulta).all()
 
 
 @router.get("/categorias", response_model=list[CategoriaServicoOut])
@@ -85,6 +99,7 @@ def selecionar_categorias(db: Session, ids: list[uuid.UUID]) -> list[CategoriaSe
 @router.get("/{servico_id}", response_model=ServicoOut | ServicoCatalogoOut)
 def consultar_servico(
     servico_id: uuid.UUID,
+    response: Response,
     db: Session = Depends(get_db),
     usuario: Usuario | None = Depends(usuario_catalogo),
 ):
@@ -95,6 +110,9 @@ def consultar_servico(
     servico = consulta.first()
     if not servico:
         raise HTTPException(status_code=404, detail="Serviço não encontrado")
+    response.headers["Vary"] = "Cookie"
+    if usuario and usuario.perfil == PerfilEnum.ADMIN:
+        response.headers["Cache-Control"] = "private, no-store"
     return resposta_servico(servico, usuario)
 
 
