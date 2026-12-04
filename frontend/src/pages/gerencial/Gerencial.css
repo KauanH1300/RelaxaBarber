@@ -32,11 +32,17 @@
 @container(max-width:850px) { .gerencial-indicadores { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @container(max-width:650px) { .gerencial-graficos { grid-template-columns:1fr; } .gerencial-filtros > label { flex:1 1 130px; } }
 .gerencial .recharts-default-legend li { padding:0; border:0; background:transparent; font-size:12px; }.gerencial .recharts-default-legend { margin:0; padding:0; }.gerencial .recharts-tooltip-wrapper { font-size:12px; }
-.gerencial-filtros-globais { padding:9px 10px; align-items:center; gap:8px; }
-.gerencial-filtros-globais > label { display:flex; align-items:center; gap:8px; }
-.gerencial-filtros-globais .gerencial-atalhos { flex:1 1 auto; justify-content:flex-end; gap:4px; }
+.gerencial-filtros-globais { padding:12px; flex-direction:column; align-items:stretch; gap:10px; }
+.gerencial-filtros-linha { display:flex; flex-wrap:wrap; align-items:flex-end; gap:12px; }
+.gerencial-filtros-linha > label { min-width:180px; }
+.gerencial-campo-periodo { display:grid; gap:4px; min-width:240px; color:var(--clientes-suave); font-size:13px; }
+.gerencial-filtros-linha :is(select,summary,button) { min-height:36px; box-sizing:border-box; }
+.gerencial-filtros-globais button { margin:0; }
+.gerencial-filtros-globais .gerencial-atalhos { flex:none; justify-content:flex-start; gap:4px; }
+.gerencial-filtros-globais .gerencial-atalhos > span { color:#89939e; font-size:11px; margin-right:8px; }
 .gerencial-filtros-globais .gerencial-atalhos button { border-color:transparent; background:transparent; min-height:30px; padding:4px 7px; }
 .gerencial-filtros-globais .gerencial-atalhos button:hover { background:#ffffff08; }
+.gerencial-filtros-globais .gerencial-atalhos button[aria-pressed=true] { color:var(--color-primary); background:#f8e2730c; border-color:#f8e27330; }
 .gerencial-periodo-seletor { position:relative; }
 .gerencial-periodo-seletor summary { display:flex; align-items:center; gap:8px; padding:7px 9px; border:1px solid #f8e27330; border-radius:7px; background:#f8e27308; color:var(--color-primary); font-size:12px; cursor:pointer; list-style:none; }
 .gerencial-periodo-seletor summary::-webkit-details-marker { display:none; }
@@ -111,4 +117,6 @@
 .gerencial-horas > div { display:flex; flex-direction:column; align-items:center; padding:5px 0; border-radius:4px; gap:3px; }
 .gerencial-horas small { color:#b6c0c5; font-size:9px; }
 .gerencial-horas b { color:#e1e7e4; font-size:11px; font-weight:500; }
+.gerencial-horas .gerencial-hora-extra { outline:1px solid #f8e27366; outline-offset:-1px; }
+@container(max-width:650px) { .gerencial-filtros-linha > :is(label,.gerencial-campo-periodo) { flex:1 1 180px; min-width:0; } .gerencial-filtros-linha { gap:10px; } }
 @container(max-width:650px) { .gerencial-movimento-grid { grid-template-columns:1fr; gap:20px; } .gerencial-indicadores-resumo dd { font-size:21px; } .gerencial-filtros-globais .gerencial-atalhos { justify-content:flex-start; } .gerencial-periodo-campos { flex-direction:column; } .gerencial-indicadores-resumo > div { padding:11px; } }

@@ -3,6 +3,7 @@ import api from '../../services/api';
 import { mensagemErro } from '../../services/erros';
 import { useFilial } from '../../services/filialEstado';
 import { contextoAtual, contextoValido } from '../../services/filialAtiva';
+import { consultarHorarios, type SemanaHorario } from '../../services/horarios';
 import { dinheiro, diaLocal } from './formatacao';
 import { AlertasEstoque } from '../../components/AlertasEstoque';
 import { Icone } from '../../components/Icone';
@@ -38,6 +39,15 @@ const tipos: Record<string, string> = {
   cancelamento_agendamento: 'Cancelamento de agenda', reagendamento: 'Reagendamento', nao_comparecimento: 'Não comparecimento',
 };
 const dias = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
+const atalhosPeriodo = ['Hoje', 'Últimos 7 dias', 'Este mês', 'Mês anterior', 'Personalizado'];
+function periodoAtalho(nome: string) {
+  const hoje = diaLocal(), data = new Date(hoje + 'T12:00:00Z');
+  let inicio = hoje, fim = hoje;
+  if (nome === 'Últimos 7 dias') { data.setUTCDate(data.getUTCDate() - 6); inicio = data.toISOString().slice(0, 10); }
+  if (nome === 'Este mês') inicio = hoje.slice(0, 8) + '01';
+  if (nome === 'Mês anterior') { fim = new Date(Date.UTC(data.getUTCFullYear(), data.getUTCMonth(), 0)).toISOString().slice(0, 10); inicio = fim.slice(0, 8) + '01'; }
+  return { inicio, fim };
+}
 
 export function Gerencial() {
   const { filialId, filiais } = useFilial();
@@ -53,6 +63,8 @@ export function Gerencial() {
   const [carregando, setCarregando] = useState(true);
   const [periodoDados, setPeriodoDados] = useState('');
   const [equipe, setEquipe] = useState<Profissional[]>([]);
+  const [expediente, setExpediente] = useState<SemanaHorario | null>(null);
+  const [erroExpediente, setErroExpediente] = useState(false);
   const [historico, setHistorico] = useState<Historico | null>(null);
   const [tipo, setTipo] = useState('');
   const [pagina, setPagina] = useState(1);
@@ -74,6 +86,16 @@ export function Gerencial() {
     setErroHistorico('');
     setPagina(1);
   }, [filialId]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setExpediente(null); setErroExpediente(false);
+    if (!filialId) return;
+    consultarHorarios(filialId, controller.signal)
+      .then(data => { if (!controller.signal.aborted) setExpediente(data); })
+      .catch(() => { if (!controller.signal.aborted) setErroExpediente(true); });
+    return () => controller.abort();
+  }, [filialId, tentativa]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -164,7 +186,7 @@ export function Gerencial() {
   const paginaAtual = Math.min(paginaServicos, paginasServicos);
   const iconesIndicadores = ['receipt_long', 'payments', 'schedule', 'group', 'task_alt', 'person', 'credit_card', 'event_busy'];
   const complementos = ['Após descontos e cortesias', 'Recebimentos menos estornos',
-    resumo?.a_receber_clientes == null ? (resumo?.comandas_sem_verificacao ? `${resumo.comandas_sem_verificacao} comanda(s) aguardam verificação` : 'Agregação indisponível nesta consulta') : 'Saldo atual por origem no período',
+    resumo?.a_receber_clientes == null ? (resumo?.comandas_sem_verificacao ? `${resumo.comandas_sem_verificacao} ${resumo.comandas_sem_verificacao === 1 ? 'comanda aguarda' : 'comandas aguardam'} verificação` : 'Agregação indisponível nesta consulta') : 'Saldo atual por origem no período',
     'Liberadas e ainda não repassadas', 'Pela data do atendimento', 'Clientes distintos no período', 'Por atendimento faturado', 'Sobre os agendamentos do período'];
   function comparacao(indice: number) {
     const campos = ['faturado', 'recebido_liquido', null, null, 'concluidos', 'clientes', 'ticket_medio', 'taxa_cancelamento'] as const;
@@ -192,14 +214,13 @@ export function Gerencial() {
   }
   function atalho(nome: string) {
     if (nome === 'Personalizado') { const seletor = document.querySelector<HTMLDetailsElement>('.gerencial-periodo-seletor'); if (seletor) seletor.open = true; document.querySelector<HTMLInputElement>('.gerencial-filtros input')?.focus(); return; }
-    const hoje = diaLocal(), data = new Date(hoje + 'T12:00:00Z');
-    let inicio = hoje, fim = hoje;
-    if (nome === 'Últimos 7 dias') { data.setUTCDate(data.getUTCDate() - 6); inicio = data.toISOString().slice(0, 10); }
-    if (nome === 'Este mês') inicio = hoje.slice(0, 8) + '01';
-    if (nome === 'Mês anterior') { fim = new Date(Date.UTC(data.getUTCFullYear(), data.getUTCMonth(), 0)).toISOString().slice(0, 10); inicio = fim.slice(0, 8) + '01'; }
-    const novo = { ...filtros, inicio, fim };
+    const novo = { ...filtros, ...periodoAtalho(nome) };
     setForm(novo); setFiltros(novo); setPagina(1); setPaginaServicos(1);
   }
+  const atalhoSelecionado = atalhosPeriodo.slice(0, -1).find(nome => {
+    const periodo = periodoAtalho(nome);
+    return periodo.inicio === inicio && periodo.fim === fim;
+  }) ?? 'Personalizado';
 
   return <main className="clientes-unidade clientes-pagina gerencial">
     <header className="clientes-topo">
@@ -211,16 +232,17 @@ export function Gerencial() {
       </div>
     </header>
     <form className="gerencial-painel gerencial-filtros gerencial-filtros-globais" onSubmit={e => { e.preventDefault(); aplicar(); document.querySelector<HTMLDetailsElement>('.gerencial-periodo-seletor')?.removeAttribute('open'); }}>
+      <div className="gerencial-filtros-linha"><div className="gerencial-campo-periodo"><span>Período</span>
       <details className="gerencial-periodo-seletor"><summary><Icone nome="calendar_today" /><strong>{periodoTexto}</strong><Icone nome="expand_more" /></summary><div className="gerencial-periodo-campos">
       <label>Data inicial<input type="date" required value={form.inicio} onChange={e => setForm({ ...form, inicio: e.target.value })} /></label>
       <label>Data final<input type="date" required min={form.inicio} value={form.fim} onChange={e => setForm({ ...form, fim: e.target.value })} /></label>
-      </div></details>
+      </div></details></div>
       <label>Profissional<select value={form.profissional_id} onChange={e => setForm({ ...form, profissional_id: e.target.value })}>
         <option value="">Todos</option>{equipe.map(p => <option key={p.id} value={p.id}>{p.nome}</option>)}
       </select></label>
-      <button type="submit">Aplicar filtros</button>
-      <div className="gerencial-atalhos">{['Hoje', 'Últimos 7 dias', 'Este mês', 'Mês anterior', 'Personalizado'].map(nome =>
-        <button type="button" key={nome} onClick={() => atalho(nome)}>{nome}</button>)}</div>
+      <button type="submit">Aplicar filtros</button></div>
+      <div className="gerencial-atalhos" role="group" aria-label="Período rápido"><span>Período rápido</span>{atalhosPeriodo.map(nome =>
+        <button type="button" key={nome} aria-pressed={atalhoSelecionado === nome} onClick={() => atalho(nome)}>{nome}</button>)}</div>
     </form>
     <div className="gerencial-abas" role="group" aria-label="Seções gerenciais">
       {['Visão geral', 'Financeiro', 'Desempenho', 'Histórico'].map(nome =>
@@ -238,9 +260,9 @@ export function Gerencial() {
         <Evolucao valores={resumo.periodos} total={valores.faturado} agrupamento={filtros.granularidade} aoAgrupar={agrupar} />
         <div className="gerencial-graficos"><Composicao valores={resumo.composicao} /><Pagamentos formas={resumo.formas_pagamento} />
           <Ranking titulo="Serviços com maior faturamento" aoVer={() => setAba('Desempenho')} itens={ranking.filter(p => Number(p.faturado) > 0).slice(0, 5).map(p => ({ ...p, valor: p.faturado }))} />
-          <Ranking titulo="Profissionais em destaque" aoVer={() => setAba('Desempenho')} itens={[...resumo.profissionais].filter(p => p.concluidos > 0 || Number(p.faturado) > 0).sort((a,b) => Number(b.faturado) - Number(a.faturado) || b.concluidos - a.concluidos).slice(0, 5).map(p => ({ id: p.id ?? 'sem', nome: p.nome, quantidade: p.concluidos, valor: p.faturado }))} />
+          <Ranking titulo="Profissionais em destaque" aoVer={() => setAba('Desempenho')} itens={[...resumo.profissionais].filter(p => p.id !== null && (p.concluidos > 0 || Number(p.faturado) > 0)).sort((a,b) => Number(b.faturado) - Number(a.faturado) || b.concluidos - a.concluidos).slice(0, 5).map(p => ({ id: p.id!, nome: p.nome, quantidade: p.concluidos, valor: p.faturado }))} />
         </div>
-        <Movimento dias={resumo.dias} horarios={resumo.horarios} aoVer={() => setAba('Desempenho')} />
+        <Movimento dias={resumo.dias} horarios={resumo.horarios} inicio={inicio} fim={fim} expediente={expediente?.filial_id === filialId ? expediente : null} erroExpediente={erroExpediente} aoVer={() => setAba('Desempenho')} />
         {!!resumo.produtos?.length && <Ranking titulo="Produtos mais vendidos" porQuantidade aoVer={() => setAba('Desempenho')} itens={[...resumo.produtos].filter(p => p.quantidade > 0).sort((a,b) => b.quantidade - a.quantidade).slice(0, 3).map(p => ({ ...p, valor: p.faturado }))} />}
       </>}
       {aba === 'Financeiro' && <>

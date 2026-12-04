@@ -32,6 +32,8 @@ Na investigação somente leitura da base local, a comanda sem verificação no 
 
 O movimento por dia e horário usa exclusivamente atendimentos concluídos da consulta completa, incluindo contagens zero. O destaque de maior volume é descritivo, sem projeções, e só aparece com pelo menos três atendimentos e um único agrupamento de maior contagem. O ranking de produtos é exibido quando há produtos faturados; os rankings resumidos não alteram a coleção completa da aba Desempenho.
 
+O recorte visual por horário utiliza o expediente atual cadastrado da filial nos dias da semana presentes no período. Intervalos parciais são incluídos no agrupamento horário correspondente. Registros reais fora dessas faixas permanecem visíveis; o expediente atual não é tratado como histórico de horários de funcionamento. Sem configuração ou em caso de falha na consulta, os 24 horários permanecem disponíveis com explicação contextual. A linha sem profissional é excluída somente do ranking resumido, mantendo os valores e os relatórios completos.
+
 ## Verificação
 
 O teste `frontend/tests/gerencial.browser.mjs` utiliza uma API simulada exclusivamente no navegador de teste e verifica os oito indicadores, os gráficos, a exportação única, a preservação de consultas ao alternar abas e o layout móvel. Pode ser executado com `node tests/gerencial.browser.mjs`; `GERENCIAL_ORIGIN` permite verificar a interface servida na porta de homologação.

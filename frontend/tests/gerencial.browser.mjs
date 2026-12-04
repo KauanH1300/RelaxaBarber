@@ -18,18 +18,19 @@ const consultasFiltros=[];
 const inicioMes = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Recife' }).format(new Date()).slice(0, 8) + '01';
 const dados={
  indicadores:{bruto:'150',faturado:'120',recebido:'100',estornos:'5',recebido_liquido:'95',concluidos:5,clientes:4,cancelados:1,agendamentos:7,faltas:1,taxa_cancelamento:'14.29',taxa_falta:'14.29',ticket_medio:'24',base_ticket:5},
- a_receber_clientes:'25',comissoes_a_pagar:'12',comissoes_aguardando_cliente:'6',comandas_sem_verificacao:0,
+ a_receber_clientes:null,comissoes_a_pagar:'12',comissoes_aguardando_cliente:'6',comandas_sem_verificacao:1,
  periodos:[{periodo:'2026-12-01',bruto:'50',faturado:'40',recebido:'40',estornos:'0',recebido_liquido:'40'},{periodo:'2026-12-02',bruto:'100',faturado:'80',recebido:'60',estornos:'5',recebido_liquido:'55'}],
- servicos:[{id:'corte',nome:'Corte',quantidade:4,faturado:'80'}],produtos:[{id:'pomada',nome:'Pomada',quantidade:2,faturado:'40'}],composicao:{servicos:'80',produtos:'40'},
+ servicos:[{id:'corte',nome:'Corte',quantidade:4,faturado:'80'}],produtos:[{id:'cera',nome:'Cera',quantidade:1,faturado:'5'}, {id:'pomada',nome:'Pomada',quantidade:2,faturado:'35'}],composicao:{servicos:'80',produtos:'40'},
  formas_pagamento:[{forma:'pix',recebido:'70'},{forma:'dinheiro',recebido:'30'}],
- profissionais:[{id:admin.id,nome:'Carlos',concluidos:5,faturado:'120',recebido_liquido:'95',gerada:'24',paga:'6'}, {id:'sem',nome:'Sem movimento',concluidos:0,faturado:'0',recebido_liquido:'0',gerada:'0',paga:'0'}],
- dias:{'0':2,'1':3},horarios:{'9':3,'10':2},comissoes:{gerada:'24',liberada:'18',elegivel:'10',paga:'6'}
+ profissionais:[{id:admin.id,nome:'Carlos',concluidos:1,faturado:'70',recebido_liquido:'95',gerada:'24',paga:'6'}, {id:null,nome:'Sem profissional',concluidos:4,faturado:'50',recebido_liquido:'0',gerada:'0',paga:'0'}, {id:'sem',nome:'Sem movimento',concluidos:0,faturado:'0',recebido_liquido:'0',gerada:'0',paga:'0'}],
+ dias:{'0':2,'1':3},horarios:{'9':3,'10':1,'20':1},comissoes:{gerada:'24',liberada:'18',elegivel:'10',paga:'6'}
 };
 const server=createServer((req,res)=>{
  const u=new URL(req.url,'http://local');res.setHeader('Content-Type','application/json');
  let data;
  if(u.pathname==='/auth/me')data=admin;
  else if(u.pathname==='/filiais')data=[filial];
+ else if(u.pathname===`/filiais/${filial.id}/horarios`)data={filial_id:filial.id,configurado:true,dias:Array.from({length:7},(_,dia_semana)=>({dia_semana,fechado:false,hora_inicio:'09:00:00',hora_fim:'18:00:00'}))};
  else if(u.pathname==='/usuarios/barbeiros')data=[{id:admin.id,nome:'Carlos'}];
  else if(u.pathname==='/estoque/alertas')data=[];
  else if(u.pathname==='/gerencial/historico')data={total:0,tamanho:25,itens:[]};
@@ -113,6 +114,17 @@ try {
  assert.equal(await evaluate('document.querySelector(".gerencial-indicadores > div:nth-child(7) .gerencial-comparacao")'),null);
  assert.ok(await evaluate('document.querySelector(".gerencial-indicadores > div:nth-child(8) .gerencial-comparacao").textContent.includes("+7,3 p.p.")'));
  assert.equal(await evaluate('[...document.querySelectorAll(".gerencial-ranking")].find(e=>e.textContent.includes("Profissionais em destaque")).textContent.includes("Sem movimento")'),false);
+ assert.equal(await evaluate('[...document.querySelectorAll(".gerencial-ranking")].find(e=>e.textContent.includes("Profissionais em destaque")).textContent.includes("Sem profissional")'),false);
+ assert.ok(await evaluate('[...document.querySelectorAll(".gerencial-ranking")].find(e=>e.textContent.includes("Profissionais em destaque")).textContent.includes("1 atendimento")'));
+ assert.ok(await evaluate('document.querySelector(".gerencial-indicadores").textContent.includes("1 comanda aguarda verificação")'));
+ const produtos=await evaluate('[...document.querySelectorAll(".gerencial-ranking")].find(e=>e.textContent.includes("Produtos mais vendidos")).textContent');
+ assert.ok(produtos.indexOf('Pomada')<produtos.indexOf('Cera'));
+ assert.ok(produtos.includes('1 unidade'));
+ assert.equal(await evaluate('[...document.querySelectorAll(".gerencial-ranking")].find(e=>e.textContent.includes("Produtos mais vendidos")).querySelectorAll(".gerencial-trilho > span")[1].style.width'),'50%');
+ const alinhados=await evaluate('[document.querySelector(".gerencial-periodo-seletor summary"),document.querySelector(".gerencial-filtros-linha select"),document.querySelector(".gerencial-filtros-linha > button")].map(e=>e.getBoundingClientRect().bottom)');
+ if (process.env.GERENCIAL_SCREENSHOT) { const r=await command('Page.captureScreenshot',{format:'png'}); await writeFile(process.env.GERENCIAL_SCREENSHOT,Buffer.from(r.data,'base64')); }
+ assert.ok(Math.max(...alinhados)-Math.min(...alinhados)<=1,'campos e botao alinhados: '+JSON.stringify(alinhados));
+ assert.equal(await evaluate('document.querySelectorAll(".gerencial-atalhos button[aria-pressed=true]").length'),1);
  const periodos=consultasFiltros.filter(f=>f.inicio&&f.fim);
  const atual=periodos.reduce((a,b)=>a.inicio>b.inicio?a:b);
  const anterior=periodos.find(p=>p.fim<atual.inicio);
@@ -121,7 +133,8 @@ try {
  assert.equal(Date.parse(atual.inicio)-Date.parse(anterior.fim),86400000);
  assert.equal(atual.profissional_id,anterior.profissional_id);
  assert.equal(atual.filial_id,anterior.filial_id);
- assert.equal(await evaluate('document.querySelectorAll(".gerencial-horas > div").length'),24);
+ await waitFor(()=>evaluate('document.querySelectorAll(".gerencial-horas > div").length===10'),'horarios do expediente');
+ assert.ok(await evaluate('document.querySelector(".gerencial-hora-extra").title.includes("20h: 1 atendimento")'));
  assert.equal(await evaluate('document.querySelectorAll(".gerencial-dias > div").length'),7);
  assert.ok(await evaluate('!!document.querySelector(".gerencial-rosca-centro strong")'));
  assert.ok(await evaluate('document.querySelectorAll(".recharts-bar").length>=2'));
@@ -137,6 +150,7 @@ try {
  await waitFor(()=>evaluate('document.querySelectorAll(".recharts-bar").length>=2'),'barras financeiras');
  await botao('Desempenho');
  await texto('Produtos mais vendidos');
+ assert.ok(await evaluate('document.querySelector("main").textContent.includes("Sem profissional")'));
  assert.ok(await evaluate('!!document.querySelector("input[type=search]")'));
  assert.equal(consultas,antes);
  await botao('Hist'+String.fromCharCode(243)+'rico');
