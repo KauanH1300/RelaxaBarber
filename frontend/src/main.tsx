@@ -1,3 +1,4 @@
+import { Filiais } from './pages/filiais/Filiais';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { RecuperarSenhaEquipe } from './pages/auth/RecuperarSenhaEquipe';
@@ -59,6 +60,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
         <Route path="/gerencial" element={<SomenteAdministrador mensagem="Sem permissão para acessar o Gerencial." retorno="/agendamentos"><React.Suspense fallback={<p role="status">Carregando Gerencial…</p>}><Gerencial /></React.Suspense></SomenteAdministrador>} />
         <Route path="/estoque" element={<Estoque />} />
         <Route path="/estoque/:id/editar" element={<EditarProduto />} />
+        <Route path="/filiais" element={<Filiais />} />
         <Route path="/expediente" element={<HorariosFilial />} />
         <Route path="/perfil" element={<Perfil />} />
         <Route path="/agendamentos" element={<Agenda />} />

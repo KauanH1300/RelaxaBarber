@@ -1,0 +1,87 @@
+.gestao-filiais {
+  display: grid;
+  gap: 16px;
+  max-width: 1100px;
+  min-width: 0;
+}
+.gestao-filiais h1 { font-size: 1.6rem; font-weight: 700; }
+.gestao-filiais-resumo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 10px;
+}
+.gestao-filiais-resumo > div,
+.gestao-filiais-lista > li {
+  min-width: 0;
+  border: 1px solid var(--color-outline-variant, #40434a);
+  border-radius: 10px;
+  background: var(--color-surface-container-low);
+}
+.gestao-filiais-resumo > div { padding: 9px 12px; }
+.gestao-filiais-resumo dt,
+.gestao-filiais-dados p,
+.gestao-filiais-filtros label { font-size: .8rem; color: var(--color-on-surface-variant); }
+.gestao-filiais-resumo dd {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 700;
+}
+.gestao-filiais-filtros { display: flex; flex-wrap: wrap; gap: 10px; }
+.gestao-filiais-filtros label { display: grid; gap: 4px; min-width: 0; }
+.gestao-filiais-filtros label:first-child { flex: 1 1 220px; }
+.gestao-filiais-filtros label > span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-inline: 10px;
+}
+.gestao-filiais-filtros :is(label > span, select),
+.gestao-filiais-acoes :is(button, summary) {
+  border: 1px solid var(--color-outline-variant, #40434a);
+  border-radius: 8px;
+  background: var(--color-surface-container);
+  color: var(--color-on-surface);
+}
+.gestao-filiais-filtros :is(input, select) { min-height: 36px; }
+.gestao-filiais-filtros input { flex: 1; min-width: 0; }
+.gestao-filiais-filtros select { padding-inline: 10px; color-scheme: dark; }
+.gestao-filiais-lista { display: grid; gap: 8px; }
+.gestao-filiais-lista > li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding: 10px 12px;
+}
+.gestao-filiais-lista > li[data-atual="true"] { border-color: var(--color-primary); }
+.gestao-filiais-dados { display: flex; gap: 10px; align-items: start; flex: 1 1 220px; min-width: 0; }
+.gestao-filiais-dados > div { min-width: 0; overflow-wrap: anywhere; }
+.gestao-filiais-dados h2 { font-weight: 700; }
+.gestao-filiais-dados > svg,
+.gestao-filiais-atual { color: var(--color-primary); }
+.gestao-filiais-acoes { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.gestao-filiais-acoes :is(button, summary),
+.gestao-filiais-atual { padding: 6px 8px; font-size: .8rem; }
+.gestao-filiais-atual { display: inline-flex; align-items: center; gap: 5px; }
+.gestao-filiais-acoes :is(button, summary):hover { background: var(--color-surface-container-high); }
+.gestao-filiais-acoes details { position: relative; }
+.gestao-filiais-acoes summary { display: grid; place-items: center; cursor: pointer; }
+.gestao-filiais-acoes summary::-webkit-details-marker { display: none; }
+.gestao-filiais-acoes details button {
+  position: absolute;
+  z-index: 2;
+  top: calc(100% + 4px);
+  right: 0;
+  width: max-content;
+  box-shadow: 0 4px 12px #0007;
+}
+.gestao-filiais-acoes details button,
+.gestao-filiais-erro { color: var(--color-error); }
+
+@media (max-width: 480px) {
+  .gestao-filiais-acoes details[open] { flex-basis: 100%; }
+  .gestao-filiais-acoes details summary { width: max-content; }
+  .gestao-filiais-acoes details button { position: static; margin-top: 4px; }
+}

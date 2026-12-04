@@ -44,6 +44,7 @@ const caminhos: Record<string, string> = {
   check_circle: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z M7 12l3 3 7-7',
   storefront: 'M4 10v10h16V10 M3 10l2-6h14l2 6 M3 10h18 M9 20v-6h6v6',
   location_on: 'M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0z M12 7a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
+  more_vert: 'M12 5h.01 M12 12h.01 M12 19h.01',
   expand_more: 'M6 9l6 6 6-6',
   copy: 'M8 8h12v12H8z M16 8V4H4v12h4',
   add: 'M12 5v14 M5 12h14',

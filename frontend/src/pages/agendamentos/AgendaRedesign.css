@@ -12,12 +12,9 @@
   padding: 0;
 }
 @media (min-width: 768px) {
-  .app-shell-agenda .app-sidebar { width: 216px; }
   .app-shell-agenda .app-main {
-    display: flex; flex-direction: column; height: 100dvh; margin-left: 216px; padding: 12px 18px;
+    display: flex; flex-direction: column; height: 100dvh; padding: 12px 18px;
   }
-  .app-shell-agenda .app-sidebar > div:first-child { height: 58px; }
-  .app-shell-agenda .app-sidebar nav a { padding-block: 6px; }
   .app-shell-agenda .agenda-content { display: flex; flex-direction: column; min-height: 0; }
   .app-shell-agenda .agenda-content > :not(.agenda-grade-scroll) { flex-shrink: 0; }
   .app-shell-agenda .agenda-content > .agenda-grade-scroll { flex: 1; min-height: 100px; max-height: none; }
