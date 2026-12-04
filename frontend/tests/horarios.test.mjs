@@ -104,14 +104,14 @@ test('rascunhos incompletos sobrevivem à navegação e são separados por usuá
   assert.notEqual(h.chaveRascunho('a', '1'), h.chaveRascunho('a', '2'));
   assert.notEqual(h.chaveRascunho('a', '1'), h.chaveRascunho('b', '1'));
 });
-test('formulário exibe sete dias, bloqueia leitura e omite inputs de dia fechado', () => {
+test('tabela exibe sete dias e desabilita horários de dias fechados e modo leitura', () => {
   const dias = semana(); dias[6].fechado = true;
   const render = (editavel) => renderToStaticMarkup(createElement(SemanaExpediente, { dias, editavel, ocupado: false, alterar() {} }));
   const leitura = render(false); const edicao = render(true);
-  assert.equal((leitura.match(/<fieldset/g) ?? []).length, 7);
-  assert.equal((leitura.match(/<fieldset[^>]*disabled/g) ?? []).length, 7);
-  assert.equal((edicao.match(/<fieldset[^>]*disabled/g) ?? []).length, 0);
-  assert.equal((edicao.match(/type="time"/g) ?? []).length, 12);
+  assert.equal((leitura.match(/scope="row"/g) ?? []).length, 7);
+  assert.equal((leitura.match(/<input[^>]*disabled/g) ?? []).length, 21);
+  assert.equal((edicao.match(/<input[^>]*disabled/g) ?? []).length, 2);
+  assert.equal((edicao.match(/type="time"/g) ?? []).length, 14);
   assert.ok(edicao.indexOf('Segunda-feira') < edicao.indexOf('Domingo'));
-  assert.match(edicao, /Sem atendimento/);
+  assert.match(edicao, /Fechado/);
 });
