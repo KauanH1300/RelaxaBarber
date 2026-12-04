@@ -60,6 +60,8 @@
 
 ---
 
+O demonstrativo e as operações de repasses, bem como a consulta de comissões por comanda, são exclusivos de ADMIN, na interface e na API. A recepção continua consultando e operando comandas da filial autorizada, incluindo recebimentos e fechamento. Profissionais mantêm acesso à agenda, ao histórico e às comandas dentro de seu escopo.
+
 # 2. Requisitos Não Funcionais (RNF)
 
 ## 2.1. Performance e Otimização
