@@ -126,7 +126,7 @@ function Shell({ usuario, sair, saindo, erroSaida, confirmar, confirmado }: { us
   const paginaClientes = location.pathname === '/clientes';
   const paginaEstoque = /^\/estoque(?:\/[^/]+\/editar)?\/?$/.test(location.pathname);
   const paginaFuncionarios = location.pathname === '/funcionarios';
-  const paginaRepasses = location.pathname === '/repasses';
+  const paginaRepasses = ['/repasses', '/gerencial'].includes(location.pathname);
   const paginaServicos = /^\/servicos(?:\/novo|\/[^/]+\/editar(?:\/insumos)?)?$/.test(location.pathname);
   const novoAgendamento = location.pathname === '/agendamentos/novo' || /^\/agendamentos\/[^/]+\/reagendar$/.test(location.pathname);
   return (

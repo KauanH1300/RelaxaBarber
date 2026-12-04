@@ -1,0 +1,124 @@
+/** Chrome real com API simulada no loopback; sem banco ou credenciais reais. */
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { spawn } from 'node:child_process';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = fileURLToPath(new URL('../', import.meta.url));
+const profile = await mkdtemp(join(tmpdir(), 'rb-gerencial-'));
+const filial = { id: '10000000-0000-4000-8000-000000000001', nome: 'Unidade teste', fuso_horario: 'America/Recife' };
+const admin = { id: '20000000-0000-4000-8000-000000000001', nome: 'Admin teste', email: 'admin@example.com', telefone: null, perfil: 'admin', ativo: true };
+let origin;
+
+let consultas=0;
+const dados={
+ indicadores:{bruto:'150',faturado:'120',recebido:'100',estornos:'5',recebido_liquido:'95',concluidos:5,clientes:4,cancelados:1,agendamentos:7,faltas:1,taxa_cancelamento:'14.29',taxa_falta:'14.29',ticket_medio:'24',base_ticket:5},
+ a_receber_clientes:'25',comissoes_a_pagar:'12',comissoes_aguardando_cliente:'6',comandas_sem_verificacao:0,
+ periodos:[{periodo:'2026-12-01',bruto:'50',faturado:'40',recebido:'40',estornos:'0',recebido_liquido:'40'},{periodo:'2026-12-02',bruto:'100',faturado:'80',recebido:'60',estornos:'5',recebido_liquido:'55'}],
+ servicos:[{id:'corte',nome:'Corte',quantidade:4,faturado:'80'}],produtos:[{id:'pomada',nome:'Pomada',quantidade:2,faturado:'40'}],composicao:{servicos:'80',produtos:'40'},
+ formas_pagamento:[{forma:'pix',recebido:'70'},{forma:'dinheiro',recebido:'30'}],
+ profissionais:[{id:admin.id,nome:'Carlos',concluidos:5,faturado:'120',recebido_liquido:'95',gerada:'24',paga:'6'}],
+ dias:{'0':2,'1':3},horarios:{'9':3,'10':2},comissoes:{gerada:'24',liberada:'18',elegivel:'10',paga:'6'}
+};
+const server=createServer((req,res)=>{
+ const u=new URL(req.url,'http://local');res.setHeader('Content-Type','application/json');
+ let data;
+ if(u.pathname==='/auth/me')data=admin;
+ else if(u.pathname==='/filiais')data=[filial];
+ else if(u.pathname==='/usuarios/barbeiros')data=[{id:admin.id,nome:'Carlos'}];
+ else if(u.pathname==='/estoque/alertas')data=[];
+ else if(u.pathname==='/gerencial/historico')data={total:0,tamanho:25,itens:[]};
+ else if(u.pathname==='/gerencial/resumo'){consultas++;data=dados;}
+ else {res.statusCode=404;data={};}
+ res.end(JSON.stringify(data));
+});
+const listen = s => new Promise(r => s.listen(0, '127.0.0.1', () => r(s.address().port)));
+async function freePort() { const s = createServer(); const p = await listen(s); await new Promise(r => s.close(r)); return p; }
+async function waitFor(check, label) { const end = Date.now() + 20000; while (Date.now() < end) { if (await check().catch(() => false)) return; await new Promise(r => setTimeout(r, 100)); } throw new Error(`Timeout: ${label}`); }
+let vite, chrome, ws;
+try {
+  const apiPort = await listen(server), port = process.env.GERENCIAL_PORT ? Number(process.env.GERENCIAL_PORT) : await freePort(), debug = await freePort();
+  origin = process.env.GERENCIAL_ORIGIN || `http://127.0.0.1:${port}`;
+  if (!process.env.GERENCIAL_ORIGIN) vite = spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--host', '127.0.0.1', '--port', String(port), '--strictPort'], { cwd: root, env: { ...process.env, VITE_API_URL: `http://127.0.0.1:${apiPort}` }, stdio: 'ignore' });
+  await waitFor(async () => (await fetch(origin)).ok, 'Vite');
+
+  const chromeBin = process.env.CHROME_BIN || (process.platform === 'win32'
+    ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : 'google-chrome');
+  chrome = spawn(chromeBin, ['--headless=new', '--no-first-run', '--disable-background-networking',
+    '--remote-debugging-port=' + debug, '--user-data-dir=' + profile, 'about:blank'], { stdio: 'ignore', windowsHide: true });
+  let tabs;
+  await waitFor(async () => { tabs = await (await fetch('http://127.0.0.1:' + debug + '/json/list')).json(); return tabs.some(tab => tab.type === 'page'); }, 'Chrome');
+  ws = new WebSocket(tabs.find(tab => tab.type === 'page').webSocketDebuggerUrl);
+  await new Promise((resolve, reject) => { ws.onopen = resolve; ws.onerror = reject; });
+  let sequence = 0;
+  const pending = new Map();
+  function command(method, params = {}) {
+    const id = ++sequence;
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => { pending.delete(id); reject(new Error(method)); }, 20000);
+      pending.set(id, { resolve, reject, timer, method });
+      ws.send(JSON.stringify({ id, method, params }));
+    });
+  }
+  ws.onmessage = async ({ data }) => {
+    const body = JSON.parse(data);
+    if (body.method === 'Fetch.requestPaused') {
+      const { request, requestId } = body.params;
+      try {
+        const url = new URL(request.url);
+        const response = await fetch('http://127.0.0.1:' + apiPort + url.pathname.slice(4) + url.search,
+          { method: request.method, headers: request.headers, body: request.postData });
+        const responseHeaders = [...response.headers].map(([name, value]) => ({ name, value }));
+        await command('Fetch.fulfillRequest', { requestId, responseCode: response.status, responseHeaders,
+          body: Buffer.from(await response.arrayBuffer()).toString('base64') });
+      } catch {
+        await command('Fetch.failRequest', { requestId, errorReason: 'Failed' }).catch(() => {});
+      }
+      return;
+    }
+    const item = pending.get(body.id);
+    if (!item) return;
+    clearTimeout(item.timer);
+    pending.delete(body.id);
+    if (body.error) item.reject(new Error(item.method + ': ' + body.error.message));
+    else item.resolve(body.result);
+  };
+  await command('Page.enable');
+  if (process.env.GERENCIAL_ORIGIN) await command('Fetch.enable', { patterns: [{ urlPattern: origin + '/api/*' }] });
+  async function evaluate(expression) {
+    const result = await command('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
+    if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description || result.exceptionDetails.text);
+    return result.result.value;
+  }
+  const viewport = (width, height = 1000) => command('Emulation.setDeviceMetricsOverride',
+    { width, height, deviceScaleFactor: 1, mobile: false });
+
+ const texto=v=>waitFor(()=>evaluate('document.body.textContent.includes('+JSON.stringify(v)+')'),v);
+ const botao=v=>evaluate('[...document.querySelectorAll("main button")].find(b=>b.textContent.trim()==='+JSON.stringify(v)+').click()');
+ await viewport(1440,1000);
+ await command('Page.navigate',{url:origin+'/gerencial'});
+ await texto('Comiss'+String.fromCharCode(245)+'es a pagar');
+ await waitFor(()=>evaluate('document.querySelectorAll(".recharts-surface").length>=5'),'graficos');
+ assert.equal(await evaluate('document.querySelectorAll(".gerencial-indicadores > div").length'),8);
+ assert.equal(await evaluate('[...document.querySelectorAll("main button")].filter(b=>b.textContent.includes("Exportar")).length'),1);
+ assert.equal(await evaluate('document.querySelectorAll("main table").length'),0);
+ const antes=consultas;
+ await botao('Financeiro');
+ await texto('Composi'+String.fromCharCode(231,227)+'o do faturamento');
+ await botao('Barras');
+ await waitFor(()=>evaluate('document.querySelectorAll(".recharts-bar").length>=2'),'barras financeiras');
+ await botao('Desempenho');
+ await texto('Produtos mais vendidos');
+ assert.ok(await evaluate('!!document.querySelector("input[type=search]")'));
+ assert.equal(consultas,antes);
+ await botao('Hist'+String.fromCharCode(243)+'rico');
+ await texto('Nenhum evento nesta p'+String.fromCharCode(225)+'gina.');
+ await botao('Vis'+String.fromCharCode(227)+'o geral');
+ if(process.env.GERENCIAL_SCREENSHOT){const r=await command('Page.captureScreenshot',{format:'png'});await writeFile(process.env.GERENCIAL_SCREENSHOT,Buffer.from(r.data,'base64'));}
+ await viewport(390,844);
+ await waitFor(()=>evaluate('document.documentElement.scrollWidth<=innerWidth'),'layout mobile');
+ console.log('PASS: 8 cards, graficos Recharts, abas, filtros, exportacao unica e responsividade.');
+} finally {ws?.close();chrome?.kill();vite?.kill();server.closeAllConnections();await new Promise(r=>server.close(r));await rm(profile,{recursive:true,force:true,maxRetries:10,retryDelay:150});}

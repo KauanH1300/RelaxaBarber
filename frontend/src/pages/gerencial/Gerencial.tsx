@@ -4,15 +4,24 @@ import { mensagemErro } from '../../services/erros';
 import { useFilial } from '../../services/filialEstado';
 import { contextoAtual, contextoValido } from '../../services/filialAtiva';
 import { dinheiro, diaLocal } from './formatacao';
+import { AlertasEstoque } from '../../components/AlertasEstoque';
+import { Icone } from '../../components/Icone';
+import '../unidade/ListagemClientes.css';
+import '../../components/ListagemPainel.css';
+import { Barras, Composicao, Evolucao } from './Evolucao';
 import './Gerencial.css';
 
 type Valores = { bruto: string; faturado: string; recebido: string; estornos: string; recebido_liquido: string };
 type Comissoes = { gerada: string; liberada: string; elegivel: string; paga: string };
 type Resumo = {
+  a_receber_clientes?: string | null; comandas_sem_verificacao?: number; comissoes_a_pagar?: string; comissoes_aguardando_cliente?: string;
   indicadores: Valores & { concluidos: number; clientes: number; cancelados: number; agendamentos: number;
     faltas: number; taxa_falta: string | null; taxa_cancelamento: string | null; ticket_medio: string | null; base_ticket: number };
   periodos: (Valores & { periodo: string })[];
   servicos: { id: string; nome: string; quantidade: number; faturado: string }[];
+  formas_pagamento?: { forma: string; recebido: string }[];
+  produtos?: { id: string; nome: string; quantidade: number; faturado: string }[];
+  composicao?: { servicos: string; produtos: string };
   profissionais: (Valores & Comissoes & { id: string | null; nome: string; concluidos: number })[];
   dias: Record<string, number>; horarios: Record<string, number>; comissoes: Comissoes;
 };
@@ -29,27 +38,22 @@ const tipos: Record<string, string> = {
 };
 const dias = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
 
-function Movimento({ titulo, valores, rotulo }: { titulo: string; valores: Record<string, number>; rotulo: (key: string) => string }) {
-  const maximo = Math.max(1, ...Object.values(valores));
-  return <section className="gerencial-painel"><h2>{titulo}</h2>
-    {Object.entries(valores).length ? <ul className="gerencial-barras">{Object.entries(valores).map(([chave, valor]) =>
-      <li key={chave}><span>{rotulo(chave)}</span><meter max={maximo} value={valor} aria-label={rotulo(chave)} /><strong>{valor}</strong></li>
-    )}</ul> : <p>Nenhum atendimento concluído no período.</p>}
-  </section>;
-}
-
 export function Gerencial() {
-  const { filialId } = useFilial();
+  const { filialId, filiais } = useFilial();
+  const [aba,setAba] = useState('Visão geral');
   const [filtros, setFiltros] = useState(() => {
     const hoje = diaLocal();
     return { inicio: hoje.slice(0, 8) + '01', fim: hoje, profissional_id: '', busca: '', ordem: 'quantidade', ordem_equipe: 'faturado', granularidade: 'dia' };
   });
   const [form, setForm] = useState(filtros);
   const [resumo, setResumo] = useState<Resumo | null>(null);
+  const [carregando, setCarregando] = useState(true);
+  const [periodoDados, setPeriodoDados] = useState('');
   const [equipe, setEquipe] = useState<Profissional[]>([]);
   const [historico, setHistorico] = useState<Historico | null>(null);
   const [tipo, setTipo] = useState('');
   const [pagina, setPagina] = useState(1);
+  const [paginaServicos,setPaginaServicos] = useState(1);
   const [erro, setErro] = useState('');
   const [erroEquipe, setErroEquipe] = useState('');
   const [erroHistorico, setErroHistorico] = useState('');
@@ -59,25 +63,37 @@ export function Gerencial() {
   const { inicio, fim } = filtros;
 
   useEffect(() => {
+    setResumo(null);
+    setHistorico(null);
+    setEquipe([]);
+    setErro('');
+    setErroEquipe('');
+    setErroHistorico('');
+    setPagina(1);
+  }, [filialId]);
+
+  useEffect(() => {
     const controller = new AbortController();
     api.get<Profissional[]>('/usuarios/barbeiros', { signal: controller.signal })
-      .then(({ data }) => { if (!controller.signal.aborted) setEquipe(data); })
+      .then(({ data }) => { if (!controller.signal.aborted) { setEquipe(data); setErroEquipe(''); } })
       .catch((e: unknown) => { if (!controller.signal.aborted) setErroEquipe(mensagemErro(e, 'Não foi possível carregar profissionais.')); });
     return () => controller.abort();
   }, [filialId, tentativa]);
 
   useEffect(() => {
     const controller = new AbortController();
+    setCarregando(true);
     api.get<Resumo>('/gerencial/resumo', { params: { ...filtros, profissional_id: filtros.profissional_id || undefined, filial_id: filialId }, signal: controller.signal })
-      .then(({ data }) => { if (!controller.signal.aborted) setResumo(data); })
-      .catch((e: unknown) => { if (!controller.signal.aborted) setErro(mensagemErro(e, 'Não foi possível carregar o relatório.')); });
+      .then(({ data }) => { if (!controller.signal.aborted) { setResumo(data); setPeriodoDados(filtros.inicio + ' a ' + filtros.fim); setErro(''); } })
+      .catch((e: unknown) => { if (!controller.signal.aborted) setErro(mensagemErro(e, 'Não foi possível carregar o relatório.')); })
+      .finally(() => { if (!controller.signal.aborted) setCarregando(false); });
     return () => controller.abort();
   }, [filialId, filtros, tentativa]);
 
   useEffect(() => {
     const controller = new AbortController();
     api.get<Historico>('/gerencial/historico', { params: { inicio, fim, filial_id: filialId, tipo: tipo || undefined, pagina }, signal: controller.signal })
-      .then(({ data }) => { if (!controller.signal.aborted) setHistorico(data); })
+      .then(({ data }) => { if (!controller.signal.aborted) { setHistorico(data); setErroHistorico(''); } })
       .catch((e: unknown) => { if (!controller.signal.aborted) setErroHistorico(mensagemErro(e, 'Não foi possível carregar o histórico.')); });
     return () => controller.abort();
   }, [filialId, inicio, fim, tipo, pagina, tentativa]);
@@ -107,83 +123,160 @@ export function Gerencial() {
 
   const valores = resumo?.indicadores;
   const percentual = (v: string | null) => v === null ? '—' : Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 2 }) + '%';
+  const periodoTexto = inicio.split('-').reverse().join('/') + ' a ' + fim.split('-').reverse().join('/');
   const indicadores = valores && [
-    ['Faturamento', dinheiro(valores.faturado)], ['Recebido líquido', dinheiro(valores.recebido_liquido)],
-    ['Estornos', dinheiro(valores.estornos)], ['Atendimentos concluídos', valores.concluidos],
-    ['Clientes distintos', valores.clientes], ['Ticket médio por atendimento fechado', dinheiro(valores.ticket_medio)],
-    ['Taxa de cancelamento', percentual(valores.taxa_cancelamento)], ['Taxa de faltas registradas', percentual(valores.taxa_falta)],
+    ['Faturamento', dinheiro(valores.faturado), 'Comandas com fechamento financeiro no período, após descontos e cortesias.'],
+    ['Recebido líquido', dinheiro(valores.recebido_liquido), 'Recebimentos menos estornos pelas respectivas datas efetivas.'],
+    ['A receber dos clientes', resumo?.a_receber_clientes == null ? 'Indisponível' : dinheiro(resumo.a_receber_clientes),
+      'Saldo atual das comandas originadas no período. Indisponível quando há comandas sem verificação financeira.'],
+    ['Comissões a pagar', resumo?.comissoes_a_pagar === undefined ? 'Indisponível' : dinheiro(resumo.comissoes_a_pagar),
+      'Saldo liberado e ainda não repassado, incluindo valores consolidados, por origem no período.'],
+    ['Atendimentos concluídos', String(valores.concluidos), 'Atendimentos com status concluído e data no período.'],
+    ['Clientes atendidos', String(valores.clientes), 'Clientes distintos dos atendimentos concluídos.'],
+    ['Ticket médio', dinheiro(valores.ticket_medio), 'Média dos atendimentos com fechamento financeiro no período.'],
+    ['Taxa de cancelamento', percentual(valores.taxa_cancelamento), 'Cancelamentos divididos pelos agendamentos do período.'],
   ];
+  const metodos: Record<string, string> = { pix: 'Pix', dinheiro: 'Dinheiro', credito: 'Crédito', debito: 'Débito', transferencia: 'Transferência' };
+  const formas = <Barras titulo="Recebimentos por forma de pagamento" moeda
+    indisponivel={resumo?.formas_pagamento === undefined}
+    dados={(resumo?.formas_pagamento ?? []).map(p => ({ nome: metodos[p.forma] ?? p.forma, valor: Number(p.recebido) }))} />;
+  const ranking = [...(resumo?.servicos ?? [])].sort((a, b) => Number(b.faturado) - Number(a.faturado));
+  const graficoServicos = <Barras titulo="Serviços com maior faturamento" moeda dados={ranking.slice(0, 6).map(p => ({ nome: p.nome, valor: Number(p.faturado) }))} />;
+  const paginasServicos = Math.max(1, Math.ceil((resumo?.servicos.length ?? 0) / 10));
+  const paginaAtual = Math.min(paginaServicos, paginasServicos);
 
-  function atualizarHistorico() { setHistorico(null); setErroHistorico(''); }
-  function mudarPagina(n: number) { atualizarHistorico(); setPagina(n); }
+  function aplicar() {
+    if (inicio !== form.inicio || fim !== form.fim) setPagina(1);
+    setPaginaServicos(1);
+    setFiltros({ ...form });
+    setErroExportacao('');
+  }
+  function atalho(nome: string) {
+    if (nome === 'Personalizado') { document.querySelector<HTMLInputElement>('.gerencial-filtros input')?.focus(); return; }
+    const hoje = diaLocal(), data = new Date(hoje + 'T12:00:00Z');
+    let inicio = hoje, fim = hoje;
+    if (nome === 'Últimos 7 dias') { data.setUTCDate(data.getUTCDate() - 6); inicio = data.toISOString().slice(0, 10); }
+    if (nome === 'Este mês') inicio = hoje.slice(0, 8) + '01';
+    if (nome === 'Mês anterior') { fim = new Date(Date.UTC(data.getUTCFullYear(), data.getUTCMonth(), 0)).toISOString().slice(0, 10); inicio = fim.slice(0, 8) + '01'; }
+    const novo = { ...filtros, inicio, fim };
+    setForm(novo); setFiltros(novo); setPagina(1); setPaginaServicos(1);
+  }
 
-  return <main className="gerencial">
-    <header><h1>Gerencial</h1><p>Indicadores, faturamento e histórico da filial ativa.</p></header>
-    <form className="gerencial-painel gerencial-filtros" onSubmit={(e) => {
-      e.preventDefault();
-      if (inicio !== form.inicio || fim !== form.fim) { atualizarHistorico(); setPagina(1); }
-      setResumo(null); setErro(''); setErroExportacao(''); setFiltros({ ...form });
-    }}>
-      <label>Início<input type="date" required value={form.inicio} onChange={e => setForm({ ...form, inicio: e.target.value })} /></label>
-      <label>Fim<input type="date" required min={form.inicio} value={form.fim} onChange={e => setForm({ ...form, fim: e.target.value })} /></label>
+  return <main className="clientes-unidade clientes-pagina gerencial">
+    <header className="clientes-topo">
+      <div><h1>Gerencial</h1><p>Acompanhe os resultados da sua barbearia.</p>
+        <p className="clientes-unidade-ativa"><Icone nome="location_on" />{filiais.find(f => f.id === filialId)?.nome}</p></div>
+      <div className="clientes-topo-acoes">
+        {filialId && <AlertasEstoque filialId={filialId} compacto />}
+        <button disabled={exportando || !resumo} onClick={() => void exportar()}>{exportando ? 'Exportando…' : 'Exportar relatório'}</button>
+      </div>
+    </header>
+    <form className="gerencial-painel gerencial-filtros" onSubmit={e => { e.preventDefault(); aplicar(); }}>
+      <label>Data inicial<input type="date" required value={form.inicio} onChange={e => setForm({ ...form, inicio: e.target.value })} /></label>
+      <label>Data final<input type="date" required min={form.inicio} value={form.fim} onChange={e => setForm({ ...form, fim: e.target.value })} /></label>
       <label>Profissional<select value={form.profissional_id} onChange={e => setForm({ ...form, profissional_id: e.target.value })}>
         <option value="">Todos</option>{equipe.map(p => <option key={p.id} value={p.id}>{p.nome}</option>)}
       </select></label>
-      <label>Agrupar por<select value={form.granularidade} onChange={e => setForm({ ...form, granularidade: e.target.value })}>
-        <option value="dia">Dia</option><option value="semana">Semana</option><option value="mes">Mês</option>
-      </select></label>
-      <label>Buscar serviço<input type="search" maxLength={100} value={form.busca} onChange={e => setForm({ ...form, busca: e.target.value })} /></label>
-      <label>Ordenar serviços<select value={form.ordem} onChange={e => setForm({ ...form, ordem: e.target.value })}>
-        <option value="quantidade">Quantidade</option><option value="faturado">Faturamento</option>
-      </select></label>
-      <label>Ordenar desempenho<select value={form.ordem_equipe} onChange={e => setForm({ ...form, ordem_equipe: e.target.value })}>
-        <option value="faturado">Faturamento</option><option value="concluidos">Atendimentos</option>
-        <option value="recebido_liquido">Caixa líquido</option><option value="liberada">Comissão liberada</option>
-      </select></label>
-      <button>Aplicar filtros</button>
+      <button type="submit">Aplicar filtros</button>
+      <div className="gerencial-atalhos">{['Hoje', 'Últimos 7 dias', 'Este mês', 'Mês anterior', 'Personalizado'].map(nome =>
+        <button type="button" key={nome} onClick={() => atalho(nome)}>{nome}</button>)}</div>
+      <strong className="gerencial-periodo">{periodoTexto}</strong>
     </form>
-    {erroEquipe && <p role="alert">{erroEquipe}</p>}
-    {(erro || erroEquipe || erroHistorico) && <button onClick={() => {
-      setResumo(null); setErro(''); setErroEquipe(''); atualizarHistorico(); setTentativa(n => n + 1);
-    }}>Tentar novamente</button>}
-    {erro ? <p role="alert">{erro}</p> : !resumo && <p role="status">Carregando relatório…</p>}
-    {resumo && indicadores && <>
-      <button disabled={exportando} onClick={() => void exportar()}>{exportando ? 'Exportando…' : 'Exportar CSV'}</button>
-      {erroExportacao && <p role="alert">{erroExportacao}</p>}
-      <dl className="gerencial-indicadores">{indicadores.map(([nome, valor]) => <div key={nome}><dt>{nome}</dt><dd>{valor}</dd></div>)}</dl>
-      <p>As taxas usam todos os agendamentos da seleção. O ticket médio usa {valores?.base_ticket ?? 0} atendimento(s) com fechamento financeiro no período.</p>
-      <div className="gerencial-graficos">
-        <Movimento titulo="Atendimentos por dia da semana" valores={resumo.dias} rotulo={d => dias[Number(d)]} />
-        <Movimento titulo="Atendimentos por horário" valores={resumo.horarios} rotulo={h => h.padStart(2, '0') + ':00'} />
-      </div>
-      <section className="gerencial-painel"><h2>Faturamento e caixa</h2><p>Faturamento pela data do fechamento. Caixa pelas datas efetivas de recebimentos e estornos.</p>
-        {resumo.periodos.length ? <table><thead><tr><th>Início do grupo</th><th>Bruto</th><th>Faturado</th><th>Recebido</th><th>Estornos</th><th>Recebido líquido</th></tr></thead>
-          <tbody>{resumo.periodos.map(p => <tr key={p.periodo}><td>{p.periodo.split('-').reverse().join('/')}</td><td>{dinheiro(p.bruto)}</td><td>{dinheiro(p.faturado)}</td><td>{dinheiro(p.recebido)}</td><td>{dinheiro(p.estornos)}</td><td>{dinheiro(p.recebido_liquido)}</td></tr>)}</tbody></table> : <p>Sem movimentação no período.</p>}
-      </section>
-      <section className="gerencial-painel"><h2>Ranking de serviços faturados</h2>
-        {resumo.servicos.length ? <table><thead><tr><th>Serviço</th><th>Quantidade</th><th>Faturamento</th></tr></thead>
-          <tbody>{resumo.servicos.map(s => <tr key={s.id}><td>{s.nome}</td><td>{s.quantidade}</td><td>{dinheiro(s.faturado)}</td></tr>)}</tbody></table> : <p>Nenhum serviço encontrado.</p>}
-      </section>
-      <section className="gerencial-painel"><h2>Comissões</h2><p>Posição atual das comissões com origem no período. Pago líquido de estornos de repasse.</p>
-        <dl className="gerencial-indicadores">{Object.entries({ Geradas: resumo.comissoes.gerada, Liberadas: resumo.comissoes.liberada, Elegíveis: resumo.comissoes.elegivel, Pagas: resumo.comissoes.paga }).map(([nome, valor]) => <div key={nome}><dt>{nome}</dt><dd>{dinheiro(valor)}</dd></div>)}</dl>
-        <h3>Desempenho por profissional</h3>
-        <p>Faturamento e caixa seguem o profissional da comanda. Vendas avulsas sem profissional aparecem em linha própria.</p>
-        {resumo.profissionais.length ? <table><thead><tr><th>Profissional</th><th>Atendimentos</th><th>Faturado</th><th>Caixa líquido</th><th>Gerada</th><th>Liberada</th><th>Elegível</th><th>Paga</th></tr></thead>
-          <tbody>{resumo.profissionais.map(p => <tr key={p.id ?? 'sem-profissional'}><td>{p.nome}</td><td>{p.concluidos}</td><td>{dinheiro(p.faturado)}</td><td>{dinheiro(p.recebido_liquido)}</td><td>{dinheiro(p.gerada)}</td><td>{dinheiro(p.liberada)}</td><td>{dinheiro(p.elegivel)}</td><td>{dinheiro(p.paga)}</td></tr>)}</tbody></table> : <p>Nenhum resultado no período.</p>}
-      </section>
+    <div className="gerencial-abas" role="group" aria-label="Seções gerenciais">
+      {['Visão geral', 'Financeiro', 'Desempenho', 'Histórico'].map(nome =>
+        <button aria-pressed={aba === nome} key={nome} onClick={() => setAba(nome)}>{nome}</button>)}
+    </div>
+    {resumo && (carregando || erro) && <p role="status">{carregando ? 'Atualizando relatório.' : 'Falha na atualização.'} Os dados exibidos são da consulta anterior, de {periodoDados}.</p>}
+    {(erro || erroEquipe || erroExportacao) && <div className="gerencial-painel">
+      <p role="alert">{erro || erroEquipe || erroExportacao}</p><button onClick={() => setTentativa(n => n + 1)}>Tentar novamente</button>
+    </div>}
+    {!resumo && !erro && <div className="gerencial-skeleton" role="status" aria-label="Carregando relatório">{Array.from({ length: 8 }, (_, i) => <span key={i} />)}</div>}
+    {resumo && valores && <>
+      {aba === 'Visão geral' && <>
+        <dl className="gerencial-indicadores">{indicadores?.map(([nome, valor, explicacao]) =>
+          <div key={nome}><dt title={explicacao}>{nome}<span tabIndex={0} title={explicacao} aria-label={explicacao}> ⓘ</span></dt><dd>{valor}</dd></div>)}</dl>
+        {!!resumo.comandas_sem_verificacao && <p>Saldo a receber indisponível porque existem {resumo.comandas_sem_verificacao} comandas sem verificação financeira na seleção.</p>}
+        <Evolucao valores={resumo.periodos} />
+        <div className="gerencial-graficos"><Composicao valores={resumo.composicao} />{formas}{graficoServicos}
+          <Barras titulo="Atendimentos por profissional" dados={resumo.profissionais.slice(0, 6).map(p => ({ nome: p.nome, valor: p.concluidos }))} /></div>
+      </>}
+      {aba === 'Financeiro' && <>
+        <div className="gerencial-painel gerencial-filtros"><label>Agrupamento<select value={filtros.granularidade}
+          onChange={e => { setFiltros({ ...filtros, granularidade: e.target.value }); setForm({ ...form, granularidade: e.target.value }); }}>
+          <option value="dia">Dia</option><option value="semana">Semana</option><option value="mes">Mês</option>
+        </select></label></div>
+        <Evolucao valores={resumo.periodos} />
+        <div className="gerencial-graficos">{formas}<Composicao valores={resumo.composicao} /></div>
+        <section className="gerencial-painel"><h2>Faturamento e caixa</h2>
+          <p>Faturamento por fechamento. Caixa e estornos por data efetiva. Recebimentos por forma de pagamento são brutos.</p>
+          <div className="gerencial-tabela"><table><thead><tr>{['Data', 'Bruto', 'Faturamento', 'Recebimentos', 'Estornos', 'Recebido líquido'].map(n => <th key={n}>{n}</th>)}</tr></thead>
+            <tbody>{resumo.periodos.map(p => <tr key={p.periodo}><th>{p.periodo.split('-').reverse().join('/')}</th>
+              {[p.bruto, p.faturado, p.recebido, p.estornos, p.recebido_liquido].map((v, i) => <td key={i}>{dinheiro(v)}</td>)}</tr>)}</tbody></table></div>
+          {!resumo.periodos.length && <p>Sem movimentação no período.</p>}
+          <p>Estornos no período: {dinheiro(valores.estornos)}</p>
+        </section>
+        <section className="gerencial-painel"><h2>Comissões</h2><p>Posição atual por origem no período. Pagamentos ao profissional líquidos de estornos de repasse.</p>
+          <dl className="gerencial-indicadores">{[
+            ['Total de comissões', resumo.comissoes.gerada],
+            ['Aguardando pagamento do cliente', resumo.comissoes_aguardando_cliente],
+            ['A pagar ao profissional', resumo.comissoes_a_pagar],
+            ['Pago ao profissional', resumo.comissoes.paga],
+          ].map(([nome, valor]) => <div key={nome}><dt>{nome}</dt><dd>{valor === undefined ? 'Indisponível' : dinheiro(valor)}</dd></div>)}</dl>
+        </section>
+      </>}
+      {aba === 'Desempenho' && <>
+        <div className="gerencial-graficos">{graficoServicos}
+          <Barras titulo="Atendimentos por dia da semana" dados={dias.map((nome, i) => ({ nome, valor: resumo.dias[i] ?? 0 }))} />
+          <Barras titulo="Atendimentos por horário" dados={Object.entries(resumo.horarios).map(([hora, valor]) => ({ nome: hora.padStart(2, '0') + ':00', valor }))} />
+        </div>
+        <section className="gerencial-painel"><h2>Ranking de serviços</h2>
+          <form className="gerencial-filtros" onSubmit={e => { e.preventDefault(); aplicar(); }}>
+            <label>Buscar serviço<input type="search" maxLength={100} value={form.busca} onChange={e => setForm({ ...form, busca: e.target.value })} /></label>
+            <label>Ordenar serviços<select value={form.ordem} onChange={e => setForm({ ...form, ordem: e.target.value })}><option value="quantidade">Quantidade</option><option value="faturado">Faturamento</option></select></label>
+            <label>Ordenar profissionais<select value={form.ordem_equipe} onChange={e => setForm({ ...form, ordem_equipe: e.target.value })}>
+              <option value="faturado">Faturamento</option><option value="concluidos">Atendimentos</option><option value="recebido_liquido">Recebido líquido</option><option value="liberada">Comissão liberada</option>
+            </select></label><button>Aplicar</button>
+          </form>
+          <div className="gerencial-tabela"><table><thead><tr><th>Serviço</th><th>Quantidade</th><th>Faturamento</th></tr></thead><tbody>
+            {resumo.servicos.slice((paginaAtual - 1) * 10, paginaAtual * 10).map(s => <tr key={s.id}><th>{s.nome}</th><td>{s.quantidade}</td><td>{dinheiro(s.faturado)}</td></tr>)}
+          </tbody></table></div>
+          {!resumo.servicos.length && <p>Nenhum serviço encontrado.</p>}
+          {paginasServicos > 1 && <div className="gerencial-atalhos"><button disabled={paginaAtual === 1} onClick={() => setPaginaServicos(paginaAtual - 1)}>Anterior</button>
+            <span>Página {paginaAtual} de {paginasServicos}</span><button disabled={paginaAtual === paginasServicos} onClick={() => setPaginaServicos(paginaAtual + 1)}>Próxima</button></div>}
+        </section>
+        <section className="gerencial-painel"><h2>Desempenho por profissional</h2>
+          <p>Faturamento e caixa seguem o profissional da comanda. Comissões seguem o profissional registrado nos eventos.</p>
+          <div className="gerencial-tabela"><table><thead><tr><th>Profissional</th><th>Atendimentos</th><th>Faturamento</th><th>Recebido líquido</th><th>Total de comissões</th><th>Pago ao profissional</th></tr></thead><tbody>
+            {resumo.profissionais.map(p => <tr key={p.id ?? 'sem'}><th>{p.nome}</th><td>{p.concluidos}</td><td>{dinheiro(p.faturado)}</td><td>{dinheiro(p.recebido_liquido)}</td><td>{dinheiro(p.gerada)}</td><td>{dinheiro(p.paga)}</td></tr>)}
+          </tbody></table></div>
+        </section>
+        <section className="gerencial-painel"><h2>Produtos mais vendidos</h2>
+          {!resumo.produtos ? <p>Agregação indisponível nesta consulta.</p> : !resumo.produtos.length ? <p>Sem produtos faturados no período.</p> :
+            <div className="gerencial-tabela"><table><thead><tr><th>Produto</th><th>Quantidade</th><th>Faturamento</th></tr></thead><tbody>
+              {[...resumo.produtos].sort((a, b) => b.quantidade - a.quantidade).slice(0, 10).map(p => <tr key={p.id}><th>{p.nome}</th><td>{p.quantidade}</td><td>{dinheiro(p.faturado)}</td></tr>)}
+            </tbody></table></div>}
+        </section>
+        <section className="gerencial-painel"><h2>Ocorrências da agenda</h2>
+          <p>Taxa de cancelamento: {percentual(valores.taxa_cancelamento)} · Taxa de faltas: {percentual(valores.taxa_falta)}</p>
+          <p>Base: {valores.agendamentos} agendamentos. Cancelados: {valores.cancelados}. Faltas: {valores.faltas}.</p>
+        </section>
+      </>}
     </>}
-    <section className="gerencial-painel"><h2>Histórico da filial</h2><p>Eventos pela data de registro, para todos os profissionais.</p>
-      <label>Tipo de evento<select value={tipo} onChange={e => { atualizarHistorico(); setPagina(1); setTipo(e.target.value); }}>
+    {aba === 'Histórico' && <section className="gerencial-painel"><h2>Histórico da filial</h2><p>Eventos pela data de registro, para todos os profissionais.</p>
+      <label>Tipo de evento<select value={tipo} onChange={e => { setTipo(e.target.value); setPagina(1); }}>
         <option value="">Todos</option>{Object.entries(tipos).map(([id, nome]) => <option key={id} value={id}>{nome}</option>)}
       </select></label>
-      {erroHistorico ? <p role="alert">{erroHistorico}</p> : !historico ? <p role="status">Carregando histórico…</p> : <>
-        {historico.itens.length ? <table><thead><tr><th>Registro</th><th>Evento</th><th>Referência</th><th>Autor</th><th>Motivo</th></tr></thead>
-          <tbody>{historico.itens.map(h => <tr key={h.tipo + h.id}><td>{new Date(h.registrado_em).toLocaleString('pt-BR', { timeZone: 'America/Recife' })}</td><td>{tipos[h.tipo]}</td><td>{h.referencia}</td><td>{h.autor ?? '—'}{h.autor_cliente ? ' (cliente)' : ''}</td><td>{h.motivo ?? '—'}</td></tr>)}</tbody></table> : <p>Nenhum evento nesta página.</p>}
-        <p>Página {pagina} de {Math.max(1, Math.ceil(historico.total / historico.tamanho))}</p>
-        <button disabled={pagina === 1} onClick={() => mudarPagina(pagina - 1)}>Anterior</button>
-        <button disabled={pagina * historico.tamanho >= historico.total} onClick={() => mudarPagina(pagina + 1)}>Próxima</button>
+      {erroHistorico && <div><p role="alert">{erroHistorico}</p><button onClick={() => setTentativa(n => n + 1)}>Tentar novamente</button></div>}
+      {!historico ? <p role="status">Carregando histórico…</p> : <>
+        <div className="gerencial-tabela"><table><thead><tr><th>Registro</th><th>Evento</th><th>Referência</th><th>Autor</th><th>Motivo</th></tr></thead>
+          <tbody>{historico.itens.map(h => <tr key={h.tipo + h.id}><td>{new Date(h.registrado_em).toLocaleString('pt-BR', { timeZone: 'America/Recife' })}</td>
+            <td>{tipos[h.tipo] ?? h.tipo}</td><td>{h.referencia}</td><td>{h.autor ?? '—'}{h.autor_cliente ? ' (cliente)' : ''}</td><td>{h.motivo ?? '—'}</td></tr>)}</tbody></table></div>
+        {!historico.itens.length && <p>Nenhum evento nesta página.</p>}
+        <div className="gerencial-atalhos"><button disabled={pagina === 1} onClick={() => setPagina(pagina - 1)}>Anterior</button>
+          <span>Página {pagina} de {Math.max(1, Math.ceil(historico.total / historico.tamanho))}</span>
+          <button disabled={pagina * historico.tamanho >= historico.total} onClick={() => setPagina(pagina + 1)}>Próxima</button></div>
       </>}
-    </section>
+    </section>}
   </main>;
 }
 

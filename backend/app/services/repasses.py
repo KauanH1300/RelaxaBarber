@@ -69,6 +69,20 @@ def resumo_por_origem(db, filial_id, profissional_id, inicio, fim):
                 elegivel=resumo.elegivel_periodo, paga=resumo.pago_liquido_periodo)
 
 
+def resumo_dashboard(db, filial_id, profissional_id, inicio, fim):
+    estados, resumo = _dados(db, filial_id, profissional_id, inicio, fim)
+    vinculos = dict(db.execute(text(
+        'SELECT id,item_id FROM public.parcelas_repasse WHERE filial_id=:filial AND profissional_id=:profissional'),
+        {'filial': filial_id, 'profissional': profissional_id}).all())
+    pagos = defaultdict(lambda: ZERO)
+    for parcela in resumo.parcelas:
+        pagos[vinculos[parcela.parcela_id]] += parcela.pago_liquido
+    a_pagar = sum((max(ZERO, item.liberada - pagos[item.item_id]) for item in estados
+                   if inicio <= item.origem <= fim), ZERO)
+    return dict(gerada=resumo.gerada, liberada=resumo.liberada,
+                elegivel=resumo.elegivel_periodo, paga=resumo.pago_liquido_periodo), a_pagar
+
+
 def consultar(db, usuario, filial_id, profissional_id, inicio, fim):
     _,filial=contexto(db,usuario,filial_id,profissional_id)
     if inicio>fim: raise EntradaFinanceiraInvalida('Período inválido')

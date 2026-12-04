@@ -18,7 +18,7 @@ def test_agrega_descontos_cortesia_avulsa_sem_confundir_caixa_e_faturamento():
     cortesia = Registro(id=uuid4(), ativo=True, tipo='servico', servico_id=uuid4(),
                         descricao='Cortesia', quantidade=1, preco_unitario=Decimal('25.00'),
                         desconto_tipo='cortesia', desconto_valor=Decimal('0.00'))
-    produto = Registro(id=uuid4(), ativo=True, tipo='produto', quantidade=1, preco_unitario=Decimal('50.00'))
+    produto = Registro(id=uuid4(), ativo=True, tipo='produto', descricao='Pomada', quantidade=1, preco_unitario=Decimal('50.00'))
     atendimento = Registro(tipo='agendada', barbeiro_id=barbeiro, itens=[servico, cortesia, produto],
                            desconto_tipo='percentual', desconto_valor=Decimal('10.00'))
     avulsa = Registro(tipo='avulsa', barbeiro_id=None, itens=[produto],
@@ -39,7 +39,8 @@ def test_agrega_descontos_cortesia_avulsa_sem_confundir_caixa_e_faturamento():
     assert dados['horarios'] == {9: 2}
     assert dados['periodos'][0]['periodo'] == ontem
     assert dados['periodos'][0]['faturado'] == 0
+    assert dados['composicao'] == {'servicos': Decimal('45'), 'produtos': Decimal('95')}
+    assert sum(p['faturado'] for p in dados['produtos']) == Decimal('95')
     assert {s['nome']: (s['quantidade'], s['faturado']) for s in dados['servicos']} == {
         'Corte': (2, Decimal('45')), 'Cortesia': (1, Decimal('0')),
     }
-
