@@ -16,6 +16,7 @@ api.defaults.adapter = () => { throw new Error('Rede proibida nos testes'); };
 const { mensagemErro, escritaIncerta, deveConferirRegistros } = await carregarTs('services/erros.ts');
 const { horariosAgenda, dataLocal, profissionaisNaOrdemDaAgenda } = await carregarTs('services/agenda.ts');
 const { Perfil } = await carregarTs('pages/perfil/Perfil.tsx');
+const { Contexto } = await carregarTs('services/filialEstado.ts');
 const { SomenteAdministrador } = await carregarTs('components/SomenteAdministrador.tsx');
 const { Layout } = await carregarTs('components/layout.tsx');
 const { Login } = await carregarTs('pages/auth/Login.tsx');
@@ -62,17 +63,20 @@ test('grade cobre todos os horários retornados, incluindo extremos, sem duplica
 
 function renderUser(component, perfil='barbeiro') {
   const usuario={id:'ficticio',nome:'Usuário de teste',email:'teste@example.com',telefone:null,perfil,ativo:true,data_cadastro:'2030-01-01T12:00:00Z'};
-  return renderToStaticMarkup(h(MemoryRouter,null,h(Routes,null,h(Route,{element:h(Outlet,{context:{usuario}})},h(Route,{path:'/',element:component})))));
+  const filial={filiais:[],filialId:null,versao:0,carregando:false,erro:'',selecionar(){},recarregar(){}};
+  return renderToStaticMarkup(h(Contexto.Provider,{value:filial},h(MemoryRouter,null,h(Routes,null,h(Route,{element:h(Outlet,{context:{usuario}})},h(Route,{path:'/',element:component}))))));
 }
 test('perfil exibe dados cadastrais sem edição e oferece troca protegida de senha', () => {
   const html=renderUser(h(Perfil));
   for (const value of ['Usuário de teste','teste@example.com','Não informado','Barbeiro']) assert.ok(html.includes(value));
-  const dados = html.match(/<dl>.*?<\/dl>/s)?.[0];
+  const dados = html.match(/<dl[^>]*>.*?<\/dl>/s)?.[0];
   assert.ok(dados);
   assert.doesNotMatch(dados, /<(input|form)/i);
   assert.doesNotMatch(html, /senha_hash/i);
-  assert.match(html, /<summary>Alterar senha<\/summary>/);
-  assert.match(html, /<input(?=[^>]*type="password")(?=[^>]*name="senhaAtual")(?=[^>]*\brequired\b)[^>]*>/);
+  assert.match(html, /Alterar senha<\/button>/);
+  assert.doesNotMatch(html, /name="senhaAtual"/); // Os campos só são montados ao abrir o modal.
+  assert.match(html, /Somente leitura/);
+  assert.match(html, /Minha conta/);
   assert.doesNotMatch(html, /Dispositivos confiáveis/);
   assert.match(renderUser(h(Perfil), 'admin'), /Dispositivos confiáveis/);
 });

@@ -17,6 +17,7 @@ const api = axios.create({
 
 api.interceptors.request.use(async (config) => {
   (config as ConfigFilial).geracaoSessao = obterToken();
+  const marcaInicial = recursoPorFilial(config.url) ? contextoAtual() : undefined;
   if (config.url !== '/auth/csrf' && !['get', 'head', 'options'].includes(config.method ?? 'get')) {
     const { data } = await api.post<{ csrf: string }>('/auth/csrf');
     if ((config as ConfigFilial).geracaoSessao !== obterToken()) throw new axios.CanceledError('A sessão mudou.');
@@ -25,7 +26,8 @@ api.interceptors.request.use(async (config) => {
   const token = obterToken();
 
   if (recursoPorFilial(config.url)) {
-    const marca = contextoAtual();
+    if (!marcaInicial || !contextoValido(marcaInicial)) throw new axios.CanceledError('A filial mudou antes do envio.');
+    const marca = marcaInicial;
     if (marca.token && (!marca.filialId || marca.token !== token)) throw new axios.CanceledError('Selecione uma filial autorizada');
     if (marca.filialId && marca.token === token) {
       if (config.params?.filial_id && config.params.filial_id !== marca.filialId) throw new axios.CanceledError('Contexto da operação alterado');

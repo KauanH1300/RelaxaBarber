@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { EVENTO_TROCA_FILIAL } from '../../services/filialAtiva';
 
 export function useProtecaoCliente(pendente: boolean, filialId: string | null) {
   useEffect(() => {
@@ -11,14 +12,15 @@ export function useProtecaoCliente(pendente: boolean, filialId: string | null) {
       }
     };
     const trocar = (event: Event) => {
-      if (!(event.target instanceof HTMLSelectElement) || event.target.getAttribute('aria-label') !== 'Filial ativa') return;
-      if (!window.confirm('Há alterações de cliente não salvas. Trocar de filial? O rascunho ficará na filial de origem.')) {
-        event.stopPropagation(); event.target.value = filialId ?? '';
+      if (event.defaultPrevented) return;
+      const atualizando = (event as CustomEvent).detail?.motivo === 'atualizacao';
+      if (!window.confirm(atualizando ? 'Há alterações de cliente não salvas. Atualizar as unidades? O rascunho ficará na filial de origem.' : 'Há alterações de cliente não salvas. Trocar de filial? O rascunho ficará na filial de origem.')) {
+        event.preventDefault();
       }
     };
     window.addEventListener('beforeunload', sair);
     document.addEventListener('click', navegar, true);
-    document.addEventListener('change', trocar, true);
-    return () => { window.removeEventListener('beforeunload', sair); document.removeEventListener('click', navegar, true); document.removeEventListener('change', trocar, true); };
+    window.addEventListener(EVENTO_TROCA_FILIAL, trocar);
+    return () => { window.removeEventListener('beforeunload', sair); document.removeEventListener('click', navegar, true); window.removeEventListener(EVENTO_TROCA_FILIAL, trocar); };
   }, [pendente, filialId]);
 }

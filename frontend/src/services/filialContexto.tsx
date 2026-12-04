@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import api from './api';
 import { obterToken } from './sessao';
 import { mensagemErro } from './erros';
-import { EVENTO_ACESSO_FILIAIS, filialRestauravel, lerPreferencia, salvarPreferencia, mudarContexto } from './filialAtiva';
+import { EVENTO_ACESSO_FILIAIS, filialRestauravel, lerPreferencia, salvarPreferencia, mudarContexto, permitirTrocaFilial } from './filialAtiva';
 import type { Filial } from './filialAtiva';
 import { Contexto } from './filialEstado';
 
@@ -73,10 +73,13 @@ export function FilialProvider({ usuarioId, token, children }: { usuarioId: stri
 
   function selecionar(id: string) {
     if (id === selecionada.current || !filiais.some((f) => f.id === id)) return;
+    if (!permitirTrocaFilial(id)) return;
     ++sequencia.current; // Não deixa uma revalidação antiga desfazer a escolha.
     escolher(id);
     setCarregando(false);
   }
-  function recarregar() { window.dispatchEvent(new Event(EVENTO_ACESSO_FILIAIS)); }
+  function recarregar() {
+    if (permitirTrocaFilial(selecionada.current ?? '', 'atualizacao')) window.dispatchEvent(new Event(EVENTO_ACESSO_FILIAIS));
+  }
   return <Contexto.Provider value={{ filiais, filialId, versao, carregando, erro, selecionar, recarregar }}>{children}</Contexto.Provider>;
 }

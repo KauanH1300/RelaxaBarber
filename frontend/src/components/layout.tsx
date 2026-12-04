@@ -8,7 +8,8 @@ import { NavLink, Outlet, useNavigate, Navigate, useLocation } from 'react-route
 import { getMe, logout } from '../services/auth';
 import { EVENTO_SESSAO, obterToken } from '../services/sessao';
 import { mensagemErro } from '../services/erros';
-import { nomesPerfil } from '../services/usuario';
+import { MenuUsuario } from './MenuUsuario';
+import { SeletorFilial } from './SeletorFilial';
 import { FilialProvider } from '../services/filialContexto';
 import { useFilial } from '../services/filialEstado';
 import type { UsuarioLogado } from '../services/usuario';
@@ -163,7 +164,6 @@ function Shell({ usuario, sair, saindo, erroSaida, confirmar, confirmado }: { us
 }
 
 function Sidebar({ usuario, sair, saindo, erroSaida }: { usuario: UsuarioLogado; sair: () => void; saindo: boolean; erroSaida: string }) {
-  const contexto = useFilial();
   return (
     <aside className="app-sidebar bg-surface-container-low shadow-[0_1px_8px_rgba(0,0,0,0.3)]">
       <div className="app-sidebar-corpo">
@@ -173,14 +173,7 @@ function Sidebar({ usuario, sair, saindo, erroSaida }: { usuario: UsuarioLogado;
           </h1><span className="text-xs text-outline">{estabelecimento.nome}</span>
         </div>
 
-        <div className="app-sidebar-filial mx-4 mb-2">
-          {contexto.filiais.length > 1 ? <label>Filial ativa
-              <select aria-label="Filial ativa" value={contexto.filialId ?? ''} onChange={(event) => contexto.selecionar(event.target.value)}>
-                <option value="" disabled>Selecione uma filial</option>
-                {contexto.filiais.map((filial) => <option key={filial.id} value={filial.id}>{filial.nome}</option>)}
-              </select>
-            </label> : <p>Filial ativa<strong className="block truncate" title={contexto.filiais[0]?.nome}>{contexto.filiais[0]?.nome ?? 'Sem unidade autorizada'}</strong></p>}
-        </div>
+        <SeletorFilial />
 
         <p className="px-6 pb-1 pt-2 text-[10px] font-bold uppercase tracking-wider text-outline">
           Gerenciamento
@@ -207,36 +200,8 @@ function Sidebar({ usuario, sair, saindo, erroSaida }: { usuario: UsuarioLogado;
       </div>
 
       <div className="app-sidebar-perfil p-4">
-        <div className="flex items-center justify-between rounded-xl bg-surface-container p-2 shadow-[0_1px_8px_rgba(0,0,0,0.2)]">
-          <div className="flex min-w-0 items-center gap-2">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary-container text-sm font-bold text-on-primary-container">
-              {(usuario.nome || usuario.email).charAt(0).toUpperCase()}
-            </div>
-            <div className="min-w-0">
-              <p className="truncate text-xs font-semibold text-on-surface">
-                {usuario.nome || usuario.email}
-              </p>
-              <p className="truncate text-[11px] text-outline">
-                {nomesPerfil[usuario.perfil]}
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={sair}
-            title="Sair"
-            disabled={saindo}
-            className="rounded p-1 text-outline transition-colors hover:bg-surface-container-high hover:text-error"
-          >
-            <Icone nome="logout" />
-          </button>
-        </div>
+        <MenuUsuario usuario={usuario} sair={sair} saindo={saindo} />
         {erroSaida && <p role="alert">{erroSaida}</p>}
-        <details className="mt-2 text-xs">
-          <summary>Perfil e opções</summary>
-          <NavLink to="/perfil">Meu perfil</NavLink>
-          <button type="button" onClick={contexto.recarregar}>Atualizar unidades</button>
-        </details>
       </div>
     </aside>
   );
