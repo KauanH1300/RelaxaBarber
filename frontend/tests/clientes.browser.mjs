@@ -1,3 +1,4 @@
+import { selecionarFilial } from './helpers/selecionarFilial.mjs';
 /** Chrome real + API fictícia. Nenhum acesso ao Supabase.
  * Servir Vite na porta indicada por CLIENTES_WEB_PORT, usando /api como base.
  * Executar com Node 22+ e Chrome instalado: node tests/clientes.browser.mjs.
@@ -251,7 +252,7 @@ try {
   await button('Novo cliente'); await input('[name=nome]', 'Rascunho QA'); await input('[name=telefone]', '81988887777');
   await evaluate('window.confirm=()=>false'); await button('Cancelar'); assert.ok(await evaluate('!!document.querySelector(".cliente-form")'));
   await click('a[href="/perfil"]'); assert.equal(await evaluate('location.pathname'), '/clientes');
-  async function trocar(id) { await evaluate(`(()=>{const e=document.querySelector('[aria-label="Filial ativa"]');e.value='${id}';e.dispatchEvent(new Event('change',{bubbles:true}));})()`); }
+  async function trocar(id) { await selecionarFilial(evaluate,id); }
   await trocar(b); assert.equal(await evaluate('document.querySelector("[name=nome]").value'), 'Rascunho QA');
   await evaluate('window.confirm=()=>true'); await trocar(b); await text('Nenhum cliente cadastrado nesta unidade'); await button('Novo cliente');
   assert.equal(await evaluate('document.querySelector("[name=nome]").value'), ''); await button('Cancelar');

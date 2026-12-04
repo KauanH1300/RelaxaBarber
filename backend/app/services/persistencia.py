@@ -41,6 +41,8 @@ class FalhaLeituraAposCommit(FalhaPersistencia):
 # Somente restrições nomeadas nas migrações. Nomes não reconhecidos nunca
 # recebem automaticamente 409.
 CONFLITOS = {
+    ("23505", "ux_categoria_estoque_nome"): "Nome já cadastrado nesta filial",
+    ("23505", "ux_marca_estoque_nome"): "Nome já cadastrado nesta filial",
     ("23P01", "ex_agendamentos_profissional_periodo"): "Barbeiro já tem agendamento nesse horário",
     ("23P01", "ex_agenda_conflito_bloqueio"): "O horário está bloqueado na agenda",
     ("23P01", "ex_bloqueio_conflito_agendamento"): "O intervalo contém agendamento",

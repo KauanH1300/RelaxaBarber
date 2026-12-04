@@ -87,7 +87,10 @@ export function Login() {
               onChange={e => setCodigo(e.target.value.replace(/[^0-9]/g, ''))} />
           </div>
         </div>
-        <label><input type="checkbox" checked={confiar} onChange={e => setConfiar(e.target.checked)} /> Confiar neste dispositivo por 30 dias</label>
+        <label className="acesso-dispositivo">
+          <input type="checkbox" checked={confiar} onChange={e => setConfiar(e.target.checked)} />
+          <span>Confiar neste dispositivo por 30 dias</span>
+        </label>
         <button className="acesso-submit" type="submit">Verificar e entrar<Icone nome="arrow_forward" /></button>
         <button type="button" disabled={espera > 0} onClick={() => void reenviar()}>
           {espera > 0 ? `Reenviar código em ${espera} s` : 'Reenviar código'}

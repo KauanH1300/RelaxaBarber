@@ -17,6 +17,8 @@ const caminhos: Record<string, string> = {
   payments: 'M3 6h18v12H3z M7 6v3H3 M17 18v-3h4 M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6',
   credit_card: 'M3 5h18v14H3z M3 10h18 M7 15h4',
   pix: 'M12 3l9 9-9 9-9-9z M5 10h4l3 3 3-3h4 M5 14h4l3-3 3 3h4',
+  download: 'M12 3v12 M7 10l5 5 5-5 M4 16v4h16v-4',
+  swap_vert: 'M7 19V5 M3 9l4-4 4 4 M17 5v14 M13 15l4 4 4-4',
   package: 'M3 7l9-4 9 4v10l-9 4-9-4z M3 7l9 4 9-4 M12 11v10 M8 5l9 4',
   credit_card_off: 'M3 3l18 18 M4 7V5h16v14h-2 M4 11h4 M4 15v4h10 M12 9h8',
   task_alt: 'M20 11v1a8 8 0 1 1-4.5-7.2 M8 11l4 4 9-11',
@@ -33,6 +35,7 @@ const caminhos: Record<string, string> = {
   arrow_back: 'M20 12H4 M10 6l-6 6 6 6',
   chevron_left: 'M15 5l-7 7 7 7',
   chevron_right: 'M9 5l7 7-7 7',
+  image: 'M3 4h18v16H3z M3 17l6-6 4 4 3-3 5 5 M15 8h.01',
   info: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20 M12 11v6 M12 7h.01',
   cloud_off: 'M3 3l18 18 M6 17H5a4 4 0 0 1-1-7.9 M8 6a6 6 0 0 1 10 3 4 4 0 0 1 3 7 M10 17h5',
   close: 'M6 6l12 12 M18 6L6 18',
@@ -44,10 +47,13 @@ const caminhos: Record<string, string> = {
   check_circle: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z M7 12l3 3 7-7',
   storefront: 'M4 10v10h16V10 M3 10l2-6h14l2 6 M3 10h18 M9 20v-6h6v6',
   location_on: 'M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0z M12 7a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
+  more_vert: 'M12 5h.01 M12 12h.01 M12 19h.01',
   expand_more: 'M6 9l6 6 6-6',
   copy: 'M8 8h12v12H8z M16 8V4H4v12h4',
   add: 'M12 5v14 M5 12h14',
   logout: 'M9 4H4v16h5 M9 12h12 M16 7l5 5-5 5',
+  devices: 'M14 17H3V4h18v4 M6 21h5 M8 17v4 M16 10h6v11h-6z M18 18h2',
+  block: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18 M6 6l12 12',
 };
 export function Icone({ nome }: { nome: string }) {
   return <svg className="icone" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d={caminhos[nome] ?? caminhos.info} /></svg>;

@@ -14,7 +14,7 @@ const { FormServico } = await carregarTs('pages/servicos/FormServico.tsx');
 
 test('formulário aceita comissão zero e delimita percentual entre 0 e 100', () => {
   const html = renderToStaticMarkup(h(MemoryRouter, null, h(Routes, null,
-    h(Route, { element: h(Outlet, { context: { usuario: { id: 'admin' } } }) },
+    h(Route, { element: h(Outlet, { context: { usuario: { id: 'admin' }, confirmarServico() {} } }) },
       h(Route, { index: true, element: h(FormServico) })))));
   const campo = html.match(/<input[^>]*placeholder="Ex: 40"[^>]*>/)?.[0];
   assert.ok(campo);

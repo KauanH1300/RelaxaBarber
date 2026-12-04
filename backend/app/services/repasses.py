@@ -1,4 +1,5 @@
 """Fechamento e repasses: autorização no FastAPI, lançamentos imutáveis no banco."""
+from collections import defaultdict
 from datetime import date, datetime, timezone
 from decimal import Decimal
 from uuid import UUID, uuid4
@@ -10,6 +11,7 @@ from app.services.financeiro_errors import AcessoFinanceiroNegado, EntradaFinanc
 from app.services.persistencia import transacao_escrita
 from app.services.regras_financeiras import fingerprint
 from app.services.repasses_calculo import EventoAcumulado, ParcelaCongelada, demonstrar, estados_atuais
+from app.services.repasses_leitura import alocacoes_por_pagamento, detalhar_comandas
 
 ZERO = Decimal('0.00')
 
@@ -67,26 +69,57 @@ def resumo_por_origem(db, filial_id, profissional_id, inicio, fim):
                 elegivel=resumo.elegivel_periodo, paga=resumo.pago_liquido_periodo)
 
 
+def resumo_dashboard(db, filial_id, profissional_id, inicio, fim):
+    estados, resumo = _dados(db, filial_id, profissional_id, inicio, fim)
+    vinculos = dict(db.execute(text(
+        'SELECT id,item_id FROM public.parcelas_repasse WHERE filial_id=:filial AND profissional_id=:profissional'),
+        {'filial': filial_id, 'profissional': profissional_id}).all())
+    pagos = defaultdict(lambda: ZERO)
+    for parcela in resumo.parcelas:
+        pagos[vinculos[parcela.parcela_id]] += parcela.pago_liquido
+    a_pagar = sum((max(ZERO, item.liberada - pagos[item.item_id]) for item in estados
+                   if inicio <= item.origem <= fim), ZERO)
+    return dict(gerada=resumo.gerada, liberada=resumo.liberada,
+                elegivel=resumo.elegivel_periodo, paga=resumo.pago_liquido_periodo), a_pagar
+
+
 def consultar(db, usuario, filial_id, profissional_id, inicio, fim):
     _,filial=contexto(db,usuario,filial_id,profissional_id)
     if inicio>fim: raise EntradaFinanceiraInvalida('Período inválido')
     estados, resumo=_dados(db,filial.id,profissional_id,inicio,fim)
-    itens={r.id:r for r in db.execute(text('SELECT id,descricao,tipo FROM public.itens_comanda WHERE id=ANY(CAST(:ids AS uuid[]))'),
-        {'ids':[str(e.item_id) for e in estados]}).all()}
     fechamentos=db.execute(text('''SELECT id,inicio,fim,valor,registrado_por,registrado_em FROM public.fechamentos_repasse
         WHERE filial_id=:filial AND profissional_id=:profissional ORDER BY registrado_em DESC,id'''),{'filial':filial.id,'profissional':profissional_id}).mappings().all()
     pagamentos=db.execute(text('''SELECT p.id,p.fechamento_id,p.valor,p.metodo,p.data_pagamento,p.registrado_por,p.registrado_em,
         COALESCE((SELECT sum(e.valor) FROM public.estornos_repasse e WHERE e.pagamento_id=p.id),0) estornado
         FROM public.pagamentos_repasse p WHERE p.filial_id=:filial AND p.profissional_id=:profissional ORDER BY p.registrado_em DESC,p.id'''),{'filial':filial.id,'profissional':profissional_id}).mappings().all()
-    vinculos=dict(db.execute(text('SELECT id,fechamento_id FROM public.parcelas_repasse WHERE filial_id=:filial AND profissional_id=:profissional'),{'filial':filial.id,'profissional':profissional_id}).all())
+    vinculos = {linha.id: linha for linha in db.execute(text(
+        'SELECT id,fechamento_id,item_id FROM public.parcelas_repasse WHERE filial_id=:filial AND profissional_id=:profissional'),
+        {'filial':filial.id,'profissional':profissional_id})}
     estornos=db.execute(text('''SELECT e.id,e.pagamento_id,e.fechamento_id,e.valor,e.motivo,e.registrado_por,e.registrado_em
         FROM public.estornos_repasse e JOIN public.fechamentos_repasse f ON f.id=e.fechamento_id
         WHERE f.filial_id=:filial AND f.profissional_id=:profissional ORDER BY e.registrado_em DESC,e.id'''),{'filial':filial.id,'profissional':profissional_id}).mappings().all()
+    pago_por_item = defaultdict(lambda: ZERO)
+    saldos = defaultdict(lambda: {'pago': ZERO, 'disponivel': ZERO, 'ajuste_negativo': ZERO})
+    for parcela in resumo.parcelas:
+        vinculo = vinculos[parcela.parcela_id]
+        pago_por_item[vinculo.item_id] += parcela.pago_liquido
+        fechamento = saldos[vinculo.fechamento_id]
+        fechamento['pago'] += parcela.pago_liquido
+        fechamento['disponivel'] += parcela.disponivel
+        fechamento['ajuste_negativo'] += parcela.ajuste_negativo
+    no_periodo = [estado for estado in estados if inicio <= estado.origem <= fim]
+    comandas = detalhar_comandas(db, no_periodo, pago_por_item, filial.id, profissional_id)
+    itens = {item['item_id']: item for comanda in comandas for item in comanda['itens']}
+    alocacoes = alocacoes_por_pagamento(db, filial.id, profissional_id)
     return {'gerada':resumo.gerada,'liberada':resumo.liberada,'pendente':resumo.pendente_recebimento,
+        'a_pagar': sum((c['a_pagar'] for c in comandas), ZERO), 'paga': resumo.pago_liquido_periodo,
+        'comandas': comandas,
         'elegivel':resumo.elegivel_periodo,'deficit_pago':resumo.deficit_pago,'bloqueado':resumo.bloqueio_por_deficit,
-        'itens':[{'item_id':e.item_id,'evento_id':e.evento_id,'origem':e.origem,'descricao':itens[e.item_id].descricao,'tipo':itens[e.item_id].tipo,'gerada':e.gerada,'liberada':e.liberada,'elegivel':resumo.credito_por_item.get(e.item_id,ZERO)} for e in estados if inicio<=e.origem<=fim],
-        'parcelas':[{'id':p.parcela_id,'fechamento_id':vinculos[p.parcela_id],'congelado':p.congelado,'pago':p.pago_liquido,'disponivel':p.disponivel,'ajuste_negativo':p.ajuste_negativo} for p in resumo.parcelas],
-        'fechamentos':[dict(f) for f in fechamentos],'pagamentos':[dict(p) for p in pagamentos],'estornos':[dict(e) for e in estornos]}
+        'itens':[{'item_id':e.item_id,'evento_id':e.evento_id,'origem':e.origem,'descricao':itens[e.item_id]['descricao'],'tipo':itens[e.item_id]['tipo'],'gerada':e.gerada,'liberada':e.liberada,'elegivel':resumo.credito_por_item.get(e.item_id,ZERO)} for e in no_periodo],
+        'parcelas':[{'id':p.parcela_id,'fechamento_id':vinculos[p.parcela_id].fechamento_id,'congelado':p.congelado,'pago':p.pago_liquido,'disponivel':p.disponivel,'ajuste_negativo':p.ajuste_negativo} for p in resumo.parcelas],
+        'fechamentos':[dict(f, **saldos[f['id']]) for f in fechamentos],
+        'pagamentos':[dict(p, itens=alocacoes.get(p['id'], [])) for p in pagamentos],
+        'estornos':[dict(e) for e in estornos]}
 
 
 def _replay(db,tabela,where,params,esperado):

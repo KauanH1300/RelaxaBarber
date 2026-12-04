@@ -1,27 +1,60 @@
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import api from '../../services/api';
 import { useFilial } from '../../services/filialEstado';
 import { useUsuario } from '../../services/usuario';
-import { moeda } from '../../services/comandas';
+import { AlertasEstoque } from '../../components/AlertasEstoque';
+import { Icone } from '../../components/Icone';
+import { PaginacaoListagem } from '../../components/PaginacaoListagem';
+import { SeletorOpcoes } from '../portal/SeletoresReagendamento';
+import { dataAtendimento, diaRecife, identificarComanda, instanteRecife, moeda } from '../../services/comandas';
 import { erroFinanceiro } from '../../services/financeiro';
 import { mensagemErro } from '../../services/erros';
-import '../estoque/Estoque.css';
+import '../unidade/ListagemClientes.css';
 import './Repasses.css';
 
 type Pessoa = { id: string; nome: string };
-type Parcela = { id: string; fechamento_id: string; congelado: string; pago: string; disponivel: string; ajuste_negativo: string };
-type Fechamento = { id: string; inicio: string; fim: string; valor: string; registrado_em: string; registrado_por: string };
-type Pagamento = { id: string; fechamento_id: string; valor: string; metodo: string; data_pagamento: string; estornado: string; registrado_por: string };
+type Fechamento = { id: string; inicio: string; fim: string; valor: string; registrado_em: string; registrado_por: string;
+  pago: string; disponivel: string; ajuste_negativo: string };
+type Alocacao = { comanda_id: string; item_id: string; descricao: string; origem: string; valor: string; estornado: string; liquido: string };
+type Pagamento = { id: string; fechamento_id: string; valor: string; metodo: string; data_pagamento: string; estornado: string; registrado_por: string; itens: Alocacao[] };
 type Estorno = { id: string; pagamento_id: string; valor: string; motivo: string; registrado_em: string; registrado_por: string };
-type Demonstrativo = { gerada: string; liberada: string; pendente: string; elegivel: string; deficit_pago: string; bloqueado: boolean; itens: { item_id: string; origem: string; descricao: string; tipo: string; gerada: string; liberada: string; elegivel: string }[]; parcelas: Parcela[]; fechamentos: Fechamento[]; pagamentos: Pagamento[]; estornos: Estorno[] };
+type ItemComissao = { item_id: string; descricao: string; tipo: string; base: string; percentual: string; gerada: string; liberada: string };
+const situacoes = {
+  aguardando_cliente: 'Aguardando pagamento do cliente',
+  parcialmente_liberada: 'Parcialmente liberada',
+  a_pagar: 'A pagar ao profissional',
+  parcialmente_repassada: 'Parcialmente repassada',
+  repassada: 'Repassada',
+  conciliacao: 'Requer conciliação',
+  sem_comissao: 'Sem comissão',
+};
+type ComandaRepasse = { comanda_id: string; origem: string; cliente: string | null; gerada: string; liberada: string; situacao: keyof typeof situacoes; estorno_cliente: boolean; itens: ItemComissao[] };
+type Demonstrativo = { gerada: string; pendente: string; a_pagar: string; paga: string; elegivel: string; deficit_pago: string; bloqueado: boolean; comandas: ComandaRepasse[]; fechamentos: Fechamento[]; pagamentos: Pagamento[]; estornos: Estorno[] };
 type Pendente = { chave: string; caminho: string; dados: object; filial: string; profissional: string };
 
-function mensal() {
-  const partes = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Recife', year: 'numeric', month: '2-digit' }).formatToParts(new Date());
-  const ano = Number(partes.find(p => p.type === 'year')!.value), mes = partes.find(p => p.type === 'month')!.value;
-  const ultimoDia = new Date(Date.UTC(ano, Number(mes), 0)).getUTCDate();
-  return { inicio: `${ano}-${mes}-01`, fim: `${ano}-${mes}-${String(ultimoDia).padStart(2, '0')}` };
+const abas = ['Demonstrativo', 'Fechamentos e saldo', 'Histórico'] as const;
+const tamanhoPagina = 10;
+const percentual = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 2 });
+
+function mensal(deslocamento = 0) {
+  const [ano, mes] = diaRecife().split('-').map(Number);
+  return {
+    inicio: new Date(Date.UTC(ano, mes - 1 + deslocamento, 1)).toISOString().slice(0, 10),
+    fim: new Date(Date.UTC(ano, mes + deslocamento, 0)).toISOString().slice(0, 10),
+  };
 }
+
+function ultimosSeteDias() {
+  const fim = diaRecife();
+  const inicio = new Date(fim + 'T00:00:00Z');
+  inicio.setUTCDate(inicio.getUTCDate() - 6);
+  return { inicio: inicio.toISOString().slice(0, 10), fim };
+}
+
+function data(valor: string) {
+  return valor.length === 10 ? dataAtendimento(valor) : instanteRecife(valor);
+}
+
 function carregar(storage: string): Pendente | null {
   const raw = localStorage.getItem(storage); if (!raw) return null;
   const p = JSON.parse(raw) as Pendente;
@@ -30,15 +63,28 @@ function carregar(storage: string): Pendente | null {
 }
 
 export function Repasses() {
-  const usuario = useUsuario(), { filialId } = useFilial();
-  const admin = usuario.perfil === 'admin', permitido = admin;
+  const usuario = useUsuario(), { filialId, filiais } = useFilial();
+  const permitido = usuario.perfil === 'admin';
+  const filial = filiais.find(item => item.id === filialId);
+  const [aba, setAba] = useState<typeof abas[number]>('Demonstrativo');
+  const [pagina, setPagina] = useState(1);
+  const [comandaAberta, setComandaAberta] = useState<string | null>(null);
+  const [repasseAberto, setRepasseAberto] = useState<string | null>(null);
   const [profissionais,setProfissionais] = useState<Pessoa[]>([]), [profissional,setProfissional] = useState('');
-  const [periodo,setPeriodo] = useState(mensal), [resultado,setDados] = useState<Demonstrativo | null>(null);
+  const [periodo,setPeriodo] = useState(() => mensal()), [resultado,setDados] = useState<Demonstrativo | null>(null);
   const [contextoDados,setContextoDados] = useState('');
   const contexto = `${filialId}:${profissional}:${periodo.inicio}:${periodo.fim}`;
   const dados = contextoDados === contexto ? resultado : null;
   const [erro,setErro] = useState(''), [ocupado,setOcupado] = useState(false), [revisao,setRevisao] = useState(0);
-  const [erroConsulta, setErroConsulta] = useState('');
+  const [erroProfissionais, setErroProfissionais] = useState('');
+  const [carregandoProfissionais, setCarregandoProfissionais] = useState(true);
+  const [revisaoProfissionais, setRevisaoProfissionais] = useState(0);
+  const [consultaConcluida, setConsultaConcluida] = useState('');
+  const [falhaConsulta, setFalhaConsulta] = useState<{ chave: string; mensagem: string } | null>(null);
+  const periodoValido = Boolean(periodo.inicio && periodo.fim && periodo.inicio <= periodo.fim);
+  const chaveConsulta = contexto + ':' + revisao;
+  const erroConsulta = falhaConsulta?.chave === chaveConsulta ? falhaConsulta.mensagem : '';
+  const consultando = Boolean(filialId && profissional && periodoValido && consultaConcluida !== chaveConsulta);
   const [sucesso, setSucesso] = useState('');
   const [conferencia, setConferencia] = useState('');
   const [fechamento,setFechamento] = useState(''), [pagamento,setPagamento] = useState(''), [valor,setValor] = useState('');
@@ -50,15 +96,34 @@ export function Repasses() {
   useEffect(() => {
     if (!filialId || !permitido) return;
     const controller = new AbortController();
-    api.get<Pessoa[]>('/usuarios/barbeiros',{params:{filial_id:filialId},signal:controller.signal}).then(r => { if (!controller.signal.aborted) setProfissionais(r.data); }).catch(() => { if (!controller.signal.aborted) setErroConsulta('Não foi possível consultar profissionais.'); });
+    api.get<Pessoa[]>('/usuarios/barbeiros', { params: { filial_id: filialId }, signal: controller.signal })
+      .then(({ data }) => { if (!controller.signal.aborted) setProfissionais(data); })
+      .catch(falha => {
+        if (!controller.signal.aborted) setErroProfissionais(mensagemErro(falha, 'Não foi possível consultar profissionais.'));
+      })
+      .finally(() => { if (!controller.signal.aborted) setCarregandoProfissionais(false); });
     return () => controller.abort();
-  },[filialId,permitido,revisao]);
+  }, [filialId, permitido, revisaoProfissionais]);
+
+  const { inicio, fim } = periodo;
   useEffect(() => {
-    if (!filialId || !profissional || !permitido) return;
-    const controller=new AbortController();
-    api.get<Demonstrativo>(`/repasses/profissionais/${profissional}`,{params:{filial_id:filialId,...periodo},signal:controller.signal}).then(r => { if (!controller.signal.aborted) { setDados(r.data);setContextoDados(`${filialId}:${profissional}:${periodo.inicio}:${periodo.fim}`);setErroConsulta(''); } }).catch(e => { if (!controller.signal.aborted) { setDados(null);setErroConsulta(mensagemErro(e, 'Não foi possível consultar o demonstrativo.')); } });
+    if (!filialId || !profissional || !permitido || !periodoValido) return;
+    const controller = new AbortController();
+    const params = { filial_id: filialId, inicio, fim };
+    api.get<Demonstrativo>(`/repasses/profissionais/${profissional}`, { params, signal: controller.signal })
+      .then(({ data }) => {
+        if (controller.signal.aborted) return;
+        setDados(data);
+        setContextoDados(contexto);
+        setFalhaConsulta(null);
+      })
+      .catch(falha => {
+        if (!controller.signal.aborted) setFalhaConsulta({ chave: chaveConsulta,
+          mensagem: mensagemErro(falha, 'Não foi possível consultar o demonstrativo.') });
+      })
+      .finally(() => { if (!controller.signal.aborted) setConsultaConcluida(chaveConsulta); });
     return () => controller.abort();
-  },[filialId,profissional,periodo,permitido,revisao]);
+  }, [filialId, profissional, permitido, periodoValido, inicio, fim, contexto, chaveConsulta]);
   if (!permitido) return <main><p>Consulta restrita à gestão.</p></main>;
   function confirmar(op: Pendente) {
     setSucesso(op.caminho.endsWith('/estornos') ? 'Estorno de repasse confirmado.' :
@@ -67,7 +132,7 @@ export function Repasses() {
       if (JSON.stringify(carregar(storage)) === JSON.stringify(op)) localStorage.removeItem(storage);
       setPendente(carregar(storage));
     } catch { setErro('Operação confirmada. A chave de recuperação ainda está guardada.'); }
-    setFechamento('');setPagamento('');setValor('');setMotivo('');setDados(null);setRevisao(n=>n+1);
+    setFechamento('');setPagamento('');setValor('');setMotivo('');setRevisao(n=>n+1);
   }
   async function conferir(op: Pendente) {
     if (trava.current || op.filial !== filialId || op.profissional !== profissional) return;
@@ -104,30 +169,281 @@ export function Repasses() {
     } finally { trava.current = false; setOcupado(false); }
   }
   function enviar(caminho: string, corpo: object) {
-    if (!filialId || !profissional || pendente || ocupado || inicial.erro) return;
+    if (!filialId || !profissional || pendente || ocupado || inicial.erro || consultando || erroConsulta) return;
     void executar({chave:crypto.randomUUID(),caminho,dados:corpo,filial:filialId,profissional});
   }
-  const base=`/repasses/profissionais/${profissional}/fechamentos`;
-  return <main className="repasse-pagina"><header><p>OPERAÇÃO / COMISSÕES</p><h1>Fechamento e repasse de comissões</h1><p>Registre somente repasses confirmados. Nenhuma transferência é executada pelo sistema.</p></header>
-    {(erro || inicial.erro) && <p role="alert">{erro || inicial.erro}</p>}
-    {erroConsulta && <p role="alert">{erroConsulta} <button disabled={ocupado} onClick={() => { setErroConsulta(''); setRevisao(n => n + 1); }}>Atualizar consulta</button></p>}
-    {sucesso && <p role="status">{sucesso}</p>}
-    {ocupado && <p role="status">Verificando operação…</p>}
-    {pendente && <aside><p role="status">Operação aguardando confirmação. Selecione a filial e o profissional originais.</p>
-      <button disabled={ocupado || filialId!==pendente.filial || profissional!==pendente.profissional} onClick={()=>void conferir(pendente)}>Conferir operação</button>
-      <button disabled={ocupado || filialId!==pendente.filial || profissional!==pendente.profissional} onClick={()=>void executar(pendente, true)}>Repetir solicitação original</button>
+
+  function aplicarPeriodo(novo: typeof periodo) {
+    if (novo.inicio === inicio && novo.fim === fim) return;
+    setPeriodo(novo);
+    setPagina(1);
+    setComandaAberta(null);
+    setConsultaConcluida('');
+  }
+
+  function selecionarProfissional(id: string) {
+    setProfissional(id);
+    setPagina(1);
+    setComandaAberta(null);
+    setRepasseAberto(null);
+    setConsultaConcluida('');
+    setFechamento('');
+    setPagamento('');
+  }
+
+  const base = `/repasses/profissionais/${profissional}/fechamentos`;
+  const bloqueada = ocupado || Boolean(pendente || inicial.erro || erroConsulta) || consultando;
+  const motivoFechamento = ocupado ? 'Aguarde a operação em andamento.'
+    : pendente || inicial.erro ? 'Resolva a operação pendente para fechar o período.'
+    : consultando || erroConsulta ? 'Aguarde uma consulta atualizada para fechar o período.'
+    : dados?.bloqueado ? 'Concilie o saldo negativo antes de fechar o período.'
+    : dados && Number(dados.elegivel) <= 0 ? 'Sem comissão disponível para fechamento neste período.' : '';
+  const totalItens = dados?.comandas.length ?? 0;
+  const paginas = Math.max(1, Math.ceil(totalItens / tamanhoPagina));
+  const paginaAtual = Math.min(pagina, paginas);
+  const primeiroItem = (paginaAtual - 1) * tamanhoPagina;
+  const comandasVisiveis = dados?.comandas.slice(primeiroItem, primeiroItem + tamanhoPagina) ?? [];
+  const metodos: Record<string, string> = { pix: 'Pix', dinheiro: 'Dinheiro', transferencia: 'Transferência' };
+
+  return <section className="clientes-unidade clientes-pagina repasse-pagina" aria-labelledby="repasses-titulo">
+    <header className="clientes-topo">
+      <div>
+        <h1 id="repasses-titulo">Repasses</h1>
+        <p>Gerencie as comissões e os pagamentos da equipe.</p>
+        {filial && <p className="clientes-unidade-ativa"><Icone nome="location_on" />{filial.nome}</p>}
+      </div>
+      <div className="clientes-topo-acoes">
+        {filialId && <AlertasEstoque key={filialId} filialId={filialId} compacto />}
+      </div>
+    </header>
+
+    <section className="clientes-painel repasse-filtros" aria-label="Filtros de repasses">
+      <div className="repasse-profissional">
+        <SeletorOpcoes rotulo="Profissional" selecionado={profissional} pesquisar="Buscar profissional pelo nome"
+          desabilitado={carregandoProfissionais || ocupado} alterar={selecionarProfissional}
+          opcoes={[{ id: '', nome: carregandoProfissionais ? 'Carregando profissionais…' : 'Selecione um profissional' }, ...profissionais]} />
+      </div>
+      <label>Data inicial<input type="date" value={inicio} disabled={ocupado}
+        onChange={e => aplicarPeriodo({ inicio: e.target.value, fim })} /></label>
+      <label>Data final<input type="date" value={fim} disabled={ocupado}
+        onChange={e => aplicarPeriodo({ inicio, fim: e.target.value })} /></label>
+      <div className="repasse-atalhos" role="group" aria-label="Atalhos de período">
+        <button type="button" disabled={ocupado} onClick={() => aplicarPeriodo(mensal())}>Este mês</button>
+        <button type="button" disabled={ocupado} onClick={() => aplicarPeriodo(mensal(-1))}>Mês anterior</button>
+        <button type="button" disabled={ocupado} onClick={() => aplicarPeriodo(ultimosSeteDias())}>Últimos 7 dias</button>
+      </div>
+    </section>
+
+    {erroProfissionais && <div className="clientes-painel repasse-aviso">
+      <p role="alert">{erroProfissionais}</p>
+      <button type="button" disabled={ocupado || carregandoProfissionais} onClick={() => {
+        setErroProfissionais(''); setCarregandoProfissionais(true); setRevisaoProfissionais(n => n + 1);
+      }}>Atualizar profissionais</button>
+    </div>}
+    {(erro || inicial.erro) && <p className="repasse-aviso repasse-erro" role="alert">{erro || inicial.erro}</p>}
+    {erroConsulta && <div className="clientes-painel repasse-aviso">
+      <p role="alert">{erroConsulta}</p>
+      <button type="button" disabled={ocupado} onClick={() => setRevisao(n => n + 1)}>Atualizar demonstrativo</button>
+    </div>}
+    {sucesso && <p className="repasse-aviso" role="status">{sucesso}</p>}
+    {ocupado && <p className="repasse-aviso" role="status">Verificando operação…</p>}
+    {pendente && <aside className="clientes-painel repasse-aviso">
+      <p role="status">Operação aguardando confirmação. Selecione a filial e o profissional originais.</p>
+      <div className="repasse-atalhos">
+        <button type="button" disabled={ocupado || filialId !== pendente.filial || profissional !== pendente.profissional}
+          onClick={() => void conferir(pendente)}>Conferir operação</button>
+        <button type="button" disabled={ocupado || filialId !== pendente.filial || profissional !== pendente.profissional}
+          onClick={() => void executar(pendente, true)}>Repetir solicitação original</button>
+      </div>
       {conferencia && <p role="status">{conferencia}</p>}
     </aside>}
-    <section className="repasse-painel"><div className="repasse-filtros"><label>Profissional<select value={profissional} onChange={e=>{setProfissional(e.target.value);setDados(null);setFechamento('');setPagamento('');}}><option value="">Selecione</option>{profissionais.map(p=><option value={p.id} key={p.id}>{p.nome}</option>)}</select></label>
-      <label>Início<input type="date" value={periodo.inicio} onChange={e=>{setDados(null);setPeriodo({...periodo,inicio:e.target.value});}} /></label><label>Fim<input type="date" value={periodo.fim} onChange={e=>{setDados(null);setPeriodo({...periodo,fim:e.target.value});}} /></label><button onClick={()=>{setDados(null);setPeriodo(mensal());}}>Mês atual</button></div></section>
-    {dados && <><section className="repasse-painel"><h2>Demonstrativo por data de origem</h2><div className="repasse-totais"><p>Gerada <strong>{moeda(dados.gerada)}</strong></p><p>Liberada <strong>{moeda(dados.liberada)}</strong></p><p>Aguardando recebimento <strong>{moeda(dados.pendente)}</strong></p><p>Disponível para fechamento <strong>{moeda(dados.elegivel)}</strong></p></div>
-      {dados.bloqueado && <p role="alert">Há {moeda(dados.deficit_pago)} de repasses acima da comissão atualmente liberada. Novos fechamentos e pagamentos estão bloqueados até a conciliação.</p>}
-      <table><thead><tr><th>Origem</th><th>Item</th><th>Gerada</th><th>Liberada</th><th>Elegível</th></tr></thead><tbody>{dados.itens.map(i=><tr key={i.item_id}><td>{i.origem}</td><td>{i.descricao} · {i.tipo}</td><td>{moeda(i.gerada)}</td><td>{moeda(i.liberada)}</td><td>{moeda(i.elegivel)}</td></tr>)}</tbody></table>
-      {admin && <button disabled={ocupado || !!pendente || !!inicial.erro || dados.bloqueado || Number(dados.elegivel)<=0} onClick={()=>enviar(base,periodo)}>Fechar período</button>}</section>
-      <section className="repasse-painel"><h2>Fechamentos e saldo</h2>{dados.fechamentos.map(f=>{const parcelas=dados.parcelas.filter(p=>p.fechamento_id===f.id);const disponivel=parcelas.reduce((n,p)=>n+Number(p.disponivel),0);return <article key={f.id}><h3>{f.inicio} a {f.fim}</h3><p>Congelado: {moeda(f.valor)} · Saldo disponível: {moeda(disponivel.toFixed(2))}</p><p>Pago: {moeda(parcelas.reduce((n,p)=>n+Number(p.pago),0).toFixed(2))} · Ajustes: {moeda(parcelas.reduce((n,p)=>n+Number(p.ajuste_negativo),0).toFixed(2))}</p><p>Registrado em {f.registrado_em} · Responsável: {f.registrado_por}</p>{admin && <button disabled={ocupado || !!pendente || dados.bloqueado || disponivel<=0} onClick={()=>{setFechamento(f.id);setPagamento('');setValor('');}}>Registrar repasse</button>}</article>})}</section>
-      {admin && fechamento && !pagamento && <form className="repasse-painel" onSubmit={e=>{e.preventDefault();enviar(`${base}/${fechamento}/pagamentos`,{valor:valor.replace(',','.'),metodo,data_pagamento:new Date().toISOString()});}}><h2>Registrar repasse confirmado</h2><label>Valor (R$)<input required inputMode="decimal" value={valor} onChange={e=>setValor(e.target.value)} /></label><label>Método<select value={metodo} onChange={e=>setMetodo(e.target.value)}><option value="pix">Pix</option><option value="dinheiro">Dinheiro</option><option value="transferencia">Transferência</option></select></label><button disabled={ocupado || !!pendente}>Confirmar repasse</button><button type="button" onClick={()=>setFechamento('')}>Cancelar</button></form>}
-      <section className="repasse-painel"><h2>Histórico de repasses e estornos</h2>{dados.pagamentos.map(p=><article key={p.id}><p>{p.data_pagamento} · {p.metodo} · {moeda(p.valor)} · Estornado: {moeda(p.estornado)} · Responsável: {p.registrado_por}</p>{admin && <button disabled={ocupado || !!pendente || Number(p.estornado)>=Number(p.valor)} onClick={()=>{setFechamento(p.fechamento_id);setPagamento(p.id);setValor('');setMotivo('');}}>Estornar repasse</button>}</article>)}{dados.estornos.map(e=><p key={e.id}>Estorno {moeda(e.valor)} · {e.motivo} · {e.registrado_em} · Responsável: {e.registrado_por}</p>)}</section>
-      {admin && fechamento && pagamento && <form className="repasse-painel" onSubmit={e=>{e.preventDefault();enviar(`${base}/${fechamento}/pagamentos/${pagamento}/estornos`,{valor:valor.replace(',','.'),motivo});}}><h2>Estorno administrativo</h2><label>Valor (R$)<input required value={valor} onChange={e=>setValor(e.target.value)} /></label><label>Motivo<textarea required value={motivo} onChange={e=>setMotivo(e.target.value)} /></label><button disabled={ocupado || !!pendente}>Confirmar estorno</button><button type="button" onClick={()=>{setFechamento('');setPagamento('');}}>Cancelar</button></form>}
+
+    {(!profissional || !periodoValido) && <div className="clientes-painel clientes-estado">
+      <span className="clientes-estado-icone"><Icone nome={profissional ? 'calendar_today' : 'person'} /></span>
+      <p>{!profissional
+        ? (!carregandoProfissionais && !erroProfissionais && !profissionais.length
+          ? 'Nenhum profissional disponível nesta filial.' : 'Selecione um profissional para consultar comissões e repasses.')
+        : 'Informe um período válido para consultar o demonstrativo.'}</p>
+    </div>}
+    {consultando && !dados && <div className="repasse-esqueleto" role="status" aria-label="Carregando demonstrativo">
+      <div className="listagem-indicadores" aria-hidden="true">
+        {Array.from({ length: 4 }, (_, i) => <div className="clientes-painel" key={i}><span /><span /></div>)}
+      </div>
+      <div className="clientes-painel repasse-esqueleto-tabela" aria-hidden="true">
+        {Array.from({ length: 4 }, (_, i) => <div key={i}><span /><span /><span /></div>)}
+      </div>
+    </div>}
+    {dados && periodoValido && <>
+      <dl className="listagem-indicadores" aria-label="Resumo financeiro">
+        {([
+          ['Total de comissões', 'payments', dados.gerada, '', 'Comissões geradas pelas comandas do profissional no período selecionado.'],
+          ['Aguardando pagamento do cliente', 'schedule', dados.pendente, 'pendente', 'Parte das comissões que ainda depende dos pagamentos das comandas.'],
+          ['A pagar ao profissional', 'receipt_long', dados.a_pagar, 'pendente', 'Comissões liberadas e ainda não repassadas, estejam ou não em um período fechado.'],
+          ['Pago ao profissional', 'check_circle', dados.paga, 'liberada', 'Repasses líquidos de estornos atribuídos às comandas do período selecionado.'],
+        ] as const).map(([rotulo, icone, quantia, variante, explicacao]) => <div className="clientes-painel" key={rotulo}>
+          <dt><Icone nome={icone} />{rotulo}
+            <span className="repasse-info" tabIndex={0} aria-label={explicacao}>
+              <Icone nome="info" /><span className="repasse-tooltip" aria-hidden="true">{explicacao}</span>
+            </span>
+          </dt><dd data-variante={variante}>{moeda(quantia)}</dd>
+        </div>)}
+      </dl>
+      {consultando && <p className="repasse-aviso" role="status">Atualizando demonstrativo…</p>}
+      {dados.bloqueado && <p className="repasse-aviso repasse-erro" role="alert">
+        Há {moeda(dados.deficit_pago)} de repasses acima da comissão atualmente liberada. Novos fechamentos e pagamentos estão bloqueados até a conciliação.
+      </p>}
+
+      <section className="clientes-painel" aria-label="Dados de repasses">
+        <div className="repasse-abas" role="group" aria-label="Seções de repasses">
+          {abas.map(item => <button type="button" key={item} aria-pressed={aba === item} onClick={() => setAba(item)}>{item}</button>)}
+        </div>
+
+        {aba === 'Demonstrativo' && <section aria-labelledby="repasse-demonstrativo">
+          <header className="repasse-secao-cabecalho">
+            <div><h2 id="repasse-demonstrativo">Demonstrativo por comanda</h2><p>Comissões do profissional pela data do atendimento.</p></div>
+            <button className="repasse-primario" type="button" disabled={Boolean(motivoFechamento)}
+              aria-describedby={motivoFechamento ? 'motivo-fechamento' : undefined}
+              onClick={() => enviar(base, periodo)}>Fechar período</button>
+          </header>
+          {motivoFechamento && <p id="motivo-fechamento" className="repasse-nota">{motivoFechamento}</p>}
+          {comandasVisiveis.length ? <>
+            <div className="repasse-tabela-scroll" role="region" aria-label="Comandas do demonstrativo" tabIndex={0}>
+              <table className="repasse-tabela">
+                <thead><tr><th scope="col">Comanda</th><th scope="col">Atendimento</th><th scope="col">Cliente</th>
+                  <th scope="col">Comissão total</th><th scope="col">Liberada</th><th scope="col">Situação</th><th scope="col">Detalhes</th></tr></thead>
+                <tbody>{comandasVisiveis.map(comanda => {
+                  const aberta = comandaAberta === comanda.comanda_id;
+                  const codigo = identificarComanda(comanda.comanda_id);
+                  return <Fragment key={comanda.comanda_id}>
+                    <tr>
+                      <th scope="row">{codigo}</th><td>{data(comanda.origem)}</td><td>{comanda.cliente ?? 'Sem cliente vinculado'}</td>
+                      <td>{moeda(comanda.gerada)}</td><td>{moeda(comanda.liberada)}</td>
+                      <td><span className="clientes-badge" data-vinculada={comanda.situacao === 'repassada'}>{situacoes[comanda.situacao]}</span>
+                        {comanda.estorno_cliente && <small>Com ajuste de estorno do cliente</small>}</td>
+                      <td><button type="button" className="clientes-icone" aria-expanded={aberta}
+                        aria-label={(aberta ? 'Recolher ' : 'Expandir ') + codigo}
+                        aria-controls={aberta ? `repasse-comanda-${comanda.comanda_id}` : undefined}
+                        onClick={() => setComandaAberta(aberta ? null : comanda.comanda_id)}>
+                        <Icone nome="expand_more" />
+                      </button></td>
+                    </tr>
+                    {aberta && <tr><td colSpan={7} className="repasse-detalhes" id={`repasse-comanda-${comanda.comanda_id}`}>
+                      <table className="repasse-tabela repasse-tabela-interna" aria-label={`Itens de ${codigo}`}>
+                        <thead><tr><th scope="col">Item</th><th scope="col">Base de cálculo</th><th scope="col">Percentual aplicado</th>
+                          <th scope="col">Comissão gerada</th><th scope="col">Liberada</th></tr></thead>
+                        <tbody>{comanda.itens.map(item => <tr key={item.item_id}>
+                          <th scope="row">{item.descricao}<small>{item.tipo === 'servico' ? 'Serviço' : 'Produto'}</small></th>
+                          <td>{moeda(item.base)}</td><td>{percentual.format(Number(item.percentual) / 100)}</td>
+                          <td>{moeda(item.gerada)}</td><td>{moeda(item.liberada)}</td>
+                        </tr>)}</tbody>
+                        <tfoot><tr><th scope="row" colSpan={3}>Total da comissão</th>
+                          <td>{moeda(comanda.gerada)}</td><td>{moeda(comanda.liberada)}</td></tr></tfoot>
+                      </table>
+                    </td></tr>}
+                  </Fragment>;
+                })}</tbody>
+              </table>
+            </div>
+            <footer className="clientes-rodape listagem-paginacao">
+              <span role="status">Mostrando {primeiroItem + 1}–{primeiroItem + comandasVisiveis.length} de {totalItens} comandas</span>
+              {paginas > 1 && <PaginacaoListagem rotulo="Paginação do demonstrativo" pagina={paginaAtual} total={paginas} mudar={setPagina} />}
+            </footer>
+          </> : <p className="clientes-estado">Nenhuma comissão no período selecionado.</p>}
+        </section>}
+
+        {aba === 'Fechamentos e saldo' && <section aria-labelledby="repasse-fechamentos">
+          <header className="repasse-secao-cabecalho"><h2 id="repasse-fechamentos">Fechamentos e saldo</h2></header>
+          {dados.fechamentos.length ? <div className="repasse-tabela-scroll" role="region" aria-label="Fechamentos e saldo" tabIndex={0}>
+            <table className="repasse-tabela">
+              <thead><tr><th scope="col">Período fechado</th><th scope="col">Consolidado</th><th scope="col">Pago líquido</th>
+                <th scope="col">Ajustes</th><th scope="col">Saldo a pagar</th><th scope="col">Ações</th></tr></thead>
+              <tbody>{dados.fechamentos.map(f => <tr key={f.id}>
+                  <th scope="row">{data(f.inicio)} a {data(f.fim)}
+                    <small>Registrado em {data(f.registrado_em)}</small><small>Responsável: {f.registrado_por}</small>
+                  </th>
+                  <td>{moeda(f.valor)}</td><td>{moeda(f.pago)}</td><td>{moeda(f.ajuste_negativo)}</td>
+                  <td>{moeda(f.disponivel)}</td>
+                  <td><button type="button" disabled={bloqueada || dados.bloqueado || Number(f.disponivel) <= 0}
+                    onClick={() => { setFechamento(f.id); setPagamento(''); setValor(''); }}>Registrar repasse</button></td>
+                </tr>)}</tbody>
+            </table>
+          </div> : <p className="clientes-estado">Nenhum fechamento registrado para este profissional na filial.</p>}
+          {fechamento && !pagamento && <form className="repasse-form" onSubmit={e => {
+            e.preventDefault();
+            enviar(`${base}/${fechamento}/pagamentos`, { valor: valor.replace(',', '.'), metodo, data_pagamento: new Date().toISOString() });
+          }}>
+            <h3>Registrar repasse confirmado</h3>
+            <p>Registre um pagamento já confirmado externamente. O sistema não realiza transferências.</p>
+            <div className="repasse-campos">
+              <label>Valor (R$)<input required inputMode="decimal" value={valor} onChange={e => setValor(e.target.value)} /></label>
+              <label>Método<select value={metodo} onChange={e => setMetodo(e.target.value)}>
+                <option value="pix">Pix</option><option value="dinheiro">Dinheiro</option><option value="transferencia">Transferência</option>
+              </select></label>
+            </div>
+            <div className="repasse-acoes-form">
+              <button type="button" disabled={ocupado} onClick={() => setFechamento('')}>Cancelar</button>
+              <button className="repasse-primario" type="submit" disabled={bloqueada || dados.bloqueado}>Confirmar repasse</button>
+            </div>
+          </form>}
+        </section>}
+
+        {aba === 'Histórico' && <section aria-labelledby="repasse-historico">
+          <header className="repasse-secao-cabecalho"><h2 id="repasse-historico">Histórico</h2></header>
+          <h3 className="repasse-nota">Repasses registrados</h3>
+          {dados.pagamentos.length ? <div className="repasse-tabela-scroll" role="region" aria-label="Repasses registrados" tabIndex={0}>
+            <table className="repasse-tabela">
+              <thead><tr><th scope="col">Data do pagamento</th><th scope="col">Método</th><th scope="col">Valor</th>
+                <th scope="col">Estornado</th><th scope="col">Ações</th></tr></thead>
+              <tbody>{dados.pagamentos.map(p => <Fragment key={p.id}><tr>
+                <th scope="row">{data(p.data_pagamento)}<small>Responsável: {p.registrado_por}</small></th>
+                <td>{metodos[p.metodo] ?? p.metodo}</td><td>{moeda(p.valor)}</td><td>{moeda(p.estornado)}</td>
+                <td><div className="repasse-atalhos">
+                  <button type="button" aria-expanded={repasseAberto === p.id}
+                    aria-controls={repasseAberto === p.id ? `origens-repasse-${p.id}` : undefined}
+                    onClick={() => setRepasseAberto(repasseAberto === p.id ? null : p.id)}>Ver origens</button>
+                  <button type="button" disabled={bloqueada || Number(p.estornado) >= Number(p.valor)}
+                    onClick={() => { setFechamento(p.fechamento_id); setPagamento(p.id); setValor(''); setMotivo(''); }}>Estornar repasse</button>
+                </div></td>
+              </tr>
+              {repasseAberto === p.id && <tr><td colSpan={5} className="repasse-detalhes" id={`origens-repasse-${p.id}`}>
+                {p.itens.length ? <table className="repasse-tabela repasse-tabela-interna" aria-label="Comandas e itens deste repasse">
+                  <thead><tr><th scope="col">Comanda</th><th scope="col">Item</th><th scope="col">Repassado</th>
+                    <th scope="col">Estornado</th><th scope="col">Líquido</th></tr></thead>
+                  <tbody>{p.itens.map(item => <tr key={item.item_id}>
+                    <th scope="row">{identificarComanda(item.comanda_id)}<small>{data(item.origem)}</small></th>
+                    <td>{item.descricao}</td><td>{moeda(item.valor)}</td><td>{moeda(item.estornado)}</td><td>{moeda(item.liquido)}</td>
+                  </tr>)}</tbody>
+                </table> : <p>Nenhum item rastreável para este repasse.</p>}
+              </td></tr>}
+              </Fragment>)}</tbody>
+            </table>
+          </div> : <p className="clientes-estado">Nenhum repasse registrado.</p>}
+          <h3 className="repasse-nota">Estornos</h3>
+          {dados.estornos.length ? <div className="repasse-tabela-scroll" role="region" aria-label="Estornos" tabIndex={0}>
+            <table className="repasse-tabela">
+              <thead><tr><th scope="col">Data</th><th scope="col">Motivo</th><th scope="col">Valor estornado</th></tr></thead>
+              <tbody>{dados.estornos.map(e => <tr key={e.id}>
+                <th scope="row">{data(e.registrado_em)}<small>Responsável: {e.registrado_por}</small></th>
+                <td>{e.motivo}</td><td>{moeda(e.valor)}</td>
+              </tr>)}</tbody>
+            </table>
+          </div> : <p className="clientes-estado">Nenhum estorno registrado.</p>}
+          {fechamento && pagamento && <form className="repasse-form" onSubmit={e => {
+            e.preventDefault();
+            enviar(`${base}/${fechamento}/pagamentos/${pagamento}/estornos`, { valor: valor.replace(',', '.'), motivo });
+          }}>
+            <h3>Estorno administrativo</h3>
+            <div className="repasse-campos">
+              <label>Valor (R$)<input required inputMode="decimal" value={valor} onChange={e => setValor(e.target.value)} /></label>
+              <label>Motivo<textarea required value={motivo} onChange={e => setMotivo(e.target.value)} /></label>
+            </div>
+            <div className="repasse-acoes-form">
+              <button type="button" disabled={ocupado} onClick={() => { setFechamento(''); setPagamento(''); }}>Cancelar</button>
+              <button className="repasse-primario" type="submit" disabled={bloqueada}>Confirmar estorno</button>
+            </div>
+          </form>}
+        </section>}
+      </section>
     </>}
-  </main>;
+  </section>;
 }

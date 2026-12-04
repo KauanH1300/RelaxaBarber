@@ -13,6 +13,32 @@ const { default: api } = await carregarTs('services/api.ts');
 const a = { id: 'a', nome: 'A', fuso_horario: 'America/Recife' };
 const b = { ...a, id: 'b', nome: 'B' };
 
+test('troca manual é cancelável e não altera o contexto antes da aprovação', () => {
+  contexto.mudarContexto(obterToken(), 'a');
+  const antes=contexto.contextoAtual();
+  const bloquear=event=>{ assert.equal(event.detail.origem,'a'); assert.equal(event.detail.destino,'b'); event.preventDefault(); };
+  window.addEventListener(contexto.EVENTO_TROCA_FILIAL,bloquear);
+  assert.equal(contexto.permitirTrocaFilial('b'),false);
+  assert.deepEqual(contexto.contextoAtual(),antes);
+  window.removeEventListener(contexto.EVENTO_TROCA_FILIAL,bloquear);
+  assert.equal(contexto.permitirTrocaFilial('b'),true);
+  assert.deepEqual(contexto.contextoAtual(),antes);
+});
+
+for(const voltar of [false,true])test(`troca durante obtenção do CSRF impede envio da escrita${voltar?' inclusive A-B-A':''}`, async()=>{
+  contexto.mudarContexto(obterToken(),'a');
+  let pronta,liberar,escritas=0;
+  const iniciou=new Promise(resolve=>pronta=resolve);
+  api.defaults.adapter=config=>{
+    if(config.url==='/auth/csrf')return new Promise(resolve=>{liberar=()=>resolve({status:200,data:{csrf:'teste'},headers:{},config});pronta();});
+    escritas++;return Promise.resolve({status:200,data:{},headers:{},config});
+  };
+  const pedido=api.post('/comandas/ficticia/recebimentos',{pagamentos:[]});
+  await iniciou;
+  contexto.mudarContexto(obterToken(),'b');if(voltar)contexto.mudarContexto(obterToken(),'a');
+  liberar();await assert.rejects(pedido,axios.isCancel);assert.equal(escritas,0);
+});
+
 test('restauração exige acesso atual e preferência é isolada por usuário', () => {
   assert.equal(contexto.filialRestauravel([a], null), 'a');
   assert.equal(contexto.filialRestauravel([a,b], null), null);

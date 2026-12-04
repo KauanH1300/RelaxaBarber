@@ -69,6 +69,44 @@ def test_troca_revoga_todas_as_sessoes(api, equipe):
     assert login(api)[0] == 401 and login(api, NOVA)[0] == 200
 
 
+@pytest.mark.parametrize('mudanca', [
+    {'email': 'novo-funcionario@example.com'},
+    {'perfil': 'recepcao'},
+    {'ativo': False},
+])
+def test_edicao_da_identidade_invalida_codigo_emitido(api, pg, equipe, monkeypatch, mudanca):
+    from app.core.security import hash_senha
+    from app.models import Usuario
+    from app.services import entrega_codigo_cliente
+
+    codigos = []
+    monkeypatch.setattr(entrega_codigo_cliente, 'enviar', lambda email, codigo: codigos.append(codigo))
+    # A fixture de runtime da recuperação só concede escrita de senha na tabela legada.
+    # Este cenário também percorre a edição administrativa.
+    with pg.begin() as conn:
+        conn.execute(text('GRANT UPDATE (nome, email, telefone, perfil, ativo) ON public.usuarios TO relaxabarber_runtime'))
+    with Session(pg) as db, db.begin():
+        funcionario = db.get(Usuario, equipe['user'])
+        funcionario.email = 'funcionario@example.com'
+        funcionario.senha_hash = hash_senha(ANTIGA)
+        funcionario_id = funcionario.id
+    dados = {'nome': 'Funcionário teste', 'email': 'funcionario@example.com', 'perfil': 'barbeiro', 'ativo': True}
+    token = login(api)[1]['access_token']
+    status, solicitacao = post(api, 'recuperar', {'email': dados['email']})
+    assert status == 202 and len(codigos) == 1
+    resposta = chamar(api, f'/usuarios/{funcionario_id}', method='PATCH', dados=dados | mudanca, token=token)
+    assert resposta[0] == 200, resposta
+    if mudanca.get('ativo') is False:
+        assert chamar(api, f'/usuarios/{funcionario_id}', method='PATCH', dados=dados, token=token)[0] == 200
+    pedido = {'solicitacao_id': solicitacao['solicitacao_id'], 'codigo': codigos[0], 'senha': NOVA}
+    assert post(api, 'redefinir', pedido)[0] == 400
+    identidade = {'username': mudanca.get('email', dados['email'])}
+    assert chamar(api, '/auth/login', method='POST', form=True, dados=identidade | {'password': NOVA})[0] == 401
+    status, sessao = chamar(api, '/auth/login', method='POST', form=True, dados=identidade | {'password': ANTIGA})
+    assert status == 200
+    assert chamar(api, '/auth/me', token=sessao['access_token'])[1]['perfil'] == mudanca.get('perfil', dados['perfil'])
+
+
 def test_recuperacao_neutra_pos_resposta_e_uso_unico(api, pg, equipe, monkeypatch):
     from app.services import entrega_codigo_cliente as entrega
 

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useFilial } from '../../services/filialEstado';
 import { useUsuario } from '../../services/usuario';
 import api from '../../services/api';
+import { mensagemErro } from '../../services/erros';
 import { DIAS_SEMANA, chaveRascunho, consultarHorarios, diasDaResposta, erroHorarios, lerRascunho, podeEditarHorarios, salvarHorarios, serializarHorarios } from '../../services/horarios';
 import type { DiaHorario, SemanaHorario } from '../../services/horarios';
 import { SemanaExpediente } from './SemanaExpediente';
@@ -11,6 +12,7 @@ import '../unidade/ListagemClientes.css';
 import './horarios.css';
 import { Icone } from '../../components/Icone';
 import { AlertasEstoque } from '../../components/AlertasEstoque';
+import { EVENTO_TROCA_FILIAL } from '../../services/filialAtiva';
 
 export function HorariosFilial() {
   const { filialId, filiais } = useFilial();
@@ -30,22 +32,22 @@ export function HorariosFilial() {
 
 function ConfiguracaoPublica({ filialId, administrador }: { filialId: string; administrador: boolean }) {
   const [endereco, setEndereco] = useState(''); const [ativa, setAtiva] = useState(false);
-  const [salvos, setSalvos] = useState<{ endereco: string; ativa: boolean } | null>(null);
+  const [salvos, setSalvos] = useState<{ endereco: string; ativa: boolean; versao: string } | null>(null);
   const pendente = !!salvos && (endereco !== salvos.endereco || ativa !== salvos.ativa);
   const [mensagem, setMensagem] = useState(''); const [carregando, setCarregando] = useState(true);
   const [salvando, setSalvando] = useState(false);
   const [falhou, setFalhou] = useState(false);
   const [tentativa, setTentativa] = useState(0);
   const enviando = useRef(false);
-  useEffect(() => { const c = new AbortController(); api.get<{ id: string; endereco: string | null; agenda_publica: boolean }[]>('/filiais', { signal: c.signal }).then(r => {
+  useEffect(() => { const c = new AbortController(); api.get<{ id: string; endereco: string | null; agenda_publica: boolean; atualizado_em: string }[]>('/filiais', { signal: c.signal }).then(r => {
     const filial = r.data.find(f => f.id === filialId); if (!filial) throw new Error('Filial não encontrada');
-    setEndereco(filial.endereco || ''); setAtiva(filial.agenda_publica); setSalvos({ endereco: filial.endereco || '', ativa: filial.agenda_publica }); setCarregando(false);
+    setEndereco(filial.endereco || ''); setAtiva(filial.agenda_publica); setSalvos({ endereco: filial.endereco || '', ativa: filial.agenda_publica, versao: filial.atualizado_em }); setCarregando(false);
   }).catch(() => { if (!c.signal.aborted) { setMensagem('Não foi possível carregar a configuração da filial.'); setFalhou(true); setCarregando(false); } }); return () => c.abort(); }, [filialId, tentativa]);
   async function salvar(e: React.FormEvent) { e.preventDefault(); setMensagem('');
-    if (enviando.current || carregando || falhou || !pendente) return;
+    if (enviando.current || carregando || falhou || !pendente || !salvos) return;
     enviando.current = true; setSalvando(true);
-    try { await api.put(`/filiais/${filialId}/agenda-publica`, { endereco: endereco.trim() || null, agenda_publica: ativa }); setSalvos({ endereco, ativa }); setMensagem('Configuração salva.'); }
-    catch { setMensagem('Não foi possível salvar a configuração.'); }
+    try { const { data } = await api.put<{ atualizado_em: string }>(`/filiais/${filialId}/agenda-publica`, { endereco: endereco.trim() || null, agenda_publica: ativa, atualizado_em_esperado: salvos.versao }); setSalvos({ endereco, ativa, versao: data.atualizado_em }); setMensagem('Configuração salva.'); }
+    catch (falha) { setMensagem(mensagemErro(falha, 'Não foi possível salvar a configuração.')); }
     finally { enviando.current = false; setSalvando(false); }
   }
   if (!administrador) return null;
@@ -112,15 +114,16 @@ function EditorHorarios({ filialId }: { filialId: string }) {
       }
     };
     const trocar = (event: Event) => {
-      if (!(event.target instanceof Element) || !event.target.matches('select[aria-label="Filial ativa"]')) return;
-      if (!window.confirm('Há alterações não salvas. Trocar de filial?')) {
-        event.stopPropagation(); (event.target as HTMLSelectElement).value = filialId;
+      if (event.defaultPrevented) return;
+      const atualizando = (event as CustomEvent).detail?.motivo === 'atualizacao';
+      if (!window.confirm(atualizando ? 'Há alterações não salvas. Atualizar as unidades?' : 'Há alterações não salvas. Trocar de filial?')) {
+        event.preventDefault();
       }
     };
     window.addEventListener('beforeunload', sair);
     document.addEventListener('click', navegar, true);
-    document.addEventListener('change', trocar, true);
-    return () => { window.removeEventListener('beforeunload', sair); document.removeEventListener('click', navegar, true); document.removeEventListener('change', trocar, true); };
+    window.addEventListener(EVENTO_TROCA_FILIAL, trocar);
+    return () => { window.removeEventListener('beforeunload', sair); document.removeEventListener('click', navegar, true); window.removeEventListener(EVENTO_TROCA_FILIAL, trocar); };
   }, [pendente, salvando, filialId]);
 
   function alterar(dia: DiaHorario) {

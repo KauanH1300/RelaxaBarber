@@ -28,6 +28,21 @@
 .acesso-alternancia a[aria-current] { background:#272a2e; color:var(--color-primary); box-shadow:0 1px 3px #0004; }
 .acesso-alternancia svg { width:18px; height:18px; flex-shrink:0; }
 .acesso-form fieldset { padding:0; margin:0; border:0; min-width:0; display:flex; flex-direction:column; gap:16px; }
+.acesso-dispositivo {
+  display:flex; align-items:center; gap:12px; min-height:48px; padding:10px 14px;
+  border:1px solid #ffffff21; border-radius:8px; background:#ffffff05;
+  font-size:14px; line-height:1.45; cursor:pointer;
+}
+.acesso-dispositivo:has(input:checked) {
+  border-color:color-mix(in srgb, var(--color-primary) 48%, transparent);
+  background:color-mix(in srgb, var(--color-primary) 7%, transparent);
+}
+.acesso-dispositivo input {
+  flex:none; width:18px; height:18px; margin:0; accent-color:var(--color-primary);
+  color-scheme:dark; cursor:inherit;
+}
+.acesso-dispositivo input:focus-visible { outline:2px solid var(--color-primary); outline-offset:3px; }
+.acesso-dispositivo:has(input:disabled) { cursor:default; opacity:.65; }
 .acesso-rotulo { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:6px; font-size:12px; line-height:18px; font-weight:600; }
 .acesso-rotulo>span { font-size:11px; color:#99907c; font-weight:400; }
 .acesso a { text-underline-offset:4px; }.acesso-rotulo a { color:var(--color-primary); text-decoration:none; }

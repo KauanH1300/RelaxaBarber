@@ -1,0 +1,73 @@
+.servicos-novo,
+.servicos-editar {
+  display: inline-flex;
+  min-height: 36px;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  font-size: .8125rem;
+  font-weight: 600;
+}
+
+.servicos-novo { padding: 5px 12px; }
+.servicos-editar {
+  min-height: 34px;
+  width: 33px;
+  border-color: var(--clientes-borda);
+  background: #24282d;
+  color: var(--clientes-texto);
+}
+.servicos-editar:hover { background: #30363c; }
+
+.servicos-filtros .agenda-seletor { width: 164px; }
+.servicos-filtros .agenda-seletor-painel {
+  inset-inline-start: auto;
+  inset-inline-end: 0;
+  width: 100%;
+  padding: 4px;
+  z-index: 10;
+}
+.servicos-filtros .agenda-profissionais-opcoes button:disabled { opacity: .45; cursor: not-allowed; }
+
+.servicos-tabela-scroll { overflow-x: auto; }
+.servicos-lista-tabela {
+  width: 100%;
+  min-width: 760px;
+  table-layout: fixed;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: .875rem;
+}
+.servicos-lista-tabela thead { background: #20252a; color: var(--clientes-suave); }
+.servicos-lista-tabela thead th { padding: 9px 14px; font-size: .8125rem; font-weight: 600; }
+.servicos-lista-tabela thead th:nth-child(1) { width: 32%; }
+.servicos-lista-tabela thead th:nth-child(2) { width: 13%; }
+.servicos-lista-tabela thead th:nth-child(3) { width: 12%; }
+.servicos-lista-tabela thead th:nth-child(4) { width: 16%; }
+.servicos-lista-tabela thead th:nth-child(5) { width: 13%; }
+.servicos-lista-tabela thead th:nth-child(6) { width: 14%; }
+.servicos-lista-tabela thead th:last-child { text-align: right; }
+.servicos-lista-tabela tbody tr { height: 54px; border-top: 1px solid var(--clientes-borda); }
+.servicos-lista-tabela tbody tr:is(:hover, :focus-within) { background: #ffffff04; }
+.servicos-lista-tabela tbody :is(th, td) { padding: 8px 14px; }
+.servicos-lista-tabela tbody th { font-weight: 600; overflow-wrap: anywhere; }
+.servicos-lista-tabela :is(thead th, td) { white-space: nowrap; }
+.servicos-lista-tabela td { font-variant-numeric: tabular-nums; }
+.servicos-lista-tabela .clientes-avatar { border-radius: 8px; }
+.servicos-lista-tabela .clientes-badge { font-size: .75rem; }
+
+.servicos-paginacao,
+.servicos-paginacao nav { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.servicos-paginacao { justify-content: space-between; }
+.servicos-paginacao button:disabled,
+.servicos-lista-tabela button:disabled { opacity: .45; cursor: not-allowed; }
+.servicos-retorno { margin: 0 0 10px; padding: 10px 12px; font-size: .875rem; }
+.servicos-retorno p { margin-bottom: 6px; }
+.servicos-retorno [role="alert"],
+.servicos-retorno[role="alert"] { color: #ffb4ab; }
+
+@container (max-width: 440px) {
+  .listagem-servicos .clientes-pesquisa { max-width: none; }
+}

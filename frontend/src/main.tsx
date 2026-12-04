@@ -1,3 +1,4 @@
+import { Filiais } from './pages/filiais/Filiais';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { RecuperarSenhaEquipe } from './pages/auth/RecuperarSenhaEquipe';
@@ -5,6 +6,7 @@ import { BrowserRouter, Routes, Route, Link, Navigate } from 'react-router-dom';
 import App from './pages/auth/Login';
 import { ListaServicos } from './pages/servicos/ListaServicos';
 import { FormServico } from './pages/servicos/FormServico';
+import { ModalInsumosServico } from './pages/servicos/ModalInsumosServico';
 import { Layout } from './components/layout';
 import  Agenda from './pages/agendamentos/Agenda';
 import { NovoAgendamentoPagina, ReagendamentoPagina } from './pages/agendamentos/NovoAgendamentoPagina';
@@ -57,16 +59,21 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
         <Route path="/comandas" element={<Comandas />} />
         <Route path="/repasses" element={<SomenteAdministrador mensagem="Sem permissão para acessar repasses." retorno="/agendamentos"><Repasses /></SomenteAdministrador>} />
         <Route path="/gerencial" element={<SomenteAdministrador mensagem="Sem permissão para acessar o Gerencial." retorno="/agendamentos"><React.Suspense fallback={<p role="status">Carregando Gerencial…</p>}><Gerencial /></React.Suspense></SomenteAdministrador>} />
-        <Route path="/estoque" element={<Estoque />} />
-        <Route path="/estoque/:id/editar" element={<EditarProduto />} />
+        <Route path="/estoque" element={<Estoque />}>
+          <Route path=":id/editar" element={<EditarProduto />} />
+        </Route>
+        <Route path="/filiais" element={<Filiais />} />
         <Route path="/expediente" element={<HorariosFilial />} />
         <Route path="/perfil" element={<Perfil />} />
         <Route path="/agendamentos" element={<Agenda />} />
         <Route path="/agendamentos/novo" element={<NovoAgendamentoPagina />} />
         <Route path="/agendamentos/:id/reagendar" element={<ReagendamentoPagina />} />
-        <Route path="/servicos" element={<ListaServicos />} />
-        <Route path="/servicos/novo" element={<SomenteAdministrador><FormServico /></SomenteAdministrador>} />
-        <Route path="/servicos/:id/editar" element={<SomenteAdministrador><FormServico /></SomenteAdministrador>} />
+        <Route path="/servicos" element={<ListaServicos />}>
+          <Route path="novo" element={<SomenteAdministrador><FormServico /></SomenteAdministrador>} />
+          <Route path=":id/editar" element={<SomenteAdministrador><FormServico /></SomenteAdministrador>}>
+            <Route path="insumos" element={<ModalInsumosServico />} />
+          </Route>
+        </Route>
       </Route>
 
 <Route path="/" element={<InicioPublico />} />

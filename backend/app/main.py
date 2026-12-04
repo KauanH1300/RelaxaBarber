@@ -60,6 +60,7 @@ async def validation_exception_handler(
     exc: RequestValidationError
 ):
     erros = []
+    fluxo_recuperacao = request.url.path.rstrip("/") in {"/auth/recuperar", "/portal-clientes/recuperar"}
     fluxo_servicos = request.url.path == "/servicos" or request.url.path.startswith("/servicos/")
     nomes_campos_servico = {
         "nome": "Nome", "preco": "Preço", "tempo_estimado": "Tempo estimado",
@@ -72,6 +73,9 @@ async def validation_exception_handler(
         campo = erro["loc"][-1]
         tipo = erro["type"]
         msg = erro["msg"]
+        if fluxo_recuperacao and campo == "email" and tipo != "missing":
+            erros.append("Informe um endereço de e-mail válido.")
+            continue
         if PUBLICADA and (campo in {'password', 'username', 'senha', 'senha_atual', 'senha_atual_admin',
                                     'codigo', 'token', 'email', 'email_novo'}
                           or tipo in {'extra_forbidden', 'json_invalid'}):

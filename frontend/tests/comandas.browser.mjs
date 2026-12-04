@@ -1,3 +1,4 @@
+import { selecionarFilial } from './helpers/selecionarFilial.mjs';
 /** Firefox real + API fictícia local; nunca conecta ao Supabase.
  * Execute em frontend: node tests/comandas.browser.mjs (Node 22+, Firefox instalado).
  */
@@ -161,7 +162,7 @@ try {
   panelMode = 'error'; await click('.comandas-controles-filtro > button[type=button]'); await waitText('Consulta temporariamente indisponível');
   panelMode = 'empty'; await click('.comandas-estado button'); await waitText('Nenhuma comanda encontrada');
   panelMode = 'normal';
-  await evaluate(`(()=>{const select=document.querySelector('[aria-label="Filial ativa"]');select.value=${JSON.stringify(b)};select.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+  await selecionarFilial(evaluate,b);
   await waitFor(() => requests.some((r) => r.path === '/comandas/painel' && r.params.filial_id === b), 'filial B'); await waitText('Nenhuma comanda encontrada');
   role = 'barbeiro';
   await evaluate(`localStorage.setItem('relaxabarber:filial:${own}',${JSON.stringify(a)})`);
