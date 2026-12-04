@@ -7,7 +7,7 @@
 .gestao-filiais h1 { font-size: 1.6rem; font-weight: 700; }
 .gestao-filiais-resumo {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr));
   gap: 10px;
 }
 .gestao-filiais-resumo > div,
@@ -69,19 +69,40 @@
 .gestao-filiais-acoes details { position: relative; }
 .gestao-filiais-acoes summary { display: grid; place-items: center; cursor: pointer; }
 .gestao-filiais-acoes summary::-webkit-details-marker { display: none; }
-.gestao-filiais-acoes details button {
-  position: absolute;
-  z-index: 2;
-  top: calc(100% + 4px);
-  right: 0;
-  width: max-content;
-  box-shadow: 0 4px 12px #0007;
+
+.gestao-filiais-cabecalho { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+.gestao-filiais-primario {
+  display: inline-flex; align-items: center; gap: 6px; border-radius: 8px; padding: 8px 12px;
+  background: var(--color-primary); color: var(--color-on-primary); font-weight: 700;
 }
-.gestao-filiais-acoes details button,
-.gestao-filiais-erro { color: var(--color-error); }
+.gestao-filiais-erro, .gestao-filiais-acoes button.gestao-filiais-erro { color: var(--color-error); }
+.gestao-filiais :is(button, summary):disabled { opacity: .55; cursor: not-allowed; }
+.gestao-filiais-menu {
+  display: grid; position: absolute; z-index: 2; top: calc(100% + 4px); right: 0;
+  width: max-content; padding: 4px; gap: 4px; border-radius: 8px;
+  background: var(--color-surface-container-high); box-shadow: 0 4px 12px #0007;
+}
+.gestao-filiais-menu button { text-align: left; }
+.gestao-filiais-dialogo {
+  position: fixed; inset: 0; margin: auto; width: min(480px, calc(100% - 24px));
+  max-height: calc(100dvh - 24px); overflow: auto; border-radius: 12px;
+  border: 1px solid #40434a; background: var(--color-surface-container-low);
+  color: var(--color-on-surface); padding: 18px; color-scheme: dark;
+}
+.gestao-filiais-dialogo::backdrop { background: #000a; }
+.gestao-filiais-dialogo :is(form, fieldset) { display: grid; gap: 12px; min-width: 0; }
+.gestao-filiais-dialogo h2 { font-size: 1.2rem; font-weight: 700; }
+.gestao-filiais-dialogo p { overflow-wrap: anywhere; }
+.gestao-filiais-dialogo label { display: grid; gap: 4px; }
+.gestao-filiais-dialogo label input:not([type="checkbox"]) {
+  min-width: 0; padding: 8px; border: 1px solid #54565c; border-radius: 8px;
+  background: var(--color-surface-container);
+}
+.gestao-filiais-dialogo .gestao-filiais-checkbox { display: flex; align-items: center; gap: 8px; }
+.gestao-filiais-dialogo footer { display: flex; flex-wrap: wrap; justify-content: end; gap: 10px; }
 
 @media (max-width: 480px) {
   .gestao-filiais-acoes details[open] { flex-basis: 100%; }
   .gestao-filiais-acoes details summary { width: max-content; }
-  .gestao-filiais-acoes details button { position: static; margin-top: 4px; }
+  .gestao-filiais-menu { position: static; margin-top: 4px; }
 }

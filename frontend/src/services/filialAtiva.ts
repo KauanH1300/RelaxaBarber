@@ -1,4 +1,4 @@
-export interface Filial { id: string; nome: string; fuso_horario: string; endereco?: string | null }
+export interface Filial { id: string; nome: string; fuso_horario: string; endereco?: string | null; agenda_publica?: boolean }
 export interface MarcaContexto { versao: number; token: string | null; filialId: string | null }
 export const EVENTO_ACESSO_FILIAIS = 'relaxabarber:acesso-filiais';
 let atual: MarcaContexto = { versao: 0, token: null, filialId: null };
