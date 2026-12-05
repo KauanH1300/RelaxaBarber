@@ -1,0 +1,58 @@
+.funcionarios.funcionarios-pagina {
+  --clientes-painel: #191d21;
+  --clientes-fundo: #12161a;
+  --clientes-borda: #ffffff16;
+  --clientes-texto: #e1e2e8;
+  --clientes-suave: #b7bac3;
+  --cliente-borda: #ffffff20;
+  --cliente-controle: #24292f;
+  --cliente-painel: #1c2127;
+  --cliente-ouro: var(--color-primary);
+  width: 100%; min-width: 0; max-width: none; margin: 0; padding: 0;
+  container-type: inline-size;
+}
+.funcionarios-pagina > .clientes-topo { align-items: center; margin-bottom: 14px; }
+.funcionarios-pagina .clientes-topo h1 { margin: 0; font-weight: 700; }
+.funcionarios-pagina > .clientes-topo { width: 100%; padding: 0; }
+.funcionarios-pagina .clientes-topo p { margin-top: 4px; }
+.funcionarios-pagina .clientes-pesquisa input { padding: 0; border: 0; border-radius: 0; background: transparent; }
+.funcionarios-pagina .clientes-ferramentas .agenda-seletor > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.funcionarios-pagina .clientes-ferramentas .agenda-seletor-controle { min-height: 36px; margin: 0; background: #24282d; color: #e1e2e8; border: 1px solid #ffffff16; font-size: 12px; }
+.funcionarios-pagina .agenda-profissionais-opcoes button { margin: 0; background: transparent; color: #e1e2e8; font-size: 12px; }
+.funcionarios-pagina .funcionarios-tabela { overflow: visible; }
+.funcionarios-pagina .clientes-tabela { min-width: 0; background: transparent; }
+.funcionarios-pagina .clientes-tabela thead th { border: 0; }
+.funcionarios-pagina .clientes-tabela thead th:nth-child(1) { width: 44%; }
+.funcionarios-pagina .clientes-tabela thead th:nth-child(2) { width: 23%; }
+.funcionarios-pagina .clientes-tabela thead th:nth-child(3) { width: 110px; }
+.funcionarios-pagina .clientes-tabela thead th:nth-child(4) { width: 180px; text-align: right; }
+.funcionarios-pagina .clientes-tabela tbody :is(th,td) { border-bottom: 0; padding: 7px 14px; }
+.funcionarios-pagina .clientes-pessoa > div { min-width: 0; }
+.funcionario-email { display: block; margin-top: 3px; font-size: 12px; font-weight: 400; color: #b7bac3; overflow-wrap: anywhere; }
+.funcionario-perfil { white-space: nowrap; color: #c4c8d0; }
+.funcionario-situacao { display: inline-block; padding: 3px 8px; font-size: 11px; border: 1px solid #ffffff16; border-radius: 20px; background: #ffffff06; color: #b7bac3; }
+.funcionario-situacao[data-ativo=true] { border-color: #73d9a938; background: #73d9a914; color: #a8dcc5; }
+.funcionarios-pagina .funcionario-acoes { text-align: right; }
+.funcionarios-pagina .funcionario-acoes button.clientes-icone { display: inline-flex; vertical-align: middle; width: 32px; min-height: 34px; margin: 2px; padding: 5px; }
+.funcionarios-pagina .clientes-painel > [role=alert], .funcionarios-pagina .clientes-painel > [role=status] { margin: 0; padding: 10px 14px; }
+@container(max-width:760px) {
+  .funcionarios-pagina .clientes-tabela, .funcionarios-pagina .clientes-tabela tbody { display: block; }
+  .funcionarios-pagina .clientes-tabela thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .funcionarios-pagina .clientes-tabela tbody tr { display: grid; grid-template-columns: minmax(0,1fr) auto; height: auto; padding: 10px 12px; gap: 8px; }
+  .funcionarios-pagina .clientes-tabela tbody :is(th,td) { padding: 0; }
+  .funcionarios-pagina .clientes-tabela th[scope=row] { grid-column: 1 / -1; }
+  .funcionario-perfil { grid-column: 1; white-space: normal; font-size: 12px; }
+  .funcionarios-pagina .funcionario-acoes { grid-column: 1 / -1; }
+}
+.funcionarios-pagina .clientes-ferramentas-acoes { flex: none; justify-content: flex-end; }
+.funcionarios-pagina .clientes-ferramentas .agenda-seletor { width: 164px; }
+.funcionarios-pagina .agenda-seletor-painel { inset-inline-start: auto; inset-inline-end: 0; width: 100%; padding: 4px; z-index: 10; }
+.funcionarios-pagina .clientes-ferramentas .agenda-profissionais-opcoes button {
+  min-height: 32px;
+  padding: 5px 7px;
+  text-align: left;
+  justify-content: space-between;
+}
+@media (max-width: 540px) {
+  .funcionarios-pagina .clientes-ferramentas .agenda-seletor { flex: 1 1 95px; width: auto; }
+}

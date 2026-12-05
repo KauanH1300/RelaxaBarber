@@ -1,0 +1,92 @@
+.estoque { width:100%; margin:0 auto; color:#e1e2e8; font-size:14px }
+.estoque button { cursor:pointer }
+.estoque button:disabled { opacity:.45; cursor:not-allowed }
+.estoque .material-symbols-outlined { font-size:20px; vertical-align:middle }
+.est-eyebrow { color:var(--color-primary); font-size:11px; letter-spacing:.12em; font-weight:700; margin:0 0 9px }
+.est-eyebrow span { color:#99907c }
+.est-dourado,.est-secundario { display:inline-flex; align-items:center; justify-content:center; gap:8px; border:0; border-radius:12px; padding:12px 17px; font-weight:700; white-space:nowrap }
+.est-dourado { background:var(--color-primary); color:#241a00 }
+.est-dourado:hover { background:var(--color-primary) }
+.est-secundario { background:#272a2e; color:#e1e2e8 }
+.est-secundario:hover { background:#323539 }
+.est-mensagem { padding:12px 15px; background:#183329; color:#a4f3ca; border-radius:10px; margin-bottom:14px }
+.est-mensagem.erro { background:#3a2022; color:#ffb4ab }
+.est-pendente button { margin-top:10px }
+.est-modal-fundo { position:fixed; inset:0; z-index:100; background:#000b; display:flex; align-items:center; justify-content:center; padding:18px }
+.est-modal { background:#1d2024; border:1px solid #393c40; border-radius:16px; width:min(100%,610px); max-height:90vh; overflow:auto; box-shadow:0 20px 70px #0009; padding:24px }
+.est-modal>header { display:flex; align-items:start; justify-content:space-between; gap:12px; margin-bottom:18px }
+.est-modal h2 { font-size:23px; font-weight:700; margin:0 }
+.est-fechar { border:0; border-radius:8px; background:#323539; color:#e1e2e8; padding:6px }
+.est-form { display:flex; flex-direction:column; gap:15px; color:#d0c5af }
+.est-form p { margin:0; line-height:1.5 }
+.est-form label:not(.est-check) { display:flex; flex-direction:column; gap:6px; font-size:12px; font-weight:700 }
+.est-form input:not([type=checkbox]),.est-form select { width:100%; background:#2a2d31; border:1px solid #3a3d41; border-radius:9px; color:#e1e2e8; padding:11px; font-size:14px }
+.est-form input:focus, .est-form select:focus { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+.est-form-grade { display:grid; grid-template-columns:1fr 1fr; gap:12px }
+.est-form fieldset { display:flex; gap:18px; flex-wrap:wrap; border:1px solid #3a3d41; border-radius:10px; padding:12px }
+.est-form legend { font-size:12px; font-weight:700 }
+.est-check { display:flex; align-items:center; gap:8px }
+.est-check input { accent-color:var(--color-primary) }
+.est-form footer { display:flex; justify-content:flex-end; gap:10px }
+.est-form h3 { color:#e1e2e8; font-weight:700; margin-top:10px }
+.est-historico { max-height:230px; overflow:auto; display:grid; gap:8px }
+.est-historico li { background:#272a2e; border-radius:9px; padding:12px }
+.est-historico strong,.est-historico span { display:block }
+.est-historico span { font-size:11px; margin:5px 0; color:#aaa394; overflow-wrap:anywhere }
+.est-pendente { display: block; margin: 0 0 18px; padding: 22px; background: #1d2024; border-left: 5px solid #e9c349; border-radius: 12px; }
+.est-pendente p { color:#d0c5af; margin:6px 0 0 }
+@media (max-width: 650px) {
+  .est-form-grade { grid-template-columns: 1fr; }
+  .est-modal { padding: 18px; }
+}
+
+.est-form > fieldset {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.est-notificacao {
+  position: fixed;
+  inset: 16px auto auto 16px;
+  z-index: 101;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: min(350px, calc(100vw - 32px));
+  padding: 10px 12px;
+  border: 1px solid #527562;
+  border-radius: 8px;
+  background: #20352b;
+  color: #b8e3c8;
+  box-shadow: 0 8px 22px #0006;
+  font-size: .82rem;
+}
+
+.est-notificacao p {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  margin: 0;
+}
+
+.est-notificacao button {
+  display: grid;
+  place-items: center;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 2px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+}
+
+.est-notificacao button:hover,
+.est-notificacao button:focus-visible {
+  background: #ffffff1a;
+}

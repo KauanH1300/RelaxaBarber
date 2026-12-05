@@ -1,5 +1,13 @@
 # Arquitetura do Sistema — RelaxaBarber
 
+> Este documento inclui a arquitetura planejada do produto; catálogo de produtos,
+> estoque e otimizador não devem ser presumidos disponíveis só por sua descrição.
+> Para comandas implementadas, consultar [interface](comandas-interface.md),
+> [contratos HTTP](financeiro-mvp-http.md), [transações](financeiro-mvp-servicos.md)
+> e [persistência](financeiro-mvp-persistencia.md). A conclusão do atendimento não
+> comprova pagamento; o fechamento exige quitação e confirmação financeira atômica.
+
+
 ---
 
 ## 1. Visão Geral e Estilo Arquitetural
@@ -20,7 +28,7 @@ A separação estrita de responsabilidades visa:
 +-------------------------------------------------------------------------+
 |                       CAMADA DE APRESENTAÇÃO                            |
 |                  React.js (Vite + TypeScript)                           |
-|                      Hospedagem: Vercel                                 |
+|                      Hospedagem: Render (mesma origem da API)           |
 +-------------------------------------------------------------------------+
                                   |
                                   | HTTPS / REST + Bearer JWT
@@ -64,7 +72,7 @@ A separação estrita de responsabilidades visa:
 2. A camada de aplicação valida o cabeçalho de autenticação e as permissões de acesso do perfil solicitante (RBAC).
 3. Schemas do Pydantic realizam a validação estrutural e tipagem de entrada de dados.
 4. A camada de serviços executa regras transacionais, aplicando locks no banco de dados para operações críticas de agendamento.
-5. Caso seja solicitado agendamento com o parâmetro *"Sem preferência"*, o serviço invoca o motor de otimização em processos isolados via `multiprocessing`.
+5. Para sugestões de encaixe e alocação sem preferência, o serviço aplica a heurística de pontuação com execução sequencial por padrão.
 6. Transações aprovadas são persistidas atomicamente no PostgreSQL.
 
 ---
@@ -73,7 +81,7 @@ A separação estrita de responsabilidades visa:
 
 ### 3.1. Camada de Apresentação (Frontend)
 - **Tecnologias:** React.js, Vite, TypeScript, Axios.
-- **Hospedagem:** Vercel.
+- **Hospedagem:** Serviço web no Render, junto ao FastAPI.
 - **Responsabilidade:** Renderização da interface de usuário em Single Page Application (SPA), consumo de endpoints autenticados, validações reativas de formulários e gerenciamento de estado local.
 
 ### 3.2. Camada de Aplicação (Backend)
@@ -137,7 +145,7 @@ Para eliminar ambiguidade financeira no uso de itens internos, o sistema adota e
         (Uso de bancada)                         (Venda balcão)
                        v                         v
         +-----------------------+       +-----------------------+
-        |     ConsumoInsumo     |       |      ItemComanda      |
+        |  ConsumoAtendimento   |       |      ItemComanda      |
         | - agendamento_id (FK) |       | - comanda_id (FK)     |
         | - produto_id (FK)     |       | - produto_id (FK)     |
         | - quantidade (INT)    |       | - quantidade (INT)    |
@@ -145,8 +153,14 @@ Para eliminar ambiguidade financeira no uso de itens internos, o sistema adota e
                                          +-----------------------+
 ```
 
-- **ConsumoInsumo:** Entidade operacional vinculada exclusivamente a um Agendamento. Realiza o débito do estoque físico de itens classificados como `INSUMO` no momento em que o atendimento atinge o status `CONCLUIDO`. Não gera cobrança financeira.
+- **Consumo de bancada:** `insumos_servico` associa serviços a produtos habilitados para consumo na mesma filial, com quantidade na unidade de estoque. Na conclusão, o sistema agrega a receita vigente pelos serviços da reserva, trava os produtos em ordem de ID e desconta até o saldo disponível. `consumos_atendimento` registra a demanda, a quantidade efetivamente baixada, a divergência e o vínculo com o movimento de estoque, quando houver. A chave por atendimento e insumo evita duplicidade. A conclusão e os registros são atômicos e independentes dos valores da comanda. A Agenda exibe as divergências e correções são lançadas como ajustes manuais auditados.
 - **ItemComanda:** Entidade financeira vinculada exclusivamente a uma Comanda. Registra a venda comercial de itens do tipo `REVENDA` com registro histórico do preço unitário cobrado. Gera débito no estoque e soma valor ao faturamento da comanda.
+
+### Vitrine pública e fotos de produtos
+
+A vitrine reutiliza a seleção de filiais da agenda pública. O endpoint paginado devolve nome, descrição, URL pública da foto, preço e disponibilidade. O público consulta a API, sem acesso direto ao estoque. O banco retém apenas o caminho aleatório do objeto WebP.
+
+O upload ADMIN limita o corpo a 8 MiB e valida o formato real. O backend normaliza a orientação, redimensiona para até 1200 px e reencoda em WebP com qualidade 80, sem metadados. O bucket aceita somente WebP, permite leitura pública, e o backend usa a credencial de serviço para gravar ou apagar. A fila persistida limpa arquivos substituídos, removidos ou de uploads interrompidos. URLs aleatórias permitem cache longo das fotos sem reutilizar caminhos.
 
 ### 5.2. O Modelo Financeiro de Comandas
 
@@ -186,18 +200,20 @@ O controle de autorização é validado em cada requisição por meio de `depend
 |---|---|---|
 | **ADMIN** | Acesso irrestrito a configurações globais, comissões, relatórios e gestão de usuários. | Nenhuma restrição operacional. |
 | **RECEPCAO** | Gestão da grade de agendamentos, cadastro de clientes, abertura de comandas e baixa de pagamentos. | Bloqueio total a relatórios consolidados de faturamento e taxas de comissão dos profissionais. |
-| **BARBEIRO** | Consulta restrita à sua própria grade de horários, registro de baixa de insumos de bancada e consulta de comissões pessoais. | Proibido de operar o caixa (comandas/pagamentos) e de acessar agendas de terceiros. |
+| **BARBEIRO** | Consulta restrita à sua própria grade e conclusão dos próprios atendimentos com baixa automática dos insumos. | Operações de comanda sujeitas ao próprio atendimento e ao escopo da filial; sem acesso a agendas de terceiros ou demonstrativos de comissão. |
 | **CLIENTE** | Solicitação e cancelamento de seus próprios agendamentos via autoatendimento e consulta ao catálogo digital da vitrine. | Proibido de sobrescrever tempos de serviço ou acessar qualquer módulo interno. |
 
 ---
 
 ## 8. Componente Computacional Avançado (RNF01 e RNF02)
 
-### 8.1. Arquitetura do Mecanismo de Paralelização
+### 8.1. Avaliação sequencial e paralela (RNF01)
 
 Para a alocação de clientes com a opção "Sem preferência de profissional", o sistema executa uma avaliação combinatória dos horários vagos de todos os barbeiros aptos. Devido ao Global Interpreter Lock (GIL) do Python, operações com carga computacional intensiva de CPU não escalam de forma transparente com threads convencionais.
 
-A solução utiliza o módulo `multiprocessing.ProcessPoolExecutor`:
+A avaliação sequencial é o padrão. O modo experimental usa
+`concurrent.futures.ProcessPoolExecutor` com processos iniciados via
+`multiprocessing` e aplica a mesma função de pontuação aos mesmos candidatos:
 
 ```
                        Backend (FastAPI Main Loop)
@@ -221,24 +237,42 @@ A solução utiliza o módulo `multiprocessing.ProcessPoolExecutor`:
 
 ### 8.2. Métrica de Auditoria e Speedup (RNF02)
 
-Para validação acadêmica e técnica, a rota `/agendamentos/sugestoes-encaixe` calcula e expõe a métrica de eficiência computacional:
+Os [benchmarks](otimizacao-agenda-benchmarks.md) registram os tempos e calculam o speedup:
 
 $$
 \text{Speedup} = \frac{T_{\text{sequencial}}}{T_{\text{paralelo}}}
 $$
 
-Os tempos $T_{\text{sequencial}}$ e $T_{\text{paralelo}}$ são mensurados via timers de alta resolução (`time.perf_counter`) e incluídos no objeto de metadados da resposta HTTP.
+Os scripts medem os tempos com `time.perf_counter` e calculam a eficiência dividindo o speedup pelo número de processos. As medições são do cálculo de pontuação em ambiente controlado. A API responde com horários e recomendações.
 
 ---
 
 ## 9. Matriz de Infraestrutura, Comunicação e Custos (RNF11)
 
-| Camada | Tecnologia | Protocolo de Comunicação | Hospedagem | Modelo de Custo |
-|---|---|---|---|---|
-| Apresentação | React.js (SPA) | HTTPS | Vercel | Gratuito (*Free tier*) |
-| Aplicação | Python / FastAPI | HTTPS (Origem) / TCP (Destino) | Render | Gratuito (*Free tier*) |
-| Persistência | PostgreSQL 15+ | TCP / Pooling (porta 5432 / 6543) | Supabase | Gratuito (*Free tier*) |
-| Otimizador | Python `multiprocessing` | IPC (Comunicação Interprocessos nativa) | Local ao Host Render | Custo zero (CPU do host) |
-| Autenticação | OAuth2 Bearer / JWT | HTTPS Header (`Authorization`) | Supabase / Render | Gratuito (*Free tier*) |
+**Custo inicial previsto de R$ 0/mês.** React e FastAPI compartilham um único
+serviço Render Free com subdomínio `onrender.com` e TLS incluídos. O Supabase
+Free fornece PostgreSQL e Storage. O Brevo Free entrega os e-mails
+transacionais. A estimativa pressupõe uso dentro das cotas, sem complementos
+pagos e com remetente autorizado já disponível sem custo adicional.
 
-A disponibilidade contínua dos serviços hospedados em camadas gratuitas é preservada por meio de rotinas automatizadas de *keep-alive* configuradas via GitHub Actions.
+| Serviço | Limites relevantes do plano gratuito | Quando avaliar uma opção paga | Referência paga |
+|---|---|---|---|
+| Render Free / Hobby | 750 horas Free por workspace/mês, 5 GB de tráfego de saída e 500 minutos de build/mês no Hobby. Suspensão após 15 minutos sem tráfego, com retomada que pode levar cerca de um minuto. | Necessidade de instância sempre ativa ou de mais recursos. Excedentes de tráfego ou build podem gerar cobrança com meio de pagamento vinculado, ou suspender serviços ou novos builds. | Instância Starter a partir de **US$ 7/mês**. [Preço](https://render.com/pricing) · [Limites Free](https://render.com/docs/free) · [Tráfego](https://render.com/docs/outbound-bandwidth) · [Build](https://render.com/docs/build-pipeline) |
+| Supabase Free | 500 MB de banco por projeto, 1 GB de Storage, 5 GB de tráfego de saída e 5 GB de tráfego em cache. Até dois projetos ativos e possibilidade de pausa após uma semana de baixa atividade. | Crescimento do banco, fotos ou tráfego, necessidade de operação sem pausa ou de backups automáticos. | Pro a partir de **US$ 25/mês**. [Planos e cotas](https://supabase.com/pricing) |
+| Brevo Free | 300 envios por dia. Mensagens transacionais acima da cota podem entrar em fila. | Envios recorrentes acima do limite diário ou necessidade de funcionalidades contratadas à parte. | Starter a partir de **US$ 9/mês**. [Preços](https://help.brevo.com/hc/en-us/articles/208589409-About-Brevo-s-pricing-plans) · [Limites Free](https://help.brevo.com/hc/en-us/articles/208580669-FAQs-What-are-the-limits-of-the-Free-plan) |
+| Subdomínio do Render | Endereço `onrender.com` e certificado TLS gerenciado incluídos. | Registro ou renovação caso seja adotado um domínio próprio. | Incluído no Render Free. [TLS e subdomínio](https://render.com/docs/tls) |
+
+Os preços são referências em dólares sujeitas a mudanças. O custo pode subir
+conforme o consumo, a disponibilidade exigida e as funcionalidades
+contratadas. A quantidade de clientes, por si só, não determina quando haverá
+cobrança.
+
+**RNF11 — NÃO VERIFICADO.** O custo real será avaliado após a publicação, com
+registro dos planos ativos, cotas, complementos e cobranças nos painéis dos
+provedores. A [redação original do RNF11](requisitos.md#25-custo-e-infraestrutura)
+exige tecnologias exclusivamente open-source. React, FastAPI e PostgreSQL são
+componentes de código aberto. Render e Brevo são serviços gerenciados
+comerciais, e a hospedagem gerenciada do Supabase precisa ser avaliada
+separadamente de seus componentes de código aberto. Se a exigência se aplicar
+também aos provedores, a arquitetura proposta diverge da redação e requer
+aceite explícito para essa composição.

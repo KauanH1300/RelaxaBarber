@@ -1,0 +1,65 @@
+.agenda-cancelamento-dialogo {
+  width: min(460px, calc(100% - 24px)); max-height: calc(100dvh - 24px); margin: auto;
+  padding: 0; overflow: hidden; border: 1px solid var(--agenda-borda); border-radius: 12px;
+  background: var(--agenda-painel); color: inherit; box-shadow: 0 16px 45px #0009; font-size: .82rem;
+}
+.agenda-cancelamento-dialogo[open] { display: flex; flex-direction: column; }
+.agenda-cancelamento-dialogo::backdrop { background: #07090bc4; }
+.agenda-cancelamento-cabecalho {
+  display: flex; flex: none; align-items: center; gap: 9px; padding: 11px 13px;
+  border-bottom: 1px solid var(--agenda-borda);
+}
+.agenda-cancelamento-cabecalho h2 { font-size: 1.03rem; font-weight: 700; line-height: 1.2; }
+.agenda-cancelamento-cabecalho p { margin-top: 2px; color: var(--agenda-suave); font-size: .75rem; }
+.agenda-cancelamento-icone {
+  display: grid; place-items: center; flex: none; width: 34px; height: 34px;
+  background: #43282e; color: #e8a4a8; border-radius: 8px;
+}
+.agenda-cancelamento-dialogo svg { width: 15px; height: 15px; flex: none; }
+.agenda-cancelamento-icone svg { width: 18px; height: 18px; }
+.agenda-cancelamento-dialogo button {
+  min-height: 34px; padding: 4px 8px; border: 1px solid var(--agenda-borda); border-radius: 7px;
+  background: #24282d; cursor: pointer; font-size: .78rem; font-weight: 700;
+}
+.agenda-cancelamento-dialogo button:disabled { opacity: .5; cursor: not-allowed; }
+.agenda-cancelamento-dialogo button:hover:not(:disabled) { border-color: #ffffff4a; }
+.agenda-cancelamento-cabecalho button {
+  display: grid; place-items: center; margin-inline-start: auto; min-height: 30px; width: 30px;
+  padding: 0; background: transparent; color: var(--agenda-suave);
+}
+.agenda-cancelamento-corpo {
+  min-height: 0; overflow: auto; display: grid; gap: 8px; padding: 10px 13px;
+  scrollbar-width: thin; scrollbar-color: #49444a #16191d; overscroll-behavior: contain;
+}
+.agenda-cancelamento-reserva {
+  display: grid; gap: 6px; padding: 8px 9px; border: 1px solid var(--agenda-borda);
+  border-radius: 7px; background: var(--agenda-fundo); overflow-wrap: anywhere;
+}
+.agenda-cancelamento-reserva > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 5px; }
+.agenda-cancelamento-reserva :is(strong, dt) { display: flex; align-items: center; gap: 4px; }
+.agenda-cancelamento-reserva svg { color: var(--color-primary); }
+.agenda-cancelamento-reserva dt { color: var(--agenda-suave); font-size: .72rem; }
+.agenda-cancelamento-reserva dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.agenda-cancelamento-reserva dd { font-weight: 600; }
+.agenda-cancelamento-auditoria { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 5px 8px; overflow-wrap: anywhere; }
+.agenda-cancelamento-auditoria dt { color: var(--agenda-suave); }
+.agenda-cancelamento-aviso {
+  display: flex; align-items: start; gap: 7px; padding: 7px 8px; border: 1px solid #9e55644d;
+  border-radius: 7px; background: #38252b; color: #efb9ba; font-size: .76rem; line-height: 1.4;
+}
+.agenda-cancelamento-aviso svg { margin-top: 2px; }
+.agenda-cancelamento-corpo fieldset { display: grid; gap: 7px; min-width: 0; }
+.agenda-cancelamento-motivo { display: grid; gap: 3px; font-weight: 600; }
+.agenda-cancelamento-motivo textarea {
+  width: 100%; min-height: 64px; resize: vertical; padding: 6px 8px;
+  border: 1px solid var(--agenda-borda); border-radius: 7px; background: var(--agenda-fundo); font-weight: 400;
+}
+.agenda-cancelamento-check { display: flex; align-items: center; gap: 7px; padding: 4px 0; cursor: pointer; }
+.agenda-cancelamento-erro { color: var(--color-error); }
+.agenda-cancelamento-rodape {
+  flex: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px;
+  padding: 8px 13px; border-top: 1px solid var(--agenda-borda);
+}
+.agenda-cancelamento-rodape button:only-child { grid-column: 1 / -1; }
+.agenda-cancelamento-dialogo .agenda-cancelamento-confirmar { color: #fff0ef; background: #963f4b; border-color: #b65e66; }
+.agenda-cancelamento-dialogo .agenda-cancelamento-confirmar:hover:not(:disabled) { background: #a74654; border-color: #d58489; }

@@ -1,0 +1,53 @@
+.app-shell {
+  --sidebar-largura: 216px;
+  width: 100%;
+  min-width: 0;
+}
+
+.app-sidebar {
+  position: fixed;
+  inset: 0 auto auto 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  width: var(--sidebar-largura);
+  height: 100dvh;
+}
+
+.app-sidebar-corpo {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding-bottom: 4px;
+}
+
+.app-sidebar,
+.app-sidebar-corpo {
+  color-scheme: dark;
+  scrollbar-width: thin;
+  scrollbar-color: #54565c transparent;
+}
+
+.app-sidebar-marca { height: 58px; }
+.app-sidebar nav a { padding-block: 6px; }
+.app-sidebar-perfil { flex: none; }
+.app-sidebar-perfil details > :is(a, button) { display: block; margin-top: 8px; }
+.app-sidebar :is(summary, select) { cursor: pointer; }
+
+.app-sidebar-corpo .sidebar-filial-painel { position: relative; inset: auto; margin-top: 4px; }
+.app-main { min-width: 0; margin-left: var(--sidebar-largura); }
+
+@media (min-width: 768px) and (max-height: 250px) {
+  .app-sidebar-perfil { max-height: 50%; overflow: auto; scrollbar-width: thin; }
+}
+
+@media (max-width: 767px) {
+  .app-sidebar { position: static; width: 100%; height: auto; }
+  .app-sidebar-corpo { overflow: visible; }
+  .app-sidebar-marca { height: 56px; }
+  .app-sidebar-corpo > p { display: none; }
+  .app-sidebar nav { display: flex; flex-wrap: wrap; gap: 4px; padding: 8px 12px; }
+  .app-sidebar nav a { flex: 1 0 auto; justify-content: center; margin: 0; padding: 10px; }
+  .app-sidebar-perfil { padding: 8px 12px; }
+  .app-main { margin-left: 0; padding: 18px 14px; }
+}

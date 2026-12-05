@@ -1,0 +1,81 @@
+.agendar-barbeiros {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-inline-size: 0;
+}
+
+.publico .agendar-barbeiros h2 {
+  margin: 18px 0 10px;
+  font: inherit;
+  font-weight: 700;
+}
+
+.agendar-barbeiros-lista {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.agendar-barbeiro {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  min-height: 84px;
+  gap: 11px;
+  padding: 12px;
+  border: 1px solid var(--agendar-borda);
+  border-radius: 11px;
+  background: var(--agendar-painel);
+  cursor: pointer;
+}
+
+.agendar-barbeiro:hover { border-color: #d0c5af70; }
+.agendar-barbeiro:has(:checked) {
+  border-color: var(--agendar-ouro);
+  background: color-mix(in srgb, var(--agendar-painel) 96%, var(--agendar-ouro));
+}
+.agendar-barbeiro:has(:focus-visible) { outline: 2px solid var(--agendar-ouro); outline-offset: 3px; }
+.agendar-barbeiro input { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
+.agendar-barbeiro-retrato {
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  flex: none;
+  border-radius: 9px;
+  background: var(--agendar-controle);
+  color: var(--agendar-secundario);
+}
+.agendar-barbeiro-retrato .agendar-icone { font-size: 26px; }
+.agendar-barbeiro-qualquer .agendar-barbeiro-retrato {
+  background: color-mix(in srgb, var(--agendar-ouro) 12%, transparent);
+  color: var(--agendar-ouro);
+}
+.agendar-barbeiro-nome { flex: 1; min-width: 0; line-height: 1.35; overflow-wrap: anywhere; }
+.agendar-barbeiro-nome small { display: block; margin-top: 3px; color: var(--agendar-secundario); font-size: .8125rem; }
+.agendar-barbeiro-estado {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  flex: none;
+  border: 1px solid #ffffff55;
+  border-radius: 50%;
+}
+.agendar-barbeiro:has(:checked) .agendar-barbeiro-estado {
+  background: var(--agendar-ouro);
+  border-color: var(--agendar-ouro);
+  color: var(--agendar-escuro);
+}
+.agendar-barbeiro-estado .agendar-icone { font-size: 16px; }
+
+@media (min-width: 831px) {
+  .agendar-barbeiro-nome strong { font-size: .875rem; }
+  .agendar-barbeiro-nome small { font-size: .75rem; }
+}
+
+@media (max-width: 640px) {
+  .agendar-barbeiros-lista { grid-template-columns: minmax(0, 1fr); }
+}

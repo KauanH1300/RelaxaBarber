@@ -1,0 +1,164 @@
+.comandas-pagina {
+  --comandas-borda: #ffffff16;
+  --comandas-painel: #191d21;
+  --comandas-fundo: #12161a;
+  --comandas-suave: #b7bac3;
+  container-type: inline-size;
+}
+
+.comandas-pagina .comandas-cabecalho { gap: 10px; margin-bottom: 12px; }
+.comandas-pagina .comandas-cabecalho h1 { font-size: 24px; margin: 0; }
+.comandas-pagina .comandas-cabecalho p { font-size: 12px; line-height: 1.4; margin-top: 3px; }
+.comandas-acoes, .comandas-controles-filtro {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 6px;
+}
+.comandas-acoes { justify-content: flex-end; }
+.comandas-acoes .agenda-alertas-estoque { z-index: 3; --agenda-painel: var(--comandas-painel); --agenda-borda: var(--comandas-borda); }
+.comandas-acoes .agenda-alertas-painel { width: min(280px, 85vw); }
+.comandas-pagina :is(.comandas-controles-filtro, .comandas-paginacao) button,
+.comandas-pagina .comandas-acoes > button,
+.comandas-pagina .comandas-resultados > .comandas-estado > button,
+.comandas-pagina .comandas-acoes summary {
+  min-height: 36px; padding: 5px 9px; border: 1px solid var(--comandas-borda); border-radius: 7px;
+  background: #24282d; color: var(--color-on-surface); font-size: 12px; font-weight: 600;
+}
+.comandas-pagina .comandas-acoes > button.comandas-botao-dourado {
+  background: var(--color-primary); color: #252013; border-color: transparent; box-shadow: none;
+}
+.comandas-pagina .comandas-acoes > button.comandas-botao-dourado:hover:not(:disabled) { background: var(--color-primary-hover); }
+.comandas-pagina :is(.comandas-acoes, .comandas-controles-filtro, .comandas-paginacao) .icone { width: 15px; height: 15px; }
+.comandas-pagina .comandas-cabecalho [role="alert"] { color: #ffb0b6; }
+
+.comandas-pagina .comandas-indicadores { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.comandas-pagina .comanda-indicador {
+  --indicador-cor: var(--color-primary);
+  min-height: 94px; padding: 8px 10px; border-color: var(--comandas-borda);
+  border-radius: 9px; background: var(--comandas-painel); box-shadow: none;
+}
+.comandas-pagina .comanda-indicador:nth-child(2),
+.comandas-pagina .comanda-indicador:nth-child(3) { --indicador-cor: #f5c985; }
+.comandas-pagina .comanda-indicador:nth-child(4) { --indicador-cor: #a0d9b8; }
+.comandas-pagina .comanda-indicador > div { min-height: 24px; }
+.comandas-pagina .comanda-indicador h2 { font-size: 11px; letter-spacing: 0; text-transform: none; }
+.comandas-pagina .comanda-indicador .icone {
+  display: block; width: 15px; height: 15px; padding: 4px; border-radius: 6px; color: var(--indicador-cor);
+  border-color: transparent; background: color-mix(in srgb, var(--indicador-cor) 9%, transparent);
+}
+.comandas-pagina .comanda-indicador > strong {
+  margin: 0; color: var(--indicador-cor); font-size: 21px; line-height: 1.2; font-variant-numeric: tabular-nums;
+}
+.comandas-pagina .comanda-indicador > p {
+  margin: 4px 0 0; padding: 0; border: 0; font-size: 10px; line-height: 1.3; color: var(--comandas-suave);
+}
+.comandas-pagina .comandas-escopo { margin: 5px 0 10px; line-height: 1.4; }
+
+.comandas-pagina .comandas-filtros-painel {
+  margin-bottom: 12px; border-color: var(--comandas-borda); border-radius: 9px; background: var(--comandas-painel); box-shadow: none;
+}
+.comandas-pagina .comandas-filtros { gap: 7px; padding: 8px; }
+.comandas-pagina .comandas-filtros > label { flex: 1 1 124px; gap: 3px; font-size: 11px; }
+.comandas-pagina .comandas-filtros > .agenda-seletor {
+  --cliente-borda: var(--comandas-borda);
+  --cliente-controle: var(--comandas-fundo);
+  --cliente-painel: var(--comandas-painel);
+  --cliente-ouro: var(--color-primary);
+  --cliente-secundario: var(--comandas-suave);
+  flex: 1 1 124px; gap: 3px; font-size: 11px; color: var(--comandas-suave);
+}
+.comandas-pagina .comandas-filtros .agenda-seletor-controle {
+  height: 36px; min-height: 36px; padding: 4px 8px; border-radius: 7px; font-size: 12px; color: var(--color-on-surface);
+}
+.comandas-pagina .comandas-filtros .agenda-seletor-controle .icone { width: 15px; height: 15px; }
+.comandas-pagina .comandas-filtros .agenda-seletor-controle > span[id] {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.comandas-pagina .comandas-filtros .agenda-seletor-painel {
+  z-index: 25; overflow: auto; scrollbar-width: thin; color: var(--color-on-surface);
+}
+.comandas-filtros .agenda-seletor-painel:has(.agenda-profissionais-opcoes) {
+  max-width: min(210px, calc(100vw - 24px)); padding: 4px; border-radius: 8px;
+}
+.comandas-filtros .agenda-profissionais-opcoes { max-height: 174px; gap: 2px; }
+.comandas-filtros .agenda-seletor .agenda-profissionais-opcoes button {
+  min-height: 30px; padding: 3px 6px; border-radius: 5px; font-size: 11px; overflow-wrap: anywhere;
+}
+.comandas-pagina .comandas-filtros > .comandas-busca { flex: 2 1 185px; }
+.comandas-pagina .comandas-filtros :is(input, select) {
+  height: 36px; min-height: 36px; padding: 4px 8px; border-color: var(--comandas-borda); background: var(--comandas-fundo);
+}
+.comandas-pagina .comandas-busca input { padding-inline-start: 29px; }
+.comandas-pagina .comandas-busca .icone { top: 10px; left: 8px; width: 15px; height: 15px; }
+.comandas-pagina .comandas-visualizacao { border: 0; overflow: visible; gap: 2px; }
+.comandas-pagina .comandas-visualizacao button { min-width: 36px; }
+.comandas-pagina .comandas-visualizacao button[aria-pressed=true],
+.comandas-pagina .comandas-abas button[aria-pressed=true] {
+  background: #f8e27317; color: var(--color-primary); border-color: #f8e27365;
+}
+.comandas-pagina .comandas-filtros-rodape { padding: 5px 8px; border-color: var(--comandas-borda); }
+.comandas-pagina .comandas-abas { gap: 3px; }
+.comandas-pagina .comandas-abas button { min-height: 34px; padding: 4px 7px; gap: 4px; }
+.comandas-pagina .comandas-erro-filtro { margin: 0 8px 6px; }
+
+.comandas-pagina .comandas-grid { gap: 12px; }
+.comandas-pagina .comandas-grid:not(.comandas-lista) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.comandas-pagina .comanda-card {
+  --comanda-acento: var(--color-primary);
+  border: 1px solid var(--comandas-borda); border-top: 3px solid var(--comanda-acento);
+  border-radius: 9px; background: var(--comandas-painel); box-shadow: none;
+}
+.comandas-pagina .comanda-card:hover { border-color: #ffffff30; border-top-color: var(--comanda-acento); }
+.comandas-pagina :is(.comanda-card-pendente, .comanda-card-aguardando_fechamento) { --comanda-acento: #9caed0; }
+.comandas-pagina .comanda-card-fechada { --comanda-acento: #8dcca8; }
+.comandas-pagina .comanda-card-cancelada { --comanda-acento: #c88f98; }
+.comandas-pagina :is(.comanda-card-restrito, .comanda-card-nao_verificado) { --comanda-acento: #9d9aa0; }
+.comandas-pagina .comanda-card-pagamento_pendente { --comanda-acento: #e5b66c; }
+.comandas-pagina .comanda-card > :is(header, footer), .comandas-pagina .comanda-card-corpo {
+  padding: 8px 10px; border-color: var(--comandas-borda);
+}
+.comandas-pagina .comanda-card-identificacao { margin-bottom: 7px; }
+.comandas-pagina .comanda-card-identificacao > span:first-child { font-size: 11px; white-space: normal; overflow-wrap: anywhere; }
+.comandas-pagina .comanda-card-identificacao > .comanda-status {
+  flex: 0 1 auto; min-width: 0; padding: 2px 6px; white-space: normal; font-size: 10px;
+}
+.comandas-pagina .comanda-avatar { width: 30px; height: 30px; background: #f8e27316; color: var(--color-primary); }
+.comandas-pagina .comanda-avatar .icone { width: 16px; height: 16px; }
+.comandas-pagina .comanda-pessoa h2 { margin: 0; font-size: 13px; }
+.comandas-pagina .comanda-agendamento { margin: 6px 0 2px; }
+.comandas-pagina .comanda-card-corpo { min-height: 0; }
+.comandas-pagina .comanda-card-corpo h3 { margin: 0 0 4px; color: var(--comandas-suave); font-size: 10px; }
+.comandas-pagina .comanda-card .comanda-itens li { padding: 4px 0; gap: 6px; font-size: 11px; }
+.comandas-pagina .comanda-card .comanda-itens li > strong { flex: none; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.comandas-pagina .comanda-card .comanda-itens small { display: block; color: var(--comandas-suave); }
+.comandas-pagina .comanda-itens-adicionais { color: var(--comandas-suave); font-size: 10px; margin-top: 3px; }
+.comandas-pagina .comanda-card > footer { gap: 6px; }
+.comandas-pagina .comanda-card > footer strong { font-size: 16px; }
+.comandas-pagina .comanda-card > footer small { font-size: 10px; color: var(--comandas-suave); }
+.comandas-pagina .comanda-card > footer button { margin-inline-start: auto; min-height: 36px; padding: 5px 8px; gap: 5px; box-shadow: none; }
+.comandas-pagina .comandas-lista .comanda-card { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 1fr); }
+.comandas-pagina .comandas-lista .comanda-card > footer { grid-column: auto; border-left: 1px solid var(--comandas-borda); border-top: 0; }
+
+.comandas-pagina .comandas-paginacao { gap: 6px; padding: 6px 8px; margin-top: 12px; border-radius: 9px; border-color: var(--comandas-borda); }
+.comandas-pagina .comandas-nota { margin-top: 8px; padding: 7px 9px; }
+.comandas-pagina .comandas-resultados > .comandas-estado { padding: 23px 10px; border-color: var(--comandas-borda); background: var(--comandas-painel); }
+.comandas-pagina .comandas-resultados > .comandas-estado > .icone { width: 24px; height: 24px; }
+.comandas-pagina .comandas-resultados > .comandas-estado h2 { margin: 4px 0; font-size: 14px; }
+.comandas-pagina .comandas-resultados > .comandas-estado button { margin-top: 6px; }
+.comandas-pagina .comandas-spinner { width: 19px; height: 19px; }
+
+@container (width < 940px) {
+  .comandas-pagina .comandas-grid:not(.comandas-lista) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container (width < 720px) {
+  .comandas-pagina .comandas-indicadores { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .comandas-pagina .comandas-lista .comanda-card { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .comandas-pagina .comandas-lista .comanda-card > footer { grid-column: 1 / -1; border-left: 0; border-top: 1px solid var(--comandas-borda); }
+}
+@container (width < 510px) {
+  .comandas-pagina .comandas-grid:not(.comandas-lista) { grid-template-columns: minmax(0, 1fr); }
+  .comandas-pagina .comandas-lista .comanda-card { display: flex; }
+  .comandas-pagina .comandas-cabecalho { align-items: start; flex-wrap: wrap; }
+  .comandas-pagina .comandas-acoes { justify-content: flex-start; }
+  .comandas-pagina .agenda-alertas-painel { inset-inline: 0 auto; }
+  .comandas-pagina .comandas-filtros > label { flex-basis: 112px; }
+  .comandas-pagina .comandas-filtros > .comandas-busca { flex-basis: 100%; }
+}

@@ -1,0 +1,51 @@
+.insumos-contexto {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.insumos-contexto strong { color: #e1e2e8; overflow-wrap: anywhere; }
+.insumos-contexto span { display: inline-flex; align-items: center; gap: 4px; }
+.insumos-campos { display: grid; min-width: 0; gap: 14px; margin: 0; padding: 0; border: 0; }
+.insumos-adicionar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(100px, .45fr) auto; align-items: end; gap: 8px; }
+.insumos-adicionar select {
+  width: 100%;
+  min-width: 0;
+  min-height: 36px;
+  padding: 6px 9px;
+  border: 1px solid var(--cliente-borda);
+  border-radius: 7px;
+  background: #191d21;
+  color: #e1e2e8;
+}
+.insumos-nota { color: var(--cliente-secundario); font-size: .8125rem; }
+.insumos-recarregar { justify-self: start; }
+.insumos-vinculados { display: grid; min-width: 0; gap: 8px; }
+.insumos-vinculados h3 { font-weight: 650; }
+.insumos-tabela-scroll { overflow-x: auto; border: 1px solid var(--cliente-borda); border-radius: 8px; }
+.insumos-tabela { width: 100%; min-width: 500px; border-collapse: collapse; text-align: left; }
+.insumos-tabela thead { background: #24292f; color: var(--cliente-secundario); font-size: .8125rem; }
+.insumos-tabela :is(th, td) { padding: 8px 10px; }
+.insumos-tabela tbody tr { border-top: 1px solid var(--cliente-borda); }
+.insumos-tabela tbody th { font-weight: 600; overflow-wrap: anywhere; }
+.insumos-tabela tbody th .icone { display: inline-block; vertical-align: middle; margin-inline-end: 6px; color: var(--cliente-secundario); }
+.insumos-tabela tbody td { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.insumos-editar-quantidade, .insumos-acoes { display: flex; align-items: center; gap: 5px; }
+.servicos-modal-insumos .insumos-editar-quantidade input { width: 105px; }
+.servicos-modal-insumos .insumos-acoes button { width: 34px; min-height: 34px; padding: 0; }
+.insumos-vazio {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 14px;
+  border: 1px solid var(--cliente-borda);
+  border-radius: 8px;
+  color: var(--cliente-secundario);
+}
+.insumos-comparacao table { display: block; max-width: 100%; overflow-x: auto; }
+.insumos-comparacao :is(th, td) { padding: 5px 8px; text-align: left; }
+
+@media (max-width: 520px) {
+  .insumos-adicionar { grid-template-columns: minmax(0, 1fr) minmax(92px, .65fr); }
+  .insumos-adicionar button { grid-column: 1 / -1; justify-self: start; }
+}

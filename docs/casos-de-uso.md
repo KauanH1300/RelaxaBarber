@@ -21,19 +21,23 @@
 
 ---
 
-## UC02 — Cadastrar Novo Usuário (Barbeiro/Recepção)
+## UC02 — Gerenciar Acessos da Equipe e Ativar Acesso do Cliente (RF25)
 
-**Atores:** Proprietário.
+**Atores:** Administrador, recepção e cliente.
 
-**Pré-condições:** Proprietário autenticado no sistema.
+**Pré-condições:** Administrador autenticado para gerenciar a equipe. Cliente com acesso ao e-mail informado para ativar o portal.
 
-**Fluxo Principal:**
-1. Proprietário acessa gestão de usuários.
-2. Informa dados do novo usuário.
-3. Define perfil de acesso (Barbeiro ou Recepção).
-4. Sistema cria a conta.
+**Fluxo da equipe**
+1. Administrador acessa a gestão de funcionários e cria ou gerencia a conta de um integrante da equipe.
+2. Administrador atribui o perfil de acesso. O sistema aplica as permissões desse perfil.
 
-**Pós-condições:** Novo usuário habilitado a autenticar-se com as permissões do perfil definido.
+**Fluxo do cliente**
+1. Cliente solicita a ativação no portal, define sua senha e confirma o código enviado por e-mail.
+2. Na barbearia, a recepção ou a administração seleciona a ficha presencial e localiza a conta pelo e-mail confirmado e pelo telefone em comum. Quando as duas fichas já pertencem à unidade, o operador também pode abrir o par na revisão de duplicidades.
+3. O operador confirma presencialmente que o cliente controla a conta e que as duas fichas são da mesma pessoa. Informa a justificativa e confirma a associação. O sistema registra operador, filial, data, método e justificativa. Quando a conta ainda não pertence a uma filial, o vínculo com a unidade e a associação são gravados na mesma transação.
+4. O portal exibe os agendamentos das fichas associadas nas filiais em comum. Agendamentos da outra ficha são somente leitura e aparecem sem informação de valores. A administração pode desfazer a associação, retirando o acesso ao histórico associado.
+
+**Pós-condições:** A equipe usa as permissões do perfil atribuído. O cliente consulta o histórico associado no portal. Agendamentos, comandas e dados financeiros mantêm seus vínculos e IDs originais.
 
 ---
 
@@ -115,9 +119,9 @@
 **Atores:** Proprietário/Recepção.
 
 **Fluxo Principal:**
-1. Sistema monitora continuamente a quantidade de cada produto (RF11).
-2. Ao atingir o limite mínimo cadastrado, gera notificação (RF14).
-3. Usuário providencia reposição e atualiza a quantidade em estoque manualmente.
+1. O painel **Alertas de estoque** consulta o saldo e o mínimo dos produtos ativos da filial selecionada (RF15 e RF18).
+2. Quando o saldo está no mínimo ou abaixo dele, o painel exibe um aviso com produto, saldo e mínimo para o proprietário ou a recepção autorizada.
+3. O operador pode abrir o estoque e registrar a reposição. O aviso é atualizado automaticamente conforme o saldo ou o mínimo muda, inclusive após vendas, consumo de insumos e movimentações manuais.
 
 **Pós-condições:** Estoque mantido acima do limite crítico, reduzindo risco de ruptura durante atendimentos.
 
@@ -138,6 +142,15 @@
 
 ---
 
+## Consultar linha do tempo do cliente (RF03)
+
+**Atores:** equipe autenticada, com acesso à filial e ao cliente vinculado.
+
+1. Na tela Clientes, o operador abre o perfil na filial selecionada.
+2. O sistema mostra atendimentos concluídos por data e hora, dos mais recentes aos mais antigos, com paginação.
+3. O operador pode incluir cancelamentos e faltas, identificados por estado. Profissionais com escopo próprio veem apenas seus atendimentos.
+4. O item apresenta profissional, serviços, produtos da comanda, insumos efetivamente baixados e observações. A API inclui valores líquidos de estornos apenas para ADMIN e quando houver pagamentos.
+
 ## UC09 — Executar Otimização de Alocação de Horários
 
 **Atores:** Sistema (processo automático, acionado ao gerar sugestões de encaixe).
@@ -145,9 +158,8 @@
 **Pré-condições:** Conjunto de agendamentos pendentes e barbeiros disponíveis no período.
 
 **Fluxo Principal:**
-1. Sistema avalia as combinações possíveis de barbeiro/horário/serviço em paralelo (RNF01).
+1. Sistema pontua os encaixes disponíveis com avaliação sequencial por padrão (RNF01).
 2. Seleciona a alocação que minimiza tempo ocioso.
-3. Registra o tempo de execução para fins de comparação sequencial vs. paralelo (RNF02).
-4. Apresenta a sugestão de encaixe ao ator do UC03/UC04.
+3. Apresenta a sugestão de encaixe ao ator do UC03/UC04.
 
-**Pós-condições:** Sugestão de horário disponibilizada com métrica de desempenho registrada para documentação técnica.
+**Pós-condições:** Sugestão de horário disponibilizada. Para demonstração, o modo paralelo pode ser executado de forma controlada (RNF01). Os [benchmarks](otimizacao-agenda-benchmarks.md) comparam as duas estratégias e registram tempos, speedup e eficiência (RNF02).

@@ -1,6 +1,6 @@
 # 💈 RelaxaBarber — Sistema de Gestão para Barbearias
 
-> Sistema web full-stack para digitalização operacional, controle financeiro, gestão de estoque e agendamento inteligente com otimização paralela de horários para barbearias físicas.
+> Sistema web full-stack para digitalização operacional, controle financeiro, gestão de estoque e sugestões de horários para barbearias físicas.
 
 [![Python](https://img.shields.io/badge/Python-3.12+-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=for-the-badge&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
@@ -14,7 +14,7 @@
 - [Sobre o Projeto](#-sobre-o-projeto)
 - [Arquitetura da Solução](#-arquitetura-da-solução)
 - [Regras de Negócio Inegociáveis](#-regras-de-negócio-inegociáveis)
-- [Motor de Otimização Concorrente](#-motor-de-otimização-concorrente)
+- [Motor de Otimização de Horários](#-motor-de-otimização-de-horários)
 - [Controle de Acesso Baseado em Papéis (RBAC)](#-controle-de-acesso-baseado-em-papéis-rbac)
 - [Estrutura do Repositório](#-estrutura-do-repositório)
 - [Variáveis de Ambiente](#-variáveis-de-ambiente)
@@ -46,7 +46,7 @@ A aplicação é estruturada em **3 camadas desacopladas**, operando exclusivame
                                                                    │
                                            ┌───────────────────────┴───────────────────────┐
                                            ▼                                               ▼
-                           [ PostgreSQL Relational DB ]                  [ ProcessPoolExecutor (IPC) ]
+                           [ PostgreSQL Relational DB ]                  [ Pontuação de encaixes ]
                              (Transações ACID & Constraints)               (Motor Heurístico de Grade)
 ```
 
@@ -55,7 +55,7 @@ A aplicação é estruturada em **3 camadas desacopladas**, operando exclusivame
 ## ⚖ Regras de Negócio Inegociáveis
 
 ### 1. Separação Estrita de Estoque e Saídas
-* **`ConsumoInsumo` (Bancada):** Materiais descartáveis de uso interno operacional (lâminas, golas descartáveis, toalhas, loções pós-barba). Cada registro é atrelado diretamente a um `Agendamento` com quantidade consumida. **Ação:** Decrementa o saldo do estoque físico sem gerar qualquer cobrança ou reflexo financeiro ao cliente.
+* **Consumo de bancada:** ADMIN configura os insumos e as quantidades padrão de cada serviço na filial ativa, na unidade cadastrada no estoque. Ao concluir o atendimento, o sistema soma os insumos dos serviços da reserva e registra uma única baixa por atendimento e produto, na mesma transação. Se faltar saldo, registra a quantidade não baixada e mostra o aviso na Agenda. Cancelamentos e faltas não baixam insumos. Correções usam a movimentação manual auditada de estoque. O consumo não gera cobrança nem altera comanda, valores ou comissões.
 * **`ItemComanda` (Comercial/Faturado):** Produtos de revenda de balcão (pomadas, tônicos, bebidas). Cada registro é associado a uma `Comanda`, contendo preço unitário registrado no ato e quantidade. **Ação:** Cobra o cliente e apura comissão do atendente/barbeiro quando configurado.
 
 ### 2. Fluxo Financeiro Baseado em Comandas
@@ -77,12 +77,12 @@ A aplicação é estruturada em **3 camadas desacopladas**, operando exclusivame
 
 ---
 
-## ⚡ Motor de Otimização Concorrente
+## ⚡ Motor de Otimização de Horários
 
 Quando o cliente opta por realizar o agendamento através da opção **"Sem preferência de profissional"**, o sistema executa um algoritmo combinatório para encontrar a alocação que minimize janelas de ociosidade na grade dos barbeiros:
 
-* **Execução Não-Bloqueante:** Utiliza `concurrent.futures.ProcessPoolExecutor` via IPC (Inter-Process Communication), isolando o custo de processamento de CPU do loop assíncrono do FastAPI (`uvicorn`).
-* **Auditoria de Desempenho (*Speedup*):** Registra os tempos de execução nos modos sequencial e paralelo, expondo métricas técnicas para monitoramento de ganho computacional.
+* **Operação normal.** A pontuação dos candidatos é sequencial por padrão.
+* **Comparação experimental.** O modo paralelo usa `concurrent.futures.ProcessPoolExecutor`. Os [benchmarks](docs/otimizacao-agenda-benchmarks.md) comparam tempos, speedup e eficiência e documentam a escolha do modo sequencial.
 
 ---
 
@@ -92,7 +92,7 @@ Quando o cliente opta por realizar o agendamento através da opção **"Sem pref
 | :--- | :--- | :--- | :--- | :--- |
 | **Admin / Dono** | Total | Acesso total | Acesso total | Cadastros, DRE, parametrização, comissões |
 | **Recepção** | Total | Encaixes imediatos | Abertura, fechamento e cobrança | Cadastro de clientes e agendamentos |
-| **Barbeiro** | Individual | Baixa de insumos de bancada | Proibido operar caixa | Apenas histórico próprio e comissão |
+| **Barbeiro** | Individual | Conclusão dos próprios atendimentos com baixa automática de insumos | Caixa conforme escopo autorizado | Histórico próprio |
 | **Cliente** | Individual | Autoagendamento / Histórico | Apenas visualização da própria fatura | Vitrine digital de produtos |
 
 ---
@@ -119,7 +119,6 @@ RelaxaBarber/
 │   │   ├── models/               # Entidades SQLAlchemy (Usuario, Agendamento, Comanda, etc.)
 │   │   ├── schemas/              # Schemas Pydantic para validação de DTOs
 │   │   ├── services/             # Regras de negócio, serviços de estoque e financeiro
-│   │   ├── optimization/         # Algoritmo heurístico paralelo (ProcessPoolExecutor)
 │   │   └── main.py               # Instanciação da aplicação FastAPI
 │   ├── alembic/                  # Versionamento de migrações de banco
 │   ├── requirements.txt          # Dependências do ecossistema Python
@@ -168,12 +167,16 @@ BACKEND_CORS_ORIGINS=["http://localhost:5173", "http://127.0.0.1:5173"]
 
 ### Frontend (`frontend/.env`)
 ```ini
-VITE_API_BASE_URL="http://localhost:8000/api/v1"
+VITE_API_URL="http://localhost:8000"
 ```
 
 ---
 
 ## 🚀 Como Executar Localmente
+
+Para uma instalação acadêmica independente, siga o [guia do Docker Compose](docs/devops-compose.md) para gerar as variáveis locais, aplicar as migrações com Alembic e criar o primeiro administrador. A aplicação abre em [localhost:18082](http://localhost:18082) e o código do primeiro login chega ao [Mailpit](http://localhost:18025). O fluxo usa PostgreSQL local e dispensa credenciais do Supabase e de um provedor de e-mail.
+
+Para consultar e testar a API, importe a [coleção Postman](postman/relaxabarber.postman_collection.json) e o [ambiente local](postman/local.postman_environment.json). Ao usar o Compose acadêmico, configure `base_url` e `origin` como `http://localhost:18082`. Para o roteiro específico da disciplina, consulte o [guia de testes DevOps](docs/devops-postman.md).
 
 ### Pré-requisitos
 * **Python:** Versão 3.12 ou superior
@@ -238,6 +241,28 @@ VITE_API_BASE_URL="http://localhost:8000/api/v1"
 
 ---
 
+## Linha do tempo do cliente (RF03)
+
+Em Clientes, abra o cadastro para consultar os atendimentos da filial selecionada. A linha do tempo é paginada, mostra os concluídos do mais recente ao mais antigo e pode incluir cancelamentos e faltas. Cada atendimento mostra profissional, serviços, produtos, insumos efetivamente baixados e observações. Somente ADMIN recebe o total líquido dos pagamentos registrados, descontados os estornos. Atendimentos sem pagamento continuam na linha do tempo.
+
+## Vitrine pública de produtos
+
+A página `/vitrine` consome `GET /publico/filiais/{filial_id}/produtos`, com paginação e cache de 30 segundos. Mostra itens ativos, visíveis e exclusivos de revenda na filial publicada, com disponibilidade sem quantidade. ADMIN edita descrição, visibilidade e foto na tela de Estoque.
+
+Configure `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` e `SUPABASE_STORAGE_BUCKET` somente no `backend/.env` ignorado pelo Git. O Compose entrega essas variáveis ao backend pelo `env_file`. Use o bucket público de leitura `produtos-vitrine`, limitado a 8 MiB e `image/webp`. Mantenha RLS sem políticas de escrita para `anon` e `authenticated`. O backend processa JPEG, PNG ou WebP e serve a versão WebP sem EXIF, com lado máximo de 1200 px. Troca e remoção enfileiram a exclusão segura do arquivo anterior. A chave não integra o bundle nem as respostas da API.
+
+## Gestão de Serviços: contrato de acesso
+
+- `GET /servicos/`: catálogo de serviços ativos, disponível sem login. Retorna `id`, `nome`, `preco`, `tempo_estimado` e `ativo`.
+- `GET /servicos/{id}`: consulta individual. Serviço inexistente retorna 404; serviço inativo também retorna 404 para público, recepção, barbeiro e barbeiro-chefe. Administradores podem consultar inativos pelo ID.
+- Somente o perfil `admin`, autenticado por Bearer token válido, recebe `comissao_padrao`, `data_cadastro` e `atualizado_em` nas consultas. Os demais perfis recebem exclusivamente os campos do catálogo. Token Bearer inválido ou expirado retorna 401.
+- `POST /servicos/`, `PUT /servicos/{id}` e `DELETE /servicos/{id}` continuam restritos ao administrador. A exclusão é lógica (`ativo=false`).
+- Comissão padrão: de 0% a 100%, inclusive, até duas casas decimais, validada com `Decimal`, sem arredondamento. O JSON mantém valores numéricos. Preço zero é permitido; duração deve ser um inteiro entre 1 e 480 minutos.
+- Na atualização parcial, campos omitidos permanecem inalterados; `null` explícito em nome, preço, duração, comissão ou ativo retorna 422.
+- O formulário administrativo consulta diretamente o serviço pelo ID. A listagem e os consumidores de catálogo não dependem do campo de comissão.
+
+---
+
 ## 📋 Requisitos do Sistema
 
 * **Requisitos Funcionais Principais:** Gestão de jornada dos profissionais, autoagendamento pelo cliente, validação atômica de horários livres, baixa automática de insumos de bancada sem custo adicional, fechamento de comandas de clientes e vendas de balcão avulsas, painel analítico com cálculo automático de repasses e comissões.
@@ -253,4 +278,4 @@ Projeto concebido e desenvolvido no âmbito acadêmico
 * **Ian Luka Ferreira Rosa** 
 * **Kauan Henrique Barbosa da Costa** 
 * **Kleiner Maurício Silva de Sá** 
-* **Murilo William Trindade Guedes** 
+* **Murilo William Trindade Guedes**

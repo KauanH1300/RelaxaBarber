@@ -1,0 +1,49 @@
+.agendar-sucesso-conteudo { width: min(100%, 720px); margin-inline: auto; }
+.agendar-sucesso-intro, .agendar-sucesso-orientacao { text-align: center; }
+.agendar-sucesso-intro p, .agendar-sucesso-orientacao { color: var(--agendar-secundario); }
+.agendar-sucesso-icone {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  margin: 0 auto 14px;
+  border: 1px solid #78d8a65e;
+  border-radius: 50%;
+  background: #78d8a61c;
+  color: #91e1b5;
+  animation: agendar-icone-confirmado 320ms ease-out both;
+}
+.agendar-sucesso-icone svg { width: 30px; height: 30px; }
+@keyframes agendar-icone-confirmado {
+  from { opacity: 0; transform: translateY(5px) scale(.88); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .agendar-sucesso-icone { animation: none; }
+}
+.agendar-sucesso-protocolo { display: grid; gap: 2px; margin-top: 12px; font-size: .8125rem; overflow-wrap: anywhere; }
+.agendar-sucesso-protocolo strong { color: var(--agendar-texto); }
+.agendar-sucesso-card {
+  margin: 22px 0 14px;
+  padding: clamp(14px, 3vw, 24px);
+  border: 1px solid var(--agendar-borda);
+  border-radius: 14px;
+  background: var(--agendar-painel);
+}
+.publico .agendar-sucesso-card h2 { margin: 0 0 12px; font: inherit; font-size: 1.2rem; font-weight: 700; }
+.agendar-sucesso-dados { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0; }
+.agendar-sucesso-dados div { padding: 9px 12px; border-radius: 8px; background: var(--agendar-controle); }
+.agendar-sucesso-dados dt { color: var(--agendar-secundario); font-size: .8125rem; }
+.agendar-sucesso-dados dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.agendar-sucesso-dados ul { margin: 0; padding: 0; list-style: none; }
+.agendar-sucesso-dados time { display: inline-block; }
+.agendar-sucesso-dados time::first-letter { text-transform: uppercase; }
+.agendar-sucesso-pagamento { margin: 12px 0 0; color: var(--agendar-secundario); font-size: .875rem; }
+.agendar-sucesso-acoes { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 14px; }
+.publico .agendar-sucesso-acoes a { display: inline-grid; place-items: center; min-height: 46px; border-radius: 8px; }
+.agendar-sucesso-voltar { border: 1px solid var(--agendar-borda); padding: 9px 16px; }
+.agendar-sucesso-voltar:hover { border-color: var(--agendar-ouro); }
+@media (max-width: 480px) {
+  .agendar-sucesso-dados { grid-template-columns: 1fr; }
+  .agendar-sucesso-acoes { display: grid; }
+}

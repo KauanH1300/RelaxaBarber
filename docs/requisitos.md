@@ -34,6 +34,7 @@
 *   **RF16 — Vitrine Digital de Produtos (Catálogo de Consulta):** O sistema deve disponibilizar uma tela de catálogo visual aberta para os clientes consultarem os produtos disponíveis no estabelecimento, visualizando nome, descrição, foto e preço de venda balcão (sem checkout ou pagamento online pelo app)[cite: 1].
 *   **RF17 — Baixa Automática de Insumos:** O sistema deve debitar do estoque os insumos consumidos assim que o atendimento for marcado como "Concluído"[cite: 1].
 *   **RF18 — Notificação de Estoque Mínimo:** O sistema deve alertar o usuário quando a quantidade de um produto atingir ou ficar abaixo do limite mínimo cadastrado[cite: 1].
+    *   **Status — CONCLUÍDO no código.** O painel administrativo mostra um aviso por produto ativo da filial com saldo no mínimo ou abaixo dele. ADMIN e RECEPCAO autorizados veem o produto, o saldo e o mínimo. O painel é atualizado após operações da própria interface e a cada 15 segundos enquanto a aba está visível. Reposição, ajuste do mínimo ou inativação retiram o aviso quando a condição deixa de valer.
 
 ---
 
@@ -50,20 +51,27 @@
 ## 1.5. Segurança e Controle de Acesso
 
 *   **RF24 — Autenticação de Usuários:** O sistema deve permitir que usuários cadastrados façam login por meio de e-mail/usuário e senha, exibindo mensagem de erro em caso de credenciais inválidas[cite: 1].
-*   **RF25 — Cadastro de Acesso por Perfil:** O sistema deve permitir que o Proprietário cadastre novos usuários (barbeiros, recepção e clientes), definindo o perfil de acesso de cada um no momento da criação da conta[cite: 1].
+*   **RF25 — Gerenciamento de acesso por perfil:** O administrador cria e gerencia os acessos da equipe, atribuindo perfis e permissões. O cliente ativa sua conta independentemente pelo portal. Quando já existe ficha presencial, a recepção ou a administração confere presencialmente a titularidade da conta e associa as fichas. O cadastro presencial exige nome e telefone, com e-mail opcional.
+    *   **Status — CONCLUÍDO no código.** A associação é auditada e reversível pelo administrador. Os IDs, registros e vínculos originais são preservados. O cliente autenticado pode consultar os agendamentos da ficha associada nas filiais em comum, com acesso somente de leitura a esses registros.
+    *   **Justificativa da mudança de escopo.** A administração controla os acessos da equipe, o cliente cria sua própria senha e a conferência presencial permite aproveitar a ficha existente sem transferir registros ou deduzir titularidade pela coincidência de telefone.
 *   **RF26 — Recuperação de Senha:** O sistema deve permitir que o usuário redefina sua senha em caso de esquecimento, mediante verificação por e-mail ou WhatsApp cadastrado[cite: 1].
 *   **RF27 — Encerramento de Sessão (Logout):** O sistema deve permitir que o usuário encerre sua sessão ativa a qualquer momento, exigindo nova autenticação para acesso subsequente[cite: 1].
 *   **RF28 — Controle de Permissões por Perfil:** O sistema deve restringir o acesso às funcionalidades conforme o perfil autenticado (Proprietário: acesso total, incluindo financeiro e comissões; Barbeiro: agenda e histórico próprios; Recepção: agendamento e cadastro de cliente, sem acesso a relatórios financeiros ou comissões)[cite: 1].
 
 ---
 
+O demonstrativo e as operações de repasses, bem como a consulta de comissões por comanda, são exclusivos de ADMIN, na interface e na API. A recepção continua consultando e operando comandas da filial autorizada, incluindo recebimentos e fechamento. Profissionais mantêm acesso à agenda, ao histórico e às comandas dentro de seu escopo.
+
 # 2. Requisitos Não Funcionais (RNF)
 
 ## 2.1. Performance e Otimização
 
-*   **RNF01 — Processamento Paralelo do Algoritmo de Otimização:** O algoritmo de sugestão de encaixe de horários (RF07) deve avaliar as combinações candidatas de alocação (barbeiro × horário × serviço) de forma paralela, e não sequencial, utilizando múltiplos processos/threads[cite: 1].
+*   **RNF01 — Comparação experimental do processamento do algoritmo de otimização:** O algoritmo de sugestão de encaixes (RF11) deve implementar avaliação sequencial e paralela com múltiplos processos, permitindo comparar as duas estratégias sobre os mesmos candidatos. A execução sequencial é o padrão da operação normal, e a implementação paralela fica disponível para comparação experimental e demonstração.
+    *   **Status — CONCLUÍDO.** Os testes verificam que as duas estratégias produzem as mesmas pontuações e recomendações. Os [benchmarks](otimizacao-agenda-benchmarks.md) documentam tempos, speedup e eficiência com diferentes cargas e números de processos.
+    *   A professora autorizou expressamente manter o paralelismo para comparação e demonstração, sem exigir seu uso na operação normal. A execução sequencial permanece como padrão porque o custo de serialização, comunicação e gerenciamento dos processos superou o benefício da distribuição de trabalho nas cargas medidas.
 *   **RNF02 — Métrica de Ganho de Desempenho:** O sistema deve registrar e disponibilizar o tempo de execução do algoritmo de otimização em modo sequencial e em modo paralelo, permitindo comparação objetiva do ganho de desempenho (speedup) obtido[cite: 1].
 *   **RNF03 — Tempo de Resposta da Aplicação:** As operações de consulta e gravação mais frequentes (agendamento, consulta de disponibilidade, registro de atendimento) devem ser concluídas em até 2 segundos sob condições normais de uso[cite: 1].
+    *   **Status — CONCLUÍDO no cenário local avaliado.** As 240 requisições medidas ficaram abaixo de 2 segundos, sem erros. O máximo via HTTP foi de 490,5 ms. A latência no ambiente publicado e o tempo percebido no navegador ainda não foram medidos. Consulte os [resultados e a metodologia](validacao-rnf03.md).
 
 ---
 
@@ -78,6 +86,7 @@
 ## 2.3. Usabilidade
 
 *   **RNF07 — Interface de Baixa Curva de Aprendizado:** A interface deve ser simples e objetiva, com poucos passos por tela, adequada a usuários com baixa familiaridade com sistemas digitais — considerando o perfil real do proprietário e da equipe da barbearia atendida[cite: 1].
+    *   **Status formal — NÃO VERIFICADO.** Os fluxos selecionados estão implementados e o [roteiro de usabilidade](validacao-rnf07.md) foi concluído no PR #96. As sessões com participantes representativos de ADMIN, RECEPCAO e BARBEIRO ainda não foram realizadas.
 *   **RNF08 — Feedback Visual de Ações:** O sistema deve fornecer confirmação visual clara para toda ação crítica (agendamento criado, atendimento concluído, estoque atualizado), evitando ambiguidade sobre o resultado de uma operação[cite: 1].
 
 ---
@@ -92,6 +101,7 @@
 ## 2.5. Custo e Infraestrutura
 
 *   **RNF11 — Custo Zero de Operação:** O sistema deve utilizar exclusivamente tecnologias open-source e infraestrutura de hospedagem gratuita (free tier), sem custo recorrente para o parceiro[cite: 1].
+    *   **Status — NÃO VERIFICADO.** A [arquitetura prevista](arquitetura.md#9-matriz-de-infraestrutura-comunicação-e-custos-rnf11) estima custo inicial de R$ 0/mês. O custo real depende da publicação e da conferência dos painéis. A compatibilidade dos serviços gerenciados com a exigência de uso exclusivamente open-source também depende de aceite explícito.
 
 ---
 
