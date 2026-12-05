@@ -31,11 +31,16 @@ O serviço `esquema` aplica `alembic upgrade head` explicitamente, incluindo a e
 
 ## Conferir a demonstração
 
-- Abra [localhost:18082](http://localhost:18082), entre com o ADMIN local e cadastre um cliente fictício. Confirme a leitura na lista.
+- Abra [localhost:18082](http://localhost:18082) e entre com `admin@relaxabarber.example` e a senha definida no preparo. Abra a caixa do [Mailpit](http://localhost:18025), copie o código recebido e informe-o na tela de login.
+- Após entrar, cadastre um cliente fictício e confirme a leitura na lista.
 - [`/health`](http://localhost:18082/health) verifica o processo e é usado pelo Compose. [`/ready`](http://localhost:18082/ready) verifica a conexão ao banco com `SELECT 1`. O sucesso de `/ready` não certifica a revisão Alembic.
 - Use `docker compose --env-file devops/.env.academico -f compose.devops.yml stats --no-stream` para medir a RAM durante a demonstração.
 - Para parar e preservar o banco, use `docker compose --env-file devops/.env.academico -f compose.devops.yml down`.
 
 Após um login e um cadastro de cliente no Docker Desktop, uma amostra registrou cerca de 76 MiB para a aplicação e 40 MiB para o PostgreSQL. Essa medição não inclui o Docker Desktop, o navegador ou o pico do build.
 
-O fluxo de demonstração da equipe e o PostgreSQL funcionam localmente. As integrações de SMTP e Supabase Storage não são configuradas neste Compose. Envio de e-mails, recuperação/ativação por código entregue por e-mail e upload de fotos da vitrine ficam indisponíveis.
+O Compose inicia o Mailpit e configura o SMTP automaticamente. A API verifica o certificado acadêmico gerado localmente e o Mailpit exige STARTTLS. A caixa web fica restrita ao loopback, a porta SMTP fica na rede do Compose e as mensagens são capturadas localmente. O primeiro login funciona sem conta de e-mail externa ou credenciais do Supabase.
+
+Se já houver um banco acadêmico, execute novamente o primeiro comando de preparo do serviço `esquema` antes de subir a API. Ele também repõe a permissão necessária para registrar a confirmação do e-mail no primeiro login.
+
+O upload de fotos da vitrine depende do Supabase Storage e fica indisponível nesta instalação.

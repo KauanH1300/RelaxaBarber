@@ -57,7 +57,7 @@ pelo Brevo e a entrega a partir do Render deve ser testada após a publicação.
    fictícias da vitrine. Autorize um remetente para o QA no Brevo e confirme
    que o domínio e a cota disponíveis atendem ao teste.
 3. **Render Free.** Quando a publicação for autorizada, selecione a
-   `develop` no Web Service Docker, mantenha a raiz como contexto e use o
+   `main` como branch de produção no Web Service Docker, mantenha a raiz como contexto e use o
    subdomínio padrão `onrender.com`. Defina as variáveis acima antes do primeiro
    deploy e configure `/health` como verificação de saúde. A inicialização
    não aplica migrações. Depois do deploy, confirme o commit publicado e
