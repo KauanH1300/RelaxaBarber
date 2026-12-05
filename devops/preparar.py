@@ -56,6 +56,11 @@ def main():
         else:
             subprocess.run(["alembic", "upgrade", "head"], check=True)
             conceder_runtime_legado(engine)
+            # O preparo legado revoga o UPDATE concedido pelo Alembic nesta coluna.
+            with engine.begin() as conn:
+                conn.execute(text(
+                    "GRANT UPDATE (email_confirmado_em) ON public.usuarios TO relaxabarber_runtime"
+                ))
     finally:
         engine.dispose()
 
