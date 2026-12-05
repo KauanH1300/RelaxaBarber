@@ -8,10 +8,10 @@ from sqlalchemy import text
 ZERO = Decimal('0.00')
 
 
-def _situacao(comanda):
-    if comanda['requer_conciliacao']:
+def situacao_comissao(saldo):
+    if saldo['requer_conciliacao']:
         return 'conciliacao'
-    gerada, liberada, paga = (comanda[campo] for campo in ('gerada', 'liberada', 'paga'))
+    gerada, liberada, paga = (saldo[campo] for campo in ('gerada', 'liberada', 'paga'))
     if not gerada:
         return 'sem_comissao'
     if paga:
@@ -21,7 +21,7 @@ def _situacao(comanda):
     return 'parcialmente_liberada' if liberada < gerada else 'a_pagar'
 
 
-def detalhar_comandas(db, estados, pago_por_item, filial, profissional):
+def detalhes_por_evento(db, estados, filial, profissional):
     linhas = db.execute(text('''
         SELECT e.id, c.id comanda_id, cliente.nome cliente, i.descricao, i.tipo,
                e.base, e.percentual, e.operacao
@@ -33,7 +33,11 @@ def detalhar_comandas(db, estados, pago_por_item, filial, profissional):
           AND e.filial_id=:filial AND e.profissional_id=:profissional
     '''), {'eventos': [str(estado.evento_id) for estado in estados],
            'filial': filial, 'profissional': profissional}).mappings().all()
-    detalhes = {linha['id']: linha for linha in linhas}
+    return {linha['id']: linha for linha in linhas}
+
+
+def detalhar_comandas(db, estados, pago_por_item, filial, profissional):
+    detalhes = detalhes_por_evento(db, estados, filial, profissional)
     comandas = {}
     for estado in estados:
         linha = detalhes[estado.evento_id]
@@ -55,7 +59,7 @@ def detalhar_comandas(db, estados, pago_por_item, filial, profissional):
             'gerada': estado.gerada, 'liberada': estado.liberada,
         })
     for comanda in comandas.values():
-        comanda['situacao'] = _situacao(comanda)
+        comanda['situacao'] = situacao_comissao(comanda)
     return sorted(comandas.values(), key=lambda item: (item['origem'], item['comanda_id']), reverse=True)
 
 

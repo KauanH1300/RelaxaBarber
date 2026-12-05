@@ -1,8 +1,8 @@
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
-from fastapi import APIRouter, Response
+from fastapi import APIRouter, Query, Response
 from pydantic import BaseModel, ConfigDict, Field
 from app.api.financeiro_errors import RotaFinanceira
 from app.api.routes.financeiro import Ator, Banco, Chave
@@ -25,6 +25,47 @@ class Estorno(BaseModel):
     model_config=ConfigDict(extra='forbid',str_strip_whitespace=True)
     valor: Decimal = Field(gt=0, max_digits=12, decimal_places=2)
     motivo: str = Field(min_length=1,max_length=1000)
+
+SituacaoComissao = Literal[
+    'aguardando_cliente', 'parcialmente_liberada', 'a_pagar',
+    'parcialmente_repassada', 'repassada', 'conciliacao', 'sem_comissao',
+]
+
+
+class FiltrosComissoesProprias(Periodo):
+    filial_id: UUID
+    situacao: SituacaoComissao | None = None
+    pagina: int = Field(default=1, ge=1)
+    limite: int = Field(default=10, ge=1, le=100)
+
+
+class ItemComissaoPropria(BaseModel):
+    id: UUID
+    origem: date
+    descricao: str
+    tipo: Literal['servico', 'produto']
+    gerada: Decimal
+    liberada: Decimal
+    disponivel: Decimal
+    paga: Decimal
+    situacao: SituacaoComissao
+
+
+class ComissoesProprias(BaseModel):
+    gerada: Decimal
+    disponivel: Decimal
+    paga: Decimal
+    bloqueado: bool
+    total: int
+    itens: list[ItemComissaoPropria]
+
+
+@router.get('/minhas-comissoes', response_model=ComissoesProprias)
+def consultar_proprias(filtros: Annotated[FiltrosComissoesProprias, Query()],
+                       db: Banco, usuario: Ator, response: Response):
+    response.headers['Cache-Control'] = 'no-store'
+    return repasses.consultar_proprias(db, usuario, **filtros.model_dump())
+
 
 @router.get('/profissionais/{profissional_id}')
 def consultar(profissional_id: UUID,filial_id: UUID,inicio: date,fim: date,db: Banco,usuario: Ator):

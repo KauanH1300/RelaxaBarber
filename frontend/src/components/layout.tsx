@@ -21,6 +21,7 @@ const itensMenu = [
   { para: '/estoque', texto: 'Estoque', icone: 'inventory_2' },
   { para: '/comandas', texto: 'Comandas', icone: 'receipt_long' },
   { para: '/repasses', texto: 'Repasses', icone: 'payments' },
+  { para: '/comissoes', texto: 'Comissões', icone: 'payments' },
   { para: '/gerencial', texto: 'Gerencial', icone: 'grid_view' },
   { para: '/servicos', texto: 'Serviços', icone: 'content_cut' },
   { para: '/expediente', texto: 'Expediente', icone: 'calendar_today' },
@@ -127,7 +128,7 @@ function Shell({ usuario, sair, saindo, erroSaida, confirmar, confirmado }: { us
   const paginaComandas = location.pathname === '/comandas';
   const paginaClientes = location.pathname === '/clientes';
   const paginaEstoque = /^\/estoque(?:\/[^/]+\/editar)?\/?$/.test(location.pathname);
-  const paginaRepasses = ['/repasses', '/gerencial'].includes(location.pathname);
+  const paginaRepasses = ['/repasses', '/gerencial', '/comissoes'].includes(location.pathname);
   const paginaServicos = /^\/servicos(?:\/novo|\/[^/]+\/editar(?:\/insumos)?)?$/.test(location.pathname);
   const paginaFiliais = location.pathname === '/filiais';
   const paginaExpediente = location.pathname === '/expediente';
@@ -180,7 +181,7 @@ function Sidebar({ usuario, sair, saindo, erroSaida }: { usuario: UsuarioLogado;
         </p>
 
         <nav aria-label="Navegação administrativa" className="space-y-1 px-4">
-          {itensMenu.filter(item => (!['/funcionarios', '/gerencial', '/repasses'].includes(item.para) || usuario.perfil === 'admin') && (!['/estoque'].includes(item.para) || ['admin', 'recepcao'].includes(usuario.perfil))).map((item) => (
+          {itensMenu.filter(item => (!['/funcionarios', '/gerencial', '/repasses'].includes(item.para) || usuario.perfil === 'admin') && (item.para !== '/comissoes' || usuario.perfil === 'barbeiro') && (item.para !== '/estoque' || ['admin', 'recepcao'].includes(usuario.perfil))).map((item) => (
             <NavLink
               key={item.para}
               to={item.para}
