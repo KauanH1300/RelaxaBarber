@@ -11,7 +11,9 @@ from app.services.financeiro_errors import AcessoFinanceiroNegado, EntradaFinanc
 from app.services.persistencia import transacao_escrita
 from app.services.regras_financeiras import fingerprint
 from app.services.repasses_calculo import EventoAcumulado, ParcelaCongelada, demonstrar, estados_atuais
-from app.services.repasses_leitura import alocacoes_por_pagamento, detalhar_comandas
+from app.services.repasses_leitura import (
+    alocacoes_por_pagamento, detalhar_comandas, detalhes_por_evento, situacao_comissao,
+)
 
 ZERO = Decimal('0.00')
 
@@ -71,9 +73,7 @@ def resumo_por_origem(db, filial_id, profissional_id, inicio, fim):
 
 def resumo_dashboard(db, filial_id, profissional_id, inicio, fim):
     estados, resumo = _dados(db, filial_id, profissional_id, inicio, fim)
-    vinculos = dict(db.execute(text(
-        'SELECT id,item_id FROM public.parcelas_repasse WHERE filial_id=:filial AND profissional_id=:profissional'),
-        {'filial': filial_id, 'profissional': profissional_id}).all())
+    vinculos = itens_por_parcela(db, filial_id, profissional_id)
     pagos = defaultdict(lambda: ZERO)
     for parcela in resumo.parcelas:
         pagos[vinculos[parcela.parcela_id]] += parcela.pago_liquido
@@ -81,6 +81,64 @@ def resumo_dashboard(db, filial_id, profissional_id, inicio, fim):
                    if inicio <= item.origem <= fim), ZERO)
     return dict(gerada=resumo.gerada, liberada=resumo.liberada,
                 elegivel=resumo.elegivel_periodo, paga=resumo.pago_liquido_periodo), a_pagar
+
+
+def itens_por_parcela(db, filial_id, profissional_id):
+    return dict(db.execute(text(
+        'SELECT id,item_id FROM public.parcelas_repasse WHERE filial_id=:filial AND profissional_id=:profissional'),
+        {'filial': filial_id, 'profissional': profissional_id}).all())
+
+
+def consultar_proprias(db, usuario, filial_id, inicio, fim, situacao, pagina, limite):
+    try:
+        ator = filiais.usuario_atual(db, usuario)
+        if ator.perfil != PerfilEnum.BARBEIRO:
+            raise SemPermissao('Consulta exclusiva de barbeiros')
+        filial = filiais.resolver_filial(db, ator, filial_id)
+    except (SemPermissao, FilialObrigatoria):
+        raise AcessoFinanceiroNegado('Sem acesso à consulta de comissões') from None
+    if inicio > fim:
+        raise EntradaFinanceiraInvalida('Período inválido')
+
+    estados, resumo = _dados(db, filial.id, ator.id, inicio, fim)
+    vinculos = itens_por_parcela(db, filial.id, ator.id)
+    pagos = defaultdict(lambda: ZERO)
+    disponiveis = defaultdict(lambda: ZERO, resumo.credito_por_item)
+    for parcela in resumo.parcelas:
+        item_id = vinculos[parcela.parcela_id]
+        pagos[item_id] += parcela.pago_liquido
+        disponiveis[item_id] += parcela.disponivel
+
+    itens_periodo = sorted(
+        (item for item in estados if inicio <= item.origem <= fim),
+        key=lambda item: (item.origem, item.item_id), reverse=True,
+    )
+    itens = []
+    for item in itens_periodo:
+        paga = pagos[item.item_id]
+        valores = {
+            'gerada': item.gerada, 'liberada': item.liberada, 'paga': paga,
+            'disponivel': disponiveis[item.item_id],
+        }
+        estado = situacao_comissao({**valores, 'requer_conciliacao': paga > item.liberada})
+        if situacao is None or estado == situacao:
+            itens.append((item, valores, estado))
+
+    offset = (pagina - 1) * limite
+    recorte = itens[offset:offset + limite]
+    detalhes = detalhes_por_evento(db, [item for item, _, _ in recorte], filial.id, ator.id) if recorte else {}
+    return {
+        'gerada': resumo.gerada,
+        'disponivel': sum((disponiveis[item.item_id] for item in itens_periodo), ZERO),
+        'paga': resumo.pago_liquido_periodo,
+        'bloqueado': resumo.bloqueio_por_deficit,
+        'total': len(itens),
+        'itens': [
+            {'id': item.item_id, 'origem': item.origem, **valores, 'situacao': estado,
+             'descricao': detalhes[item.evento_id]['descricao'], 'tipo': detalhes[item.evento_id]['tipo']}
+            for item, valores, estado in recorte
+        ],
+    }
 
 
 def consultar(db, usuario, filial_id, profissional_id, inicio, fim):

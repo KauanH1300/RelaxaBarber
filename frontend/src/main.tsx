@@ -27,6 +27,7 @@ import { LayoutCliente } from './pages/portal/LayoutCliente';
 import { DetalhesAgendamentoCliente, HistoricoCliente, ListaAgendamentosCliente, VisaoGeralCliente } from './pages/portal/PaginasAgendaCliente';
 import { DadosCliente, SegurancaCliente } from './pages/portal/PaginasPerfilCliente';
 import { Repasses } from './pages/repasses/Repasses';
+import { MinhasComissoes } from './pages/repasses/MinhasComissoes';
 import { Gerencial } from './pages/gerencial/GerencialLazy';
 
 import { RedirecionarVitrine } from './pages/publico/RedirecionarVitrine';
@@ -57,6 +58,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
         <Route path="/clientes" element={<ClientesUnidade />} />
         <Route path="/funcionarios" element={<Funcionarios />} />
         <Route path="/comandas" element={<Comandas />} />
+        <Route path="/comissoes" element={<MinhasComissoes />} />
         <Route path="/repasses" element={<SomenteAdministrador mensagem="Sem permissão para acessar repasses." retorno="/agendamentos"><Repasses /></SomenteAdministrador>} />
         <Route path="/gerencial" element={<SomenteAdministrador mensagem="Sem permissão para acessar o Gerencial." retorno="/agendamentos"><React.Suspense fallback={<p role="status">Carregando Gerencial…</p>}><Gerencial /></React.Suspense></SomenteAdministrador>} />
         <Route path="/estoque" element={<Estoque />}>

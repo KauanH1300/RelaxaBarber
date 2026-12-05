@@ -10,6 +10,7 @@ import { dataAtendimento, diaRecife, identificarComanda, instanteRecife, moeda }
 import { erroFinanceiro } from '../../services/financeiro';
 import { mensagemErro } from '../../services/erros';
 import '../unidade/ListagemClientes.css';
+import { mensal, situacoes } from './demonstrativo';
 import './Repasses.css';
 
 type Pessoa = { id: string; nome: string };
@@ -19,15 +20,6 @@ type Alocacao = { comanda_id: string; item_id: string; descricao: string; origem
 type Pagamento = { id: string; fechamento_id: string; valor: string; metodo: string; data_pagamento: string; estornado: string; registrado_por: string; itens: Alocacao[] };
 type Estorno = { id: string; pagamento_id: string; valor: string; motivo: string; registrado_em: string; registrado_por: string };
 type ItemComissao = { item_id: string; descricao: string; tipo: string; base: string; percentual: string; gerada: string; liberada: string };
-const situacoes = {
-  aguardando_cliente: 'Aguardando pagamento do cliente',
-  parcialmente_liberada: 'Parcialmente liberada',
-  a_pagar: 'A pagar ao profissional',
-  parcialmente_repassada: 'Parcialmente repassada',
-  repassada: 'Repassada',
-  conciliacao: 'Requer conciliação',
-  sem_comissao: 'Sem comissão',
-};
 type ComandaRepasse = { comanda_id: string; origem: string; cliente: string | null; gerada: string; liberada: string; situacao: keyof typeof situacoes; estorno_cliente: boolean; itens: ItemComissao[] };
 type Demonstrativo = { gerada: string; pendente: string; a_pagar: string; paga: string; elegivel: string; deficit_pago: string; bloqueado: boolean; comandas: ComandaRepasse[]; fechamentos: Fechamento[]; pagamentos: Pagamento[]; estornos: Estorno[] };
 type Pendente = { chave: string; caminho: string; dados: object; filial: string; profissional: string };
@@ -35,14 +27,6 @@ type Pendente = { chave: string; caminho: string; dados: object; filial: string;
 const abas = ['Demonstrativo', 'Fechamentos e saldo', 'Histórico'] as const;
 const tamanhoPagina = 10;
 const percentual = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 2 });
-
-function mensal(deslocamento = 0) {
-  const [ano, mes] = diaRecife().split('-').map(Number);
-  return {
-    inicio: new Date(Date.UTC(ano, mes - 1 + deslocamento, 1)).toISOString().slice(0, 10),
-    fim: new Date(Date.UTC(ano, mes + deslocamento, 0)).toISOString().slice(0, 10),
-  };
-}
 
 function ultimosSeteDias() {
   const fim = diaRecife();

@@ -43,6 +43,10 @@
 .repasse-pagina .clientes-painel button.repasse-primario:hover:not(:disabled) { background: var(--color-primary-hover); }
 
 .repasse-pagina .listagem-indicadores { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.comissoes-proprias.repasse-pagina .listagem-indicadores { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 560px) {
+  .comissoes-proprias.repasse-pagina .listagem-indicadores { grid-template-columns: 1fr; }
+}
 .repasse-pagina .listagem-indicadores dd { overflow-wrap: anywhere; }
 .repasse-pagina dd[data-variante=pendente] { color: #e5c77d; }
 .repasse-pagina dd[data-variante=liberada] { color: #a8dcc5; }
