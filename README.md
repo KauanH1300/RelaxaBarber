@@ -174,7 +174,9 @@ VITE_API_URL="http://localhost:8000"
 
 ## 🚀 Como Executar Localmente
 
-Para a demonstração da disciplina de DevOps, veja o [Compose acadêmico com PostgreSQL local](docs/devops-compose.md).
+Para uma instalação acadêmica independente, siga o [guia do Docker Compose](docs/devops-compose.md) para gerar as variáveis locais, aplicar as migrações com Alembic e criar o primeiro administrador. A aplicação abre em [localhost:18082](http://localhost:18082) e o código do primeiro login chega ao [Mailpit](http://localhost:18025). O fluxo usa PostgreSQL local e dispensa credenciais do Supabase e de um provedor de e-mail.
+
+Para consultar e testar a API, importe a [coleção Postman](postman/relaxabarber.postman_collection.json) e o [ambiente local](postman/local.postman_environment.json). Ao usar o Compose acadêmico, configure `base_url` e `origin` como `http://localhost:18082`. Para o roteiro específico da disciplina, consulte o [guia de testes DevOps](docs/devops-postman.md).
 
 ### Pré-requisitos
 * **Python:** Versão 3.12 ou superior
