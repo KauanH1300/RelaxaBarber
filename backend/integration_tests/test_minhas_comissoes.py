@@ -28,8 +28,8 @@ def adicionar_venda(db, caso, profissional, descricao):
     params = {'filial': caso['filial'], 'profissional': profissional,
               'comanda': comanda_id, 'produto': produto_id, 'item': item_id, 'descricao': descricao}
     db.execute(text("""INSERT INTO produtos_estoque
-        (id, filial_id, nome, unidade, venda, consumo, custo, preco_venda)
-        VALUES (:produto, :filial, :descricao, 'un', true, false, 1, 10)"""), params)
+        (id, filial_id, nome, unidade, venda, consumo, custo, preco_venda, estoque_minimo)
+        VALUES (:produto, :filial, :descricao, 'un', true, false, 1, 10, 0)"""), params)
     db.execute(text("""INSERT INTO comandas
         (id, filial_id, barbeiro_id, tipo, status, data_abertura, comissoes_ativas, valor_total)
         VALUES (:comanda, :filial, :profissional, 'avulsa', 'aberta', '2099-01-15T12:00:00Z', true, 10)"""), params)
