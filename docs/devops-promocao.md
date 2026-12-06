@@ -12,6 +12,8 @@ Para ativar o modo automático, registre em `/srv/relaxabarber/<ambiente>/image.
 
 A EC2 busca o commit atual da branch, verifica se ele veio do PR permitido e se o job `publish` passou. Em produção, a revisão de origem do PR também deve estar saudável em staging. O host resolve a tag do commit para um digest e verifica a atestação antes de aplicar a imagem. O link em Deployments acompanha o workflow de publicação. Use o journal e `image.current` para confirmar a promoção efetiva.
 
+Antes de promover a revisão que adiciona o indicador de ambiente, atualize a cópia de `compose.publicacao.yml` na pasta de cada ambiente na EC2. Preserve `settings.env`, `runtime.env` e `compose.local.yml`. O Compose passa `DEPLOY_ENV` como `APP_DEPLOY_ENV` para a API, que mostra **STAGING** nas páginas HTML somente com o valor `staging`.
+
 ## Aprovação manual de contingência
 
 Para voltar à seleção manual, desative o modo automático no ambiente correspondente removendo o arquivo vazio `<ambiente>.automatic`.
