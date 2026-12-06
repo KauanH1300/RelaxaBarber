@@ -167,4 +167,4 @@ def readiness_check():
 
 
 if diretorio := os.getenv('FRONTEND_DIST'):
-    app.add_middleware(Frontend, diretorio=diretorio)
+    app.add_middleware(Frontend, diretorio=diretorio, ambiente=os.getenv('APP_DEPLOY_ENV'))
