@@ -42,7 +42,7 @@ class Frontend:
             await self.app(scope, receive, send)
             return
         path = scope['path']
-        if path.startswith('/assets/') or path in ('/favicon.svg', '/icons.svg'):
+        if path.startswith('/assets/') or path in ('/favicon-bigode-64.png', '/favicon.svg', '/icons.svg'):
             try:
                 await self.assets(scope, receive, send)
             except HTTPException as exc:
