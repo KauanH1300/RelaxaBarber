@@ -1,0 +1,71 @@
+name: Entrega DevOps
+
+on:
+  push:
+    branches: [develop, staging, main, master, Master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image: ${{ steps.image.outputs.ref }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          repo="ghcr.io/${GITHUB_REPOSITORY,,}"
+          docker build --tag "$repo:$GITHUB_SHA" .
+          if [[ "$GITHUB_REF_NAME" == develop || "$GITHUB_REF_TYPE" != branch ]]; then
+            exit 0
+          fi
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$repo:$GITHUB_SHA"
+          ref=$(docker image inspect --format '{{index .RepoDigests 0}}' "$repo:$GITHUB_SHA")
+          [[ "$ref" == "$repo@sha256:"* ]]
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+        id: image
+
+  deploy:
+    needs: build
+    if: >-
+      github.ref_type == 'branch' &&
+      vars.DEVOPS_DEPLOY_ENABLED == 'true' &&
+      (github.ref_name == 'staging' ||
+      github.ref_name == (vars.PRODUCTION_BRANCH || 'main'))
+    runs-on: ubuntu-latest
+    environment: ${{ github.ref_name == 'staging' && 'staging' || 'production' }}
+    concurrency:
+      group: deploy-${{ github.ref_name == 'staging' && 'staging' || 'production' }}
+      cancel-in-progress: false
+    steps:
+      - name: Deploy via SSH
+        env:
+          TARGET: ${{ github.ref_name == 'staging' && 'staging' || 'production' }}
+          IMAGE: ${{ needs.build.outputs.image }}
+          SSH_HOST: ${{ vars.DEPLOY_HOST }}
+          SSH_USER: ${{ vars.DEPLOY_USER }}
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          [[ "$SSH_HOST" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]+$ ]]
+          [[ "$SSH_USER" =~ ^[a-z_][a-z0-9_-]*$ ]]
+          [[ "$IMAGE" =~ ^ghcr\.io/[a-z0-9._/-]+@sha256:[0-9a-f]{64}$ ]]
+          umask 077
+          keydir=$(mktemp -d)
+          trap 'rm -r "$keydir"' EXIT
+          printf '%s\n' "$SSH_KEY" > "$keydir/key"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$keydir/known_hosts"
+          ssh -i "$keydir/key" -o BatchMode=yes -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$keydir/known_hosts" \
+            "$SSH_USER@$SSH_HOST" /srv/relaxabarber/deploy.sh "$TARGET" "$IMAGE"

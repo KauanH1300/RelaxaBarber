@@ -1,0 +1,83 @@
+x-logs: &logs
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "3"
+
+x-app: &app
+  image: ${APP_IMAGE:?Informe a imagem GHCR por digest}
+  logging: *logs
+  environment: &env
+    ENV: production
+    SECRET_KEY: ${APP_SECRET_KEY:?Defina APP_SECRET_KEY}
+    PGSSLROOTCERT: /tls/ca.crt
+    BACKEND_CORS_ORIGINS: '["https://${PUBLIC_HOST:?Defina PUBLIC_HOST}"]'
+    BACKEND_TRUSTED_PROXY_CIDRS: ${PROXY_IP:?Defina PROXY_IP}/32
+    DATABASE_URL: postgresql+psycopg2://relaxabarber_academico_app:${DB_APP_PASSWORD:?Defina DB_APP_PASSWORD}@banco:5432/relaxabarber_academico?sslmode=verify-full
+  volumes:
+    - ./tls/ca.crt:/tls/ca.crt:ro
+
+services:
+  banco:
+    image: postgres:16-bookworm
+    restart: unless-stopped
+    logging: *logs
+    environment:
+      POSTGRES_DB: relaxabarber_academico
+      POSTGRES_PASSWORD: ${DB_ADMIN_PASSWORD:?Defina DB_ADMIN_PASSWORD}
+      DEVOPS_DB_APP_PASSWORD: ${DB_APP_PASSWORD}
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        install -m 0600 -o postgres -g postgres /tls/server.key /tmp/relaxabarber-db.key
+        exec docker-entrypoint.sh postgres -c ssl=on -c ssl_cert_file=/tls/server.crt \
+          -c ssl_key_file=/tmp/relaxabarber-db.key -c hba_file=/etc/relaxabarber/pg_hba.conf
+    volumes:
+      - dados:/var/lib/postgresql/data
+      - ./tls/server.crt:/tls/server.crt:ro
+      - ./tls/server.key:/tls/server.key:ro
+      - ./pg_hba.conf:/etc/relaxabarber/pg_hba.conf:ro
+      - ./10-papeis.sql:/docker-entrypoint-initdb.d/10-papeis.sql:ro
+    networks: [dados]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "banco", "-U", "postgres", "-d", "relaxabarber_academico"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+  api:
+    <<: *app
+    restart: unless-stopped
+    env_file: runtime.env
+    networks:
+      dados:
+      borda:
+        aliases: ["api-${DEPLOY_ENV:?Defina DEPLOY_ENV}"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/ready', timeout=3).close()"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+  migrar:
+    <<: *app
+    profiles: [manutencao]
+    environment:
+      <<: *env
+      DATABASE_URL: postgresql+psycopg2://postgres:${DB_ADMIN_PASSWORD}@banco:5432/relaxabarber_academico?sslmode=verify-full
+      PGOPTIONS: "-c lock_timeout=5s"
+      PYTHONPATH: /app:/operacao
+    volumes:
+      - ./tls/ca.crt:/tls/ca.crt:ro
+      - ./operacao.py:/operacao/operacao.py:ro
+      - ./runtime_roles.py:/operacao/runtime_roles.py:ro
+    command: ["python", "/operacao/operacao.py", "migrar"]
+    networks: [dados]
+
+networks:
+  dados:
+    internal: true
+  borda:
+    external: true
+    name: relaxabarber-borda-${DEPLOY_ENV}
+
+volumes:
+  dados:
