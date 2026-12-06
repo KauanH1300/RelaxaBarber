@@ -48,20 +48,63 @@ def provisionar(sessao):
 
     grupos = api("hostgroup.get", {"filter": {"name": [NOME]}, "output": ["groupid"]})
     grupo = grupos[0]["groupid"] if grupos else api("hostgroup.create", {"name": NOME})["groupids"][0]
-    hosts = api("host.get", {"filter": {"host": ["relaxabarber-api"]}, "output": ["hostid"]})
-    host = hosts[0]["hostid"] if hosts else api("host.create", {
-        "host": "relaxabarber-api", "name": "RelaxaBarber API", "groups": [{"groupid": grupo}],
-    })["hostids"][0]
 
-    for nome in ("health", "ready"):
-        cenarios = api("httptest.get", {"hostids": [host], "filter": {"name": [nome]}, "output": ["httptestid"]})
-        if cenarios:
-            continue
-        api("httptest.create", {
-            "name": nome, "hostid": host, "delay": "15s",
-            "steps": [{"name": "GET", "no": 1, "timeout": "5s", "status_codes": "200",
-                       "url": f"http://api:8000/{nome}"}],
-        })
+    def host(codigo, nome, **opcoes):
+        hosts = api("host.get", {"filter": {"host": [codigo]}, "output": ["hostid"]})
+        if hosts:
+            return hosts[0]["hostid"]
+        return api("host.create", {
+            "host": codigo, "name": nome, "groups": [{"groupid": grupo}], **opcoes,
+        })["hostids"][0]
+
+    def sondas(codigo, nome, base, rotas):
+        hostid = host(codigo, nome)
+        for cenario, rota in rotas.items():
+            cenarios = api("httptest.get", {
+                "hostids": [hostid], "filter": {"name": [cenario]}, "output": ["httptestid"],
+            })
+            params = {
+                "name": cenario, "delay": "15s",
+                "verify_peer": int(base.startswith("https://")),
+                "verify_host": int(base.startswith("https://")),
+                "steps": [{"name": "GET", "no": 1, "timeout": "5s", "status_codes": "200",
+                           "url": f"{base.rstrip('/')}{rota}"}],
+            }
+            if cenarios:
+                api("httptest.update", {**params, "httptestid": cenarios[0]["httptestid"]})
+            else:
+                api("httptest.create", {**params, "hostid": hostid})
+
+    publicados = {
+        ambiente: os.getenv(f"MON_{ambiente.upper()}_URL")
+        for ambiente in ("staging", "production")
+    }
+    if not any(publicados.values()):
+        sondas("relaxabarber-api", "RelaxaBarber API", "http://api:8000",
+               {"health": "/health", "ready": "/ready"})
+    for ambiente, base in publicados.items():
+        if base:
+            sondas(f"relaxabarber-{ambiente}", f"RelaxaBarber {ambiente}", base,
+                   {"frontend": "/", "health": "/health", "ready": "/ready"})
+
+    if os.getenv("MON_HABILITAR_DOCKER") == "true":
+        api("settings.update", {"timeout_zabbix_agent": "15s"})
+        template = "Docker by Zabbix agent 2"
+        templates = api("template.get", {"filter": {"host": [template]}, "output": ["templateid"]})
+        if not templates:
+            raise ErroZabbix(f"Template oficial ausente: {template}.")
+        hostid = host("relaxabarber-docker", "RelaxaBarber Docker",
+                      templates=templates,
+                      interfaces=[{"type": 1, "main": 1, "useip": 0, "ip": "",
+                                   "dns": "zabbix-agente", "port": "10050"}])
+        chave = "vfs.fs.size[/disco,pused]"
+        if not api("item.get", {"hostids": [hostid], "filter": {"key_": [chave]}}):
+            interfaces = api("hostinterface.get", {"hostids": [hostid], "output": ["interfaceid"]})
+            api("item.create", {
+                "hostid": hostid, "interfaceid": interfaces[0]["interfaceid"],
+                "name": "Ocupação do armazenamento Docker", "key_": chave, "type": 0,
+                "value_type": 0, "units": "%", "delay": "1m", "history": "7d", "trends": "0",
+            })
 
     grupos_leitor = api("usergroup.get", {"filter": {"name": ["Grafana acadêmico"]}, "output": ["usrgrpid"]})
     grupo_leitor = grupos_leitor[0]["usrgrpid"] if grupos_leitor else api("usergroup.create", {

@@ -1,0 +1,330 @@
+{
+  "uid": "relaxabarber-infra",
+  "title": "RelaxaBarber · Infraestrutura",
+  "schemaVersion": 41,
+  "refresh": "30s",
+  "time": {
+    "from": "now-30m",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "CPU dos contêineres",
+      "type": "timeseries",
+      "datasource": {
+        "type": "alexanderzobnin-zabbix-datasource",
+        "uid": "zabbix-academico"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "alexanderzobnin-zabbix-datasource",
+            "uid": "zabbix-academico"
+          },
+          "refId": "A",
+          "schema": 12,
+          "queryType": "0",
+          "group": {
+            "filter": "RelaxaBarber acadêmico"
+          },
+          "host": {
+            "filter": "RelaxaBarber Docker"
+          },
+          "application": {
+            "filter": ""
+          },
+          "itemTag": {
+            "filter": ""
+          },
+          "item": {
+            "filter": "/^Container .*: CPU percent usage$/"
+          },
+          "functions": [],
+          "options": {
+            "useTrends": "false",
+            "skipEmptyValues": false
+          }
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Memória dos contêineres",
+      "type": "timeseries",
+      "datasource": {
+        "type": "alexanderzobnin-zabbix-datasource",
+        "uid": "zabbix-academico"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "alexanderzobnin-zabbix-datasource",
+            "uid": "zabbix-academico"
+          },
+          "refId": "A",
+          "schema": 12,
+          "queryType": "0",
+          "group": {
+            "filter": "RelaxaBarber acadêmico"
+          },
+          "host": {
+            "filter": "RelaxaBarber Docker"
+          },
+          "application": {
+            "filter": ""
+          },
+          "itemTag": {
+            "filter": ""
+          },
+          "item": {
+            "filter": "/^Container .*: Memory usage total$/"
+          },
+          "functions": [],
+          "options": {
+            "useTrends": "false",
+            "skipEmptyValues": false
+          }
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Rede dos contêineres",
+      "type": "timeseries",
+      "datasource": {
+        "type": "alexanderzobnin-zabbix-datasource",
+        "uid": "zabbix-academico"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "Bps",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "alexanderzobnin-zabbix-datasource",
+            "uid": "zabbix-academico"
+          },
+          "refId": "A",
+          "schema": 12,
+          "queryType": "0",
+          "group": {
+            "filter": "RelaxaBarber acadêmico"
+          },
+          "host": {
+            "filter": "RelaxaBarber Docker"
+          },
+          "application": {
+            "filter": ""
+          },
+          "itemTag": {
+            "filter": ""
+          },
+          "item": {
+            "filter": "/^Container .*: Networks bytes (received|sent) per second$/"
+          },
+          "functions": [],
+          "options": {
+            "useTrends": "false",
+            "skipEmptyValues": false
+          }
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Contêiner em execução (1 = sim)",
+      "type": "timeseries",
+      "datasource": {
+        "type": "alexanderzobnin-zabbix-datasource",
+        "uid": "zabbix-academico"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "alexanderzobnin-zabbix-datasource",
+            "uid": "zabbix-academico"
+          },
+          "refId": "A",
+          "schema": 12,
+          "queryType": "0",
+          "group": {
+            "filter": "RelaxaBarber acadêmico"
+          },
+          "host": {
+            "filter": "RelaxaBarber Docker"
+          },
+          "application": {
+            "filter": ""
+          },
+          "itemTag": {
+            "filter": ""
+          },
+          "item": {
+            "filter": "/^Container .*: Running$/"
+          },
+          "functions": [],
+          "options": {
+            "useTrends": "false",
+            "skipEmptyValues": false
+          }
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Ocupação do armazenamento Docker",
+      "type": "timeseries",
+      "datasource": {
+        "type": "alexanderzobnin-zabbix-datasource",
+        "uid": "zabbix-academico"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "alexanderzobnin-zabbix-datasource",
+            "uid": "zabbix-academico"
+          },
+          "refId": "A",
+          "schema": 12,
+          "queryType": "0",
+          "group": {
+            "filter": "RelaxaBarber acadêmico"
+          },
+          "host": {
+            "filter": "RelaxaBarber Docker"
+          },
+          "application": {
+            "filter": ""
+          },
+          "itemTag": {
+            "filter": ""
+          },
+          "item": {
+            "filter": "Ocupação do armazenamento Docker"
+          },
+          "functions": [],
+          "options": {
+            "useTrends": "false",
+            "skipEmptyValues": false
+          }
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "Staging e produção · falhas HTTP (0 = disponível)",
+      "type": "timeseries",
+      "datasource": {
+        "type": "alexanderzobnin-zabbix-datasource",
+        "uid": "zabbix-academico"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "alexanderzobnin-zabbix-datasource",
+            "uid": "zabbix-academico"
+          },
+          "refId": "A",
+          "schema": 12,
+          "queryType": "0",
+          "group": {
+            "filter": "RelaxaBarber acadêmico"
+          },
+          "host": {
+            "filter": "/^RelaxaBarber (staging|production)$/"
+          },
+          "application": {
+            "filter": ""
+          },
+          "itemTag": {
+            "filter": ""
+          },
+          "item": {
+            "filter": "/^Failed step of scenario \"(frontend|health|ready)\"[.]$/"
+          },
+          "functions": [],
+          "options": {
+            "useTrends": "false",
+            "skipEmptyValues": false
+          }
+        }
+      ]
+    }
+  ]
+}

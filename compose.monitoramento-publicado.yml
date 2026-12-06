@@ -1,0 +1,25 @@
+services:
+  api:
+    image: busybox:1
+    profiles: [academico]
+  zabbix-servidor:
+    networks: [dados_monitoramento, sondas, saida_https]
+    environment:
+      ZBX_HOUSEKEEPINGFREQUENCY: "1"
+    logging: &logs
+      driver: json-file
+      options:
+        max-size: 5m
+        max-file: "2"
+    restart: unless-stopped
+  zabbix-web:
+    logging: *logs
+    restart: unless-stopped
+  zabbix-banco:
+    logging: *logs
+    restart: unless-stopped
+  grafana:
+    logging: *logs
+    restart: unless-stopped
+networks:
+  saida_https:

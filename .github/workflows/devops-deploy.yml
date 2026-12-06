@@ -1,0 +1,78 @@
+name: Entrega DevOps
+
+on:
+  push:
+    branches: [develop, staging, main, feat/devops-entrega-final]
+  pull_request:
+    branches: [develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: >-
+      github.event_name == 'pull_request' ||
+      github.ref_type != 'branch' ||
+      vars.DEVOPS_DEPLOY_ENABLED != 'true' ||
+      (github.ref_name != 'feat/devops-entrega-final' &&
+      github.ref_name != 'staging' &&
+      (github.ref_name != 'main' || vars.DEVOPS_PRODUCTION_ENABLED != 'true'))
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: docker build .
+
+  publish:
+    if: >-
+      github.event_name != 'pull_request' &&
+      github.ref_type == 'branch' &&
+      vars.DEVOPS_DEPLOY_ENABLED == 'true' &&
+      (github.ref_name == 'feat/devops-entrega-final' ||
+      github.ref_name == 'staging' ||
+      (github.ref_name == 'main' && vars.DEVOPS_PRODUCTION_ENABLED == 'true'))
+    runs-on: ubuntu-latest
+    environment: ${{ github.ref_name == 'main' && 'production' || 'staging' }}
+    concurrency:
+      group: publish-${{ github.ref_name == 'main' && 'production' || 'staging' }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      packages: write
+      attestations: write
+      id-token: write
+    steps:
+      - name: Verificar autorização de publicação
+        env:
+          PUBLISH_READY: ${{ vars.PUBLISH_READY }}
+        run: test "$PUBLISH_READY" = true
+      - uses: actions/checkout@v4
+      - name: Publicar imagem
+        id: image
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET: ${{ github.ref_name == 'main' && 'production' || 'staging' }}
+        run: |
+          set -euo pipefail
+          repo="ghcr.io/${GITHUB_REPOSITORY,,}-$TARGET"
+          docker build --provenance=false --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" --tag "$repo:$GITHUB_SHA" .
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$repo:$GITHUB_SHA"
+          ref=$(docker image inspect --format '{{index .RepoDigests 0}}' "$repo:$GITHUB_SHA")
+          [[ "$ref" =~ @sha256:[a-f0-9]{64}$ && "${ref%@*}" == "$repo" ]]
+          printf 'name=%s\ndigest=%s\n' "$repo" "${ref#*@}" >> "$GITHUB_OUTPUT"
+      - name: Assinar proveniência do digest
+        uses: actions/attest@v4
+        with:
+          subject-name: ${{ steps.image.outputs.name }}
+          subject-digest: ${{ steps.image.outputs.digest }}
+          push-to-registry: true
+      - name: Registrar candidato para promoção
+        env:
+          IMAGE: ${{ steps.image.outputs.name }}@${{ steps.image.outputs.digest }}
+        run: |
+          printf 'Revisão: `%s`\n\nRef: `%s`\n\nImagem: `%s`\n' \
+            "$GITHUB_SHA" "$GITHUB_REF" "$IMAGE" >> "$GITHUB_STEP_SUMMARY"

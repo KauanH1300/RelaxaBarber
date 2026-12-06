@@ -1,0 +1,11 @@
+[Unit]
+Description=Verifica e aplica a promoção aprovada do RelaxaBarber (%i)
+After=docker.service network-online.target
+Requires=docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+UMask=0077
+ExecStart=/srv/relaxabarber/pull.sh %i
+TimeoutStartSec=15min
