@@ -90,10 +90,10 @@ class Handler(BaseHTTPRequestHandler):
             return status, tipo, corpo
         item = json.loads(corpo)
         state = item["State"]
-        state.pop("Error", None)
+        state["Error"] = "Docker reportou uma falha." if state.get("Error") else ""
         if "Health" in state:
             state["Health"].pop("Log", None)
-        dados = {chave: item[chave] for chave in ("Id", "Name", "RestartCount", "State")}
+        dados = {chave: item[chave] for chave in ("Id", "Name", "Created", "RestartCount", "State")}
         return 200, tipo, json.dumps(dados).encode()
 
 

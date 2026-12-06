@@ -10,6 +10,7 @@ datasources:
     jsonData:
       authType: userLogin
       username: grafana_leitura
+      cacheTTL: 1m
       trends: false
     secureJsonData:
       password: $MON_ZABBIX_READER_PASSWORD

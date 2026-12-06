@@ -88,6 +88,7 @@ def provisionar(sessao):
                    {"frontend": "/", "health": "/health", "ready": "/ready"})
 
     if os.getenv("MON_HABILITAR_DOCKER") == "true":
+        api("settings.update", {"timeout_zabbix_agent": "15s"})
         template = "Docker by Zabbix agent 2"
         templates = api("template.get", {"filter": {"host": [template]}, "output": ["templateid"]})
         if not templates:
