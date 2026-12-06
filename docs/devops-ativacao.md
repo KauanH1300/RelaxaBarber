@@ -11,26 +11,16 @@ A pilha acadêmica com um ambiente e monitoramento consumiu cerca de 565 MiB de 
 
 Nos dois tamanhos, acompanhe `free -h`, `vmstat 1`, `docker stats --no-stream`, `docker system df` e `df -h`. Em 2 GiB, deixe a imagem Grafana pronta antes de iniciar os dois ambientes e mantenha retenção curta. As imagens, os dumps e as camadas extraídas ocupam disco simultaneamente durante a atualização.
 
-## GitHub e SSH
+## GitHub e promoção
 
-| Escopo | Tipo | Nome | Valor |
-| --- | --- | --- | --- |
-| Repositório | Variable | `DEVOPS_DEPLOY_ENABLED` | Ausente ou `false` até a VM pronta. Ativar `true` depois. |
-| Repositório | Variable | `PRODUCTION_BRANCH` | Opcional. O padrão é `main`; usar `master` ou `Master` se exigido. |
-| Cada Environment `staging` e `production` | Variable | `DEPLOY_READY` | `true` somente no ambiente conferido. |
-| Cada Environment | Variable | `DEPLOY_HOST`, `DEPLOY_USER` | IP/hostname SSH na porta 22 e usuário dedicado da VM. |
-| Cada Environment | Secret | `DEPLOY_SSH_KEY` | Chave privada de deploy, com a pública correspondente cadastrada no usuário da VM. Use chaves distintas. |
-| Cada Environment | Secret | `DEPLOY_KNOWN_HOSTS` | Entrada do host SSH conferida com a fingerprint obtida pelo console do provedor. |
-| VM, se o GHCR for privado | Credencial no host | Acesso GHCR somente leitura | Configurar no Docker do usuário de deploy. O push usa o `GITHUB_TOKEN` do Actions. |
-
-Restrinja cada Environment à branch correspondente. Quando disponível, use proteção de branch e revisor de produção. PRs para `develop` fazem somente build. A publicação precisa do interruptor do repositório e de uma branch de deploy. O comando SSH exige também `DEPLOY_READY=true`, host/usuário válidos, digest, chave e known_hosts.
+Use o [guia de promoção por pull](devops-promocao.md) para preparar a publicação, restringir branches e autorizar o digest. A EC2 busca a imagem e a atestação por HTTPS.
 
 ## Ubuntu
 
-1. Confira no painel do provedor custo zero, arquitetura, RAM, disco e acesso administrativo. Use Ubuntu com Docker Engine e Compose v2 instalados. Tenha `openssl`, `curl` e `flock` e um usuário SSH dedicado com acesso ao Docker. Acesso ao grupo Docker equivale a privilégios administrativos no host.
+1. Confira no painel do provedor custo zero, arquitetura, RAM, disco e acesso administrativo. Use Ubuntu com Docker Engine e Compose v2 instalados. Tenha `openssl`, `curl` e `flock` para administração local.
 2. Clone a revisão aprovada na VM. Com duas sub-redes livres (`172.30.70.0/24` e `172.30.71.0/24`), execute `sudo bash devops/publicacao/preparar-ubuntu.sh USUARIO HOST_STAGING HOST_PRODUCAO`. O script prepara redes, arquivos, segredos locais, TLS de cada PostgreSQL e configuração do Caddy. Ele preserva segredos já criados e não inicia serviços. Se essas sub-redes estiverem ocupadas, ajuste as faixas e IPs no script antes da execução.
-3. Configure DNS dos dois hosts, firewall para SSH/80/443 e o relay SMTP por ambiente no `runtime.env`. Preencha os segredos de monitoramento no host. Instale a chave de deploy e confira a fingerprint SSH fora do GitHub Actions. Use as etapas do [guia operacional](devops-publicacao.md) para iniciar a borda, ativar somente staging e cadastrar o primeiro ADMIN.
-4. Durante o primeiro deploy, valide HTTPS, cookies e CSRF, SMTP real e as sondas públicas. Aprove staging antes de habilitar `production`. Preserve os volumes, transfira dumps para fora da VM e confirme uma recuperação em banco separado.
+3. Configure DNS, acesso administrativo SSH restrito, portas 80/443 e Mailpit por ambiente. Preencha os segredos de monitoramento no host. Use as etapas do [guia operacional](devops-publicacao.md) para iniciar a borda, ativar somente staging e cadastrar o primeiro ADMIN.
+4. Durante o primeiro deploy, valide HTTPS, cookies e CSRF, Mailpit e as sondas públicas. Aprove staging antes de habilitar `production`. Preserve os volumes, transfira dumps para fora da VM e confirme uma recuperação em banco separado.
 
 ## Recuperação do banco
 

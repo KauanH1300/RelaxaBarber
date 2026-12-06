@@ -26,8 +26,15 @@ fi
 
 repo=KauanH1300/RelaxaBarber
 workflow="$repo/.github/workflows/devops-deploy.yml"
+bundle=$(mktemp --suffix=.jsonl)
+trap 'rm -f -- "$bundle"' EXIT
+curl --fail --silent --show-error --max-time 30 \
+  "https://api.github.com/repos/$repo/attestations/$digest" \
+  | python3 -c 'import json, sys; [print(json.dumps(item["bundle"])) for item in json.load(sys.stdin)["attestations"]]' \
+  > "$bundle"
+[[ -s "$bundle" ]]
 echo "Verificando $environment $ref $commit $image"
-gh attestation verify "oci://$image" --repo "$repo" --bundle-from-oci \
+gh attestation verify "oci://$image" --repo "$repo" --bundle "$bundle" \
   --signer-workflow "$workflow" --source-ref "$ref" --source-digest "$commit" \
   --signer-digest "$commit" --deny-self-hosted-runners
 "$base/deploy.sh" "$environment" "$image"
