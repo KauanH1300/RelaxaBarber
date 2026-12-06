@@ -15,7 +15,7 @@ case "$environment:$ref" in
   *) echo 'Ref fora da política de promoção.' >&2; exit 2 ;;
 esac
 
-image="ghcr.io/kauanh1300/relaxabarber@$digest"
+image="ghcr.io/kauanh1300/relaxabarber-$environment@$digest"
 if [[ -f "$base/$environment/image.current" && $(cat "$base/$environment/image.current") == "$image" ]]; then
   exit 0
 fi

@@ -5,7 +5,8 @@ umask 077
 environment=${1:-}
 candidate=${2:-}
 case "$environment" in staging|production) ;; *) exit 2 ;; esac
-[[ "$candidate" =~ ^ghcr\.io/kauanh1300/relaxabarber@sha256:[0-9a-f]{64}$ ]] || exit 2
+prefix="ghcr.io/kauanh1300/relaxabarber-$environment@sha256:"
+[[ "$candidate" == "$prefix"* && "${candidate#"$prefix"}" =~ ^[a-f0-9]{64}$ ]] || exit 2
 cd /srv/relaxabarber
 deploy_dir=$PWD
 exec 9>"$deploy_dir/deploy.lock"

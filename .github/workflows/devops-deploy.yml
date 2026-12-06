@@ -53,10 +53,11 @@ jobs:
         id: image
         env:
           GH_TOKEN: ${{ github.token }}
+          TARGET: ${{ github.ref_name == 'main' && 'production' || 'staging' }}
         run: |
           set -euo pipefail
-          repo="ghcr.io/${GITHUB_REPOSITORY,,}"
-          docker build --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+          repo="ghcr.io/${GITHUB_REPOSITORY,,}-$TARGET"
+          docker build --provenance=false --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
             --label "org.opencontainers.image.revision=$GITHUB_SHA" --tag "$repo:$GITHUB_SHA" .
           printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           docker push "$repo:$GITHUB_SHA"
