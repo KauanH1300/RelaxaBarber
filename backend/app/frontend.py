@@ -4,7 +4,7 @@ from pathlib import Path
 
 from starlette.datastructures import Headers, MutableHeaders
 from starlette.exceptions import HTTPException
-from starlette.responses import FileResponse, JSONResponse
+from starlette.responses import FileResponse, HTMLResponse, JSONResponse
 from starlette.staticfiles import StaticFiles
 
 # Rotas compartilhadas, como /clientes, continuam sendo API para clientes JSON.
@@ -30,11 +30,19 @@ def aceita_html(accept):
 
 
 class Frontend:
-    def __init__(self, app, diretorio):
+    def __init__(self, app, diretorio, ambiente=None):
         self.app = app
         self.diretorio = Path(diretorio)
-        if not (self.diretorio / 'index.html').is_file():
+        self.index = self.diretorio / 'index.html'
+        if not self.index.is_file():
             raise RuntimeError('Build do frontend ausente')
+        self.html_staging = None
+        if ambiente == 'staging':
+            self.html_staging = self.index.read_bytes().replace(
+                b'</body>',
+                '<span class="indicador-staging" title="Ambiente de homologação">STAGING</span></body>'.encode('utf-8'),
+                1,
+            )
         self.assets = StaticFiles(directory=self.diretorio)
 
     async def __call__(self, scope, receive, send):
@@ -52,9 +60,13 @@ class Frontend:
             await self.app(scope, receive, send)
             return
         if aceita_html(Headers(scope=scope).get('accept', '')):
-            resposta = FileResponse(self.diretorio / 'index.html', headers={
-                'Vary': 'Accept', 'Cache-Control': 'no-cache',
-            })
+            headers = {'Vary': 'Accept', 'Cache-Control': 'no-cache'}
+            if self.html_staging is not None:
+                headers['Content-Length'] = str(len(self.html_staging))
+                corpo = self.html_staging if scope['method'] == 'GET' else b''
+                resposta = HTMLResponse(corpo, headers=headers)
+            else:
+                resposta = FileResponse(self.index, headers=headers)
             await resposta(scope, receive, send)
             return
 

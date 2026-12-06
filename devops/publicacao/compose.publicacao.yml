@@ -46,6 +46,9 @@ services:
       retries: 15
   api:
     <<: *app
+    environment:
+      <<: *env
+      APP_DEPLOY_ENV: ${DEPLOY_ENV:?Defina DEPLOY_ENV}
     restart: unless-stopped
     env_file: runtime.env
     networks:
