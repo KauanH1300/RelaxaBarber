@@ -1,0 +1,6 @@
+{$STAGING_HOST} {
+	reverse_proxy api-staging:8000
+}
+{$PRODUCTION_HOST} {
+	reverse_proxy api-production:8000
+}

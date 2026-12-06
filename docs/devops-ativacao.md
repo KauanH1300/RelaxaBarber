@@ -1,0 +1,43 @@
+# Ativação do servidor e apresentação
+
+## Capacidade da VM
+
+A pilha acadêmica com um ambiente e monitoramento consumiu cerca de 565 MiB de RAM no Docker Desktop. A API e o banco da variante publicada somaram cerca de 132 MiB. As amostras foram feitas em projetos separados. Para dois ambientes e monitoramento, use **0,7–1,0 GiB nos contêineres** como estimativa inicial de carga leve. Reserve **0,4–0,7 GiB** para Linux mínimo, Docker, proxy e serviços auxiliares. O intervalo de planejamento é de **1,1–1,7 GiB em repouso**, com mais **0,5–1 GiB de margem** durante pull, migração, consultas ou reinício. Os intervalos são estimativas, pois não houve teste da pilha dupla em VM Linux.
+
+| VM | Decisão |
+| --- | --- |
+| 2 GiB | Viável para ensaio condicionado a medições. A pilha completa pode exceder a memória durante deploy. Use imagens GHCR, inclusive a do Grafana, execute um deploy por vez, limite retenção e reserve swap de emergência se o provedor permitir. Não use como único ambiente da apresentação antes de ensaiar com ambos os projetos e tráfego realista. |
+| 4 GiB | Preferida. Há margem para dois bancos da aplicação, Zabbix, Grafana, Caddy e um deploy por vez, ainda usando builds externos. Confirme RAM disponível, swap, pico e ausência de reinícios por OOM. |
+
+Nos dois tamanhos, acompanhe `free -h`, `vmstat 1`, `docker stats --no-stream`, `docker system df` e `df -h`. Em 2 GiB, deixe a imagem Grafana pronta antes de iniciar os dois ambientes e mantenha retenção curta. As imagens, os dumps e as camadas extraídas ocupam disco simultaneamente durante a atualização.
+
+## GitHub e promoção
+
+Use o [guia de promoção por pull](devops-promocao.md) para preparar a publicação, restringir branches e autorizar o digest. A EC2 busca a imagem e a atestação por HTTPS.
+
+## Ubuntu
+
+1. Confira no painel do provedor custo zero, arquitetura, RAM, disco e acesso administrativo. Use Ubuntu com Docker Engine e Compose v2 instalados. Tenha `openssl`, `curl` e `flock` para administração local.
+2. Clone a revisão aprovada na VM. Com duas sub-redes livres (`172.30.70.0/24` e `172.30.71.0/24`), execute `sudo bash devops/publicacao/preparar-ubuntu.sh USUARIO HOST_STAGING HOST_PRODUCAO`. O script prepara redes, arquivos, segredos locais, TLS de cada PostgreSQL e configuração do Caddy. Ele preserva segredos já criados e não inicia serviços. Se essas sub-redes estiverem ocupadas, ajuste as faixas e IPs no script antes da execução.
+3. Configure DNS, acesso administrativo SSH restrito, portas 80/443 e Mailpit por ambiente. Preencha os segredos de monitoramento no host. Use as etapas do [guia operacional](devops-publicacao.md) para iniciar a borda, ativar somente staging e cadastrar o primeiro ADMIN.
+4. Durante o primeiro deploy, valide HTTPS, cookies e CSRF, Mailpit e as sondas públicas. Aprove staging antes de habilitar `production`. Preserve os volumes, transfira dumps para fora da VM e confirme uma recuperação em banco separado.
+
+## Recuperação do banco
+
+Num PostgreSQL descartável da mesma versão principal, com rede isolada, crie os papéis via `devops/postgres/10-papeis.sql` e um banco vazio `relaxabarber_academico`. Use credenciais distintas da origem e copie o dump por um canal protegido.
+
+```sh
+pg_restore --exit-on-error --single-transaction -d relaxabarber_academico backup.dump
+psql -X -v ON_ERROR_STOP=1 -d relaxabarber_academico -c 'TABLE alembic_version'
+psql -X -v ON_ERROR_STOP=1 -d relaxabarber_academico -c 'SET ROLE relaxabarber_academico_app; SELECT count(*) FROM public.clientes;'
+```
+
+Compare a revisão Alembic e a contagem com a origem antes de conectar a aplicação à cópia. O dump PostgreSQL preserva os dados e ACLs do banco. Papéis globais e credenciais são preparados antes da restauração. Para promover um banco restaurado, preserve o banco anterior e valide a cópia com a revisão da aplicação correspondente. O ensaio restaurou com sucesso o dump acadêmico em PostgreSQL 16 sem rede, com a revisão `b7c1e49f203d`, três clientes, dois editados durante o teste e leitura bem-sucedida pelo papel de runtime.
+
+## Demonstração em cinco minutos
+
+1. **0:00–0:45** — Mostrar as branches e o run de staging com o digest implantado. Abrir as duas URLs HTTPS quando estiverem disponíveis.
+2. **0:45–2:15** — Mostrar `/health`, `/ready` e a documentação Postman. Exibir o relatório Newman. Demonstrar cadastro JSON, alteração, nova leitura e uma recusa de acesso em staging fictício.
+3. **2:15–3:00** — Mostrar os projetos Docker independentes, os volumes e a revisão Alembic. Apresentar a comparação do backup restaurado.
+4. **3:00–4:30** — Mostrar descoberta no Zabbix, estado, CPU, RAM, disco e tráfego no Grafana. Use o histórico já registrado, ou faça a interrupção controlada em staging com tempo para a coleta.
+5. **4:30–5:00** — Mostrar o run de produção e o commit da entrega. Se as URLs ou os runs ainda estiverem pendentes, apresentar esses itens como pendentes e usar as evidências locais aprovadas para os demais requisitos.

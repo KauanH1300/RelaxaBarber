@@ -1,0 +1,51 @@
+x-log-metricas: &log-metricas
+  driver: json-file
+  options:
+    max-size: 5m
+    max-file: "2"
+
+services:
+  zabbix-servidor:
+    environment:
+      ZBX_TIMEOUT: "20"
+  docker-metricas:
+    image: python:3.12-slim
+    network_mode: none
+    restart: unless-stopped
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    environment:
+      DOCKER_MON_PREFIXOS: ${DOCKER_MON_PREFIXOS:-relaxabarber-staging-,relaxabarber-production-}
+    volumes:
+      - /var/run/docker.sock:/docker.sock:ro
+      - metricas_socket:/metricas
+      - ./devops/monitoramento/docker-socket.py:/docker-socket.py:ro
+    command: ["python", "/docker-socket.py"]
+    logging: *log-metricas
+  zabbix-agente:
+    image: zabbix/zabbix-agent2:alpine-7.0-latest
+    restart: unless-stopped
+    environment:
+      ZBX_SERVER_HOST: zabbix-servidor
+      ZBX_HOSTNAME: relaxabarber-docker
+      ZBX_ACTIVE_ALLOW: "false"
+      ZBX_PASSIVE_ALLOW: "true"
+      ZBX_TIMEOUT: "15"
+    volumes:
+      - metricas_socket:/var/run:ro
+      - metricas_disco:/disco:ro
+    networks: [sondas]
+    depends_on: [docker-metricas]
+    logging: *log-metricas
+  zabbix-configurar:
+    environment:
+      MON_HABILITAR_DOCKER: "true"
+      MON_STAGING_URL: ${MON_STAGING_URL:-}
+      MON_PRODUCTION_URL: ${MON_PRODUCTION_URL:-}
+    depends_on:
+      zabbix-agente:
+        condition: service_started
+volumes:
+  metricas_socket:
+  metricas_disco:

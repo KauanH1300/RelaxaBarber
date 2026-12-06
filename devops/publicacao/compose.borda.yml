@@ -1,0 +1,32 @@
+services:
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      STAGING_HOST: ${STAGING_HOST:?Defina STAGING_HOST}
+      PRODUCTION_HOST: ${PRODUCTION_HOST:?Defina PRODUCTION_HOST}
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificados:/data
+      - configuracao:/config
+    networks:
+      staging:
+        ipv4_address: ${STAGING_PROXY_IP:?Defina STAGING_PROXY_IP}
+      production:
+        ipv4_address: ${PRODUCTION_PROXY_IP:?Defina PRODUCTION_PROXY_IP}
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+networks:
+  staging:
+    external: true
+    name: relaxabarber-borda-staging
+  production:
+    external: true
+    name: relaxabarber-borda-production
+volumes:
+  certificados:
+  configuracao:
