@@ -1,0 +1,9 @@
+[Unit]
+Description=Consulta a promoção aprovada do RelaxaBarber (%i)
+
+[Timer]
+OnBootSec=1min
+OnUnitInactiveSec=2min
+
+[Install]
+WantedBy=timers.target

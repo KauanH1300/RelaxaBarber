@@ -2,7 +2,7 @@ name: Entrega DevOps
 
 on:
   push:
-    branches: [develop, staging, main, master, Master]
+    branches: [develop, staging, main, feat/devops-entrega-final]
   pull_request:
     branches: [develop]
   workflow_dispatch:
@@ -16,11 +16,10 @@ jobs:
       github.event_name == 'pull_request' ||
       github.ref_type != 'branch' ||
       vars.DEVOPS_DEPLOY_ENABLED != 'true' ||
-      (github.ref_name != 'staging' &&
-      github.ref_name != (vars.PRODUCTION_BRANCH || 'main'))
+      (github.ref_name != 'feat/devops-entrega-final' &&
+      github.ref_name != 'staging' &&
+      (github.ref_name != 'main' || vars.DEVOPS_PRODUCTION_ENABLED != 'true'))
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
     steps:
       - uses: actions/checkout@v4
       - name: Build
@@ -31,62 +30,48 @@ jobs:
       github.event_name != 'pull_request' &&
       github.ref_type == 'branch' &&
       vars.DEVOPS_DEPLOY_ENABLED == 'true' &&
-      (github.ref_name == 'staging' ||
-      github.ref_name == (vars.PRODUCTION_BRANCH || 'main'))
+      (github.ref_name == 'feat/devops-entrega-final' ||
+      github.ref_name == 'staging' ||
+      (github.ref_name == 'main' && vars.DEVOPS_PRODUCTION_ENABLED == 'true'))
     runs-on: ubuntu-latest
+    environment: ${{ github.ref_name == 'main' && 'production' || 'staging' }}
+    concurrency:
+      group: publish-${{ github.ref_name == 'main' && 'production' || 'staging' }}
+      cancel-in-progress: false
     permissions:
       contents: read
       packages: write
-    outputs:
-      image: ${{ steps.image.outputs.ref }}
+      attestations: write
+      id-token: write
     steps:
+      - name: Verificar autorização de publicação
+        env:
+          PUBLISH_READY: ${{ vars.PUBLISH_READY }}
+        run: test "$PUBLISH_READY" = true
       - uses: actions/checkout@v4
       - name: Publicar imagem
+        id: image
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           repo="ghcr.io/${GITHUB_REPOSITORY,,}"
-          docker build --tag "$repo:$GITHUB_SHA" .
+          docker build --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" --tag "$repo:$GITHUB_SHA" .
           printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           docker push "$repo:$GITHUB_SHA"
           ref=$(docker image inspect --format '{{index .RepoDigests 0}}' "$repo:$GITHUB_SHA")
-          [[ "$ref" == "$repo@sha256:"* ]]
-          echo "ref=$ref" >> "$GITHUB_OUTPUT"
-        id: image
-
-  deploy:
-    needs: publish
-    runs-on: ubuntu-latest
-    environment: ${{ github.ref_name == 'staging' && 'staging' || 'production' }}
-    concurrency:
-      group: deploy-${{ github.ref_name == 'staging' && 'staging' || 'production' }}
-      cancel-in-progress: false
-    steps:
-      - name: Deploy via SSH
+          [[ "$ref" =~ @sha256:[a-f0-9]{64}$ && "${ref%@*}" == "$repo" ]]
+          printf 'name=%s\ndigest=%s\n' "$repo" "${ref#*@}" >> "$GITHUB_OUTPUT"
+      - name: Assinar proveniência do digest
+        uses: actions/attest@v4
+        with:
+          subject-name: ${{ steps.image.outputs.name }}
+          subject-digest: ${{ steps.image.outputs.digest }}
+          push-to-registry: true
+      - name: Registrar candidato para promoção
         env:
-          TARGET: ${{ github.ref_name == 'staging' && 'staging' || 'production' }}
-          IMAGE: ${{ needs.publish.outputs.image }}
-          DEPLOY_READY: ${{ vars.DEPLOY_READY }}
-          SSH_HOST: ${{ vars.DEPLOY_HOST }}
-          SSH_USER: ${{ vars.DEPLOY_USER }}
-          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
-          SSH_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          IMAGE: ${{ steps.image.outputs.name }}@${{ steps.image.outputs.digest }}
         run: |
-          set -euo pipefail
-          if [[ "$DEPLOY_READY" != true ]]; then
-            echo 'Ambiente ainda não habilitado. SSH não será executado.'
-            exit 0
-          fi
-          [[ "$SSH_HOST" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]+$ ]]
-          [[ "$SSH_USER" =~ ^[a-z_][a-z0-9_-]*$ ]]
-          [[ "$IMAGE" =~ ^ghcr\.io/[a-z0-9._/-]+@sha256:[0-9a-f]{64}$ ]]
-          [[ -n "$SSH_KEY" && -n "$SSH_KNOWN_HOSTS" ]]
-          umask 077
-          keydir=$(mktemp -d)
-          trap 'rm -r "$keydir"' EXIT
-          printf '%s\n' "$SSH_KEY" > "$keydir/key"
-          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$keydir/known_hosts"
-          ssh -i "$keydir/key" -o BatchMode=yes -o IdentitiesOnly=yes \
-            -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$keydir/known_hosts" \
-            "$SSH_USER@$SSH_HOST" /srv/relaxabarber/deploy.sh "$TARGET" "$IMAGE"
+          printf 'Revisão: `%s`\n\nRef: `%s`\n\nImagem: `%s`\n' \
+            "$GITHUB_SHA" "$GITHUB_REF" "$IMAGE" >> "$GITHUB_STEP_SUMMARY"
