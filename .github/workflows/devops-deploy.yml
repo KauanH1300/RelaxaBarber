@@ -2,10 +2,9 @@ name: Entrega DevOps
 
 on:
   push:
-    branches: [develop, staging, main, feat/devops-entrega-final]
+    branches: [develop, staging, main]
   pull_request:
-    branches: [develop]
-  workflow_dispatch:
+    branches: [develop, staging, main]
 
 permissions:
   contents: read
@@ -16,25 +15,38 @@ jobs:
       github.event_name == 'pull_request' ||
       github.ref_type != 'branch' ||
       vars.DEVOPS_DEPLOY_ENABLED != 'true' ||
-      (github.ref_name != 'feat/devops-entrega-final' &&
-      github.ref_name != 'staging' &&
+      (github.ref_name != 'staging' &&
       (github.ref_name != 'main' || vars.DEVOPS_PRODUCTION_ENABLED != 'true'))
     runs-on: ubuntu-latest
     steps:
+      - name: Verificar origem do PR de promoção
+        if: github.event_name == 'pull_request' && github.base_ref != 'develop'
+        env:
+          SOURCE: ${{ github.head_ref }}
+          TARGET: ${{ github.base_ref }}
+          SOURCE_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+        run: |
+          test "$SOURCE_REPO" = "$GITHUB_REPOSITORY"
+          case "$SOURCE:$TARGET" in
+            develop:staging|staging:main) ;;
+            *) echo 'Use develop → staging ou staging → main.'; exit 1 ;;
+          esac
       - uses: actions/checkout@v4
       - name: Build
         run: docker build .
 
   publish:
     if: >-
-      github.event_name != 'pull_request' &&
+      github.event_name == 'push' &&
+      !github.event.created &&
       github.ref_type == 'branch' &&
       vars.DEVOPS_DEPLOY_ENABLED == 'true' &&
-      (github.ref_name == 'feat/devops-entrega-final' ||
-      github.ref_name == 'staging' ||
+      (github.ref_name == 'staging' ||
       (github.ref_name == 'main' && vars.DEVOPS_PRODUCTION_ENABLED == 'true'))
     runs-on: ubuntu-latest
-    environment: ${{ github.ref_name == 'main' && 'production' || 'staging' }}
+    environment:
+      name: ${{ github.ref_name == 'main' && 'production' || 'staging' }}
+      url: ${{ steps.authorize.outputs.url }}
     concurrency:
       group: publish-${{ github.ref_name == 'main' && 'production' || 'staging' }}
       cancel-in-progress: false
@@ -43,11 +55,26 @@ jobs:
       packages: write
       attestations: write
       id-token: write
+      pull-requests: read
     steps:
       - name: Verificar autorização de publicação
+        id: authorize
         env:
           PUBLISH_READY: ${{ vars.PUBLISH_READY }}
-        run: test "$PUBLISH_READY" = true
+          PUBLIC_URL: ${{ vars.PUBLIC_URL }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$PUBLISH_READY" = true
+          [[ "$PUBLIC_URL" == https://* ]]
+          source=develop
+          if [[ "$GITHUB_REF_NAME" == main ]]; then source=staging; fi
+          gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" |
+            jq -e --arg repo "$GITHUB_REPOSITORY" --arg source "$source" \
+              --arg target "$GITHUB_REF_NAME" --arg sha "$GITHUB_SHA" \
+              'any(.[]; .merged_at != null and .merge_commit_sha == $sha and
+                .head.repo.full_name == $repo and .head.ref == $source and .base.ref == $target)' >/dev/null
+          printf 'url=%s\n' "$PUBLIC_URL" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
       - name: Publicar imagem
         id: image

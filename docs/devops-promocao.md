@@ -1,12 +1,20 @@
 # Promoção por pull na EC2
 
-O GitHub Actions verifica o build em PRs e em `develop`. Com `DEVOPS_DEPLOY_ENABLED=true`, o ambiente GitHub `staging` permite publicação de `staging` e, durante o ensaio do PR #124, de `feat/devops-entrega-final`. Configure apenas essas duas regras de branch e `PUBLISH_READY=true` nesse Environment. Para produção, reserve a branch `main`, o Environment `production` e sua variável `PUBLISH_READY`. A publicação de produção exige também `DEVOPS_PRODUCTION_ENABLED=true`. Ative essas permissões de produção após a revisão e autorização.
+O GitHub Actions verifica o build em PRs e em `develop`. Promova usando PR de `develop` para `staging`, verifique a homologação, e abra um PR de `staging` para `main`. Os Environments `staging` e `production` permitem exclusivamente as branches `staging` e `main`, respectivamente. Configure `PUBLISH_READY=true` e `PUBLIC_URL` em cada Environment. A publicação exige `DEVOPS_DEPLOY_ENABLED=true` e, para produção, também `DEVOPS_PRODUCTION_ENABLED=true`.
 
 O Actions publica em `ghcr.io/kauanh1300/relaxabarber-staging` ou `ghcr.io/kauanh1300/relaxabarber-production` e assina a proveniência do digest. Os pacotes acadêmicos precisam permitir leitura na EC2. O servidor usa o manifesto pelo digest e a atestação da API pública do GitHub. Mantenha o contexto Docker sem segredos. O workflow usa o `GITHUB_TOKEN` somente para publicar.
 
-## Aprovar e aplicar
+## Instalar e acompanhar
 
-Instale `gh` com suporte a `gh attestation verify --source-digest`, Docker Compose e Python 3. Copie `pull.sh` e `deploy.sh` para `/srv/relaxabarber/` com modo 0755 e os arquivos `relaxabarber-pull@.service` e `relaxabarber-pull@.timer` para `/etc/systemd/system/`. Execute `sudo systemctl daemon-reload`. Na EC2, o projeto publicado pode carregar `compose.local.yml` ao lado do Compose base para o Mailpit. Preserve os arquivos privados e os volumes.
+Instale `gh` com suporte a `gh attestation verify --source-digest`, Docker Compose, Buildx, Git e Python 3. Copie `pull.sh` e `deploy.sh` para `/srv/relaxabarber/` com modo 0755 e `promocao.py` com modo 0644. Instale as unidades `relaxabarber-pull@.service` e `relaxabarber-pull@.timer` em `/etc/systemd/system/` e execute `sudo systemctl daemon-reload`. Na EC2, o projeto publicado pode carregar `compose.local.yml` ao lado do Compose base para o Mailpit. Preserve os arquivos privados e os volumes.
+
+Para ativar o modo automático, registre em `/srv/relaxabarber/<ambiente>/image.commit` a revisão da imagem saudável correspondente a `image.current`, quando já existir. Crie `/etc/relaxabarber/staging.automatic` e `/etc/relaxabarber/production.automatic` como root e habilite os timers. Isso preserva os digests em execução enquanto as branches ainda apontam para as revisões registradas.
+
+A EC2 busca o commit atual da branch, verifica se ele veio do PR permitido e se o job `publish` passou. Em produção, a revisão de origem do PR também deve estar saudável em staging. O host resolve a tag do commit para um digest e verifica a atestação antes de aplicar a imagem. O link em Deployments acompanha o workflow de publicação. Use o journal e `image.current` para confirmar a promoção efetiva.
+
+## Aprovação manual de contingência
+
+Para voltar à seleção manual, desative o modo automático no ambiente correspondente removendo o arquivo vazio `<ambiente>.automatic`.
 
 Depois de conferir o commit e o Actions, escreva em arquivo temporário dentro de `/etc/relaxabarber` e renomeie-o para `staging.approved`. Use modo 0600 e proprietário root. A linha tem três campos separados por espaço.
 
