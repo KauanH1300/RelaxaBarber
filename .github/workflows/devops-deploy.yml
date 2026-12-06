@@ -3,6 +3,8 @@ name: Entrega DevOps
 on:
   push:
     branches: [develop, staging, main, master, Master]
+  pull_request:
+    branches: [develop]
   workflow_dispatch:
 
 permissions:
@@ -10,6 +12,27 @@ permissions:
 
 jobs:
   build:
+    if: >-
+      github.event_name == 'pull_request' ||
+      github.ref_type != 'branch' ||
+      vars.DEVOPS_DEPLOY_ENABLED != 'true' ||
+      (github.ref_name != 'staging' &&
+      github.ref_name != (vars.PRODUCTION_BRANCH || 'main'))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: docker build .
+
+  publish:
+    if: >-
+      github.event_name != 'pull_request' &&
+      github.ref_type == 'branch' &&
+      vars.DEVOPS_DEPLOY_ENABLED == 'true' &&
+      (github.ref_name == 'staging' ||
+      github.ref_name == (vars.PRODUCTION_BRANCH || 'main'))
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -18,16 +41,13 @@ jobs:
       image: ${{ steps.image.outputs.ref }}
     steps:
       - uses: actions/checkout@v4
-      - name: Build
+      - name: Publicar imagem
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           repo="ghcr.io/${GITHUB_REPOSITORY,,}"
           docker build --tag "$repo:$GITHUB_SHA" .
-          if [[ "$GITHUB_REF_NAME" == develop || "$GITHUB_REF_TYPE" != branch ]]; then
-            exit 0
-          fi
           printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           docker push "$repo:$GITHUB_SHA"
           ref=$(docker image inspect --format '{{index .RepoDigests 0}}' "$repo:$GITHUB_SHA")
@@ -36,12 +56,7 @@ jobs:
         id: image
 
   deploy:
-    needs: build
-    if: >-
-      github.ref_type == 'branch' &&
-      vars.DEVOPS_DEPLOY_ENABLED == 'true' &&
-      (github.ref_name == 'staging' ||
-      github.ref_name == (vars.PRODUCTION_BRANCH || 'main'))
+    needs: publish
     runs-on: ubuntu-latest
     environment: ${{ github.ref_name == 'staging' && 'staging' || 'production' }}
     concurrency:
@@ -51,16 +66,22 @@ jobs:
       - name: Deploy via SSH
         env:
           TARGET: ${{ github.ref_name == 'staging' && 'staging' || 'production' }}
-          IMAGE: ${{ needs.build.outputs.image }}
+          IMAGE: ${{ needs.publish.outputs.image }}
+          DEPLOY_READY: ${{ vars.DEPLOY_READY }}
           SSH_HOST: ${{ vars.DEPLOY_HOST }}
           SSH_USER: ${{ vars.DEPLOY_USER }}
           SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
           SSH_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
         run: |
           set -euo pipefail
+          if [[ "$DEPLOY_READY" != true ]]; then
+            echo 'Ambiente ainda não habilitado. SSH não será executado.'
+            exit 0
+          fi
           [[ "$SSH_HOST" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]+$ ]]
           [[ "$SSH_USER" =~ ^[a-z_][a-z0-9_-]*$ ]]
           [[ "$IMAGE" =~ ^ghcr\.io/[a-z0-9._/-]+@sha256:[0-9a-f]{64}$ ]]
+          [[ -n "$SSH_KEY" && -n "$SSH_KNOWN_HOSTS" ]]
           umask 077
           keydir=$(mktemp -d)
           trap 'rm -r "$keydir"' EXIT

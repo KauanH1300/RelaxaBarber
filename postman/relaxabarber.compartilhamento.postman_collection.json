@@ -1,0 +1,120 @@
+{
+  "info": {
+    "name": "RelaxaBarber | Documentação para avaliação",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Referência pública com exemplos sintéticos. Para o roteiro de sessão, cadastro e alterações, consulte COMPARTILHAMENTO.md no repositório."
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "https://relaxabarber.example"
+    }
+  ],
+  "item": [
+    {
+      "name": "GET /health",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base_url}}/health",
+        "description": "Disponibilidade do processo."
+      },
+      "response": [
+        {
+          "name": "200",
+          "originalRequest": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/health",
+            "description": "Disponibilidade do processo."
+          },
+          "status": "OK",
+          "code": 200,
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "body": "{\n  \"status\": \"ok\",\n  \"sistema\": \"RelaxaBarber\"\n}"
+        }
+      ]
+    },
+    {
+      "name": "GET /ready",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base_url}}/ready",
+        "description": "Prontidão da conexão com o PostgreSQL."
+      },
+      "response": [
+        {
+          "name": "200",
+          "originalRequest": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/ready",
+            "description": "Prontidão da conexão com o PostgreSQL."
+          },
+          "status": "OK",
+          "code": 200,
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "body": "{\n  \"status\": \"ok\"\n}"
+        },
+        {
+          "name": "503",
+          "originalRequest": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/ready",
+            "description": "Prontidão da conexão com o PostgreSQL."
+          },
+          "status": "Service Unavailable",
+          "code": 503,
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "body": "{\n  \"status\": \"indisponível\"\n}"
+        }
+      ]
+    },
+    {
+      "name": "GET /clientes",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base_url}}/clientes",
+        "description": "Demonstra que a consulta de clientes exige sessão da equipe."
+      },
+      "response": [
+        {
+          "name": "401",
+          "originalRequest": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/clientes",
+            "description": "Demonstra que a consulta de clientes exige sessão da equipe."
+          },
+          "status": "Unauthorized",
+          "code": 401,
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "body": "{\n  \"detail\": \"Sessão de equipe necessária\"\n}"
+        }
+      ]
+    }
+  ]
+}

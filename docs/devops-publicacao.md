@@ -1,5 +1,7 @@
 # Publicação DevOps em uma VM Linux
 
+Use também o [roteiro de ativação](devops-ativacao.md) para preparar o Ubuntu, configurar os dois Environments e ensaiar a restauração.
+
 Use uma VM já disponível com custo zero confirmado, Docker Engine, Compose v2, Bash, curl, flock e OpenSSL. A imagem da raiz executa o frontend e a API juntos. Staging e produção têm bancos, volumes e redes próprios. As portas públicas são 80 e 443 para o Caddy. Restrinja SSH à administração e ao mecanismo de deploy aprovado no provedor. Zabbix e Grafana escutam somente no loopback, acessível via túnel SSH.
 
 Uma VM de 4 GiB pode servir ao ensaio de baixo tráfego com imagens pré-construídas e logs limitados. Valide a memória durante pull e migração antes da apresentação. Em 8 GiB há mais folga para picos e cache. Use, como ponto de partida, 25 a 40 GiB de disco conforme as cotas gratuitas e confira `docker system df`, os volumes e os backups.
@@ -33,7 +35,7 @@ Uma VM de 4 GiB pode servir ao ensaio de baixo tráfego com imagens pré-constru
 ## CI/CD e banco
 
 - No GitHub, configure os ambientes `staging` e `production`, com restrições de branches, variáveis `DEPLOY_HOST`, `DEPLOY_USER` e secrets `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS`. Confirme a fingerprint por um canal administrativo independente. Use conta e chave de deploy dedicadas. Acesso ao Docker equivale a acesso administrativo à VM. Se o GHCR estiver privado, autentique a VM com uma credencial somente de leitura.
-- No nível do repositório, defina `PRODUCTION_BRANCH` se o avaliador exigir `master` ou `Master`. O padrão é `main`. Ative `DEVOPS_DEPLOY_ENABLED=true` somente após preparar a VM e verificar o SSH. O workflow constrói em `develop` e publica a imagem de cada revisão das branches de deploy no GHCR. O deploy usa o digest e serializa por ambiente.
+- No nível do repositório, defina `PRODUCTION_BRANCH` se o avaliador exigir `master` ou `Master`. O padrão é `main`. Ative `DEVOPS_DEPLOY_ENABLED=true` somente após preparar a VM e verificar o SSH. Defina `DEPLOY_READY=true` separadamente em cada Environment preparado. O workflow executa build em PRs para `develop` e, com a publicação habilitada, publica a imagem das branches de deploy no GHCR. O deploy usa o digest e serializa por ambiente.
 - O deploy sobe o PostgreSQL, registra a revisão, faz um dump, migra com papel separado e atualiza somente a API. Testa `/`, `/health` e `/ready` por HTTPS. Após falha, tenta recuperar a imagem anterior quando a revisão Alembic é a mesma. Se a revisão mudou, confirme compatibilidade antes de qualquer mudança na aplicação. Teste a restauração do dump em banco separado. Guarde o dump fora da VM para recuperar de perda de disco e preserve os volumes.
 - Para o primeiro ADMIN, execute no diretório do ambiente `APP_IMAGE="$(cat image.current)" docker compose -p relaxabarber-<ambiente> --env-file settings.env -f compose.publicacao.yml run --rm migrar python /operacao/operacao.py admin`. Digite o UUID da filial ativa e as credenciais no terminal interativo. O primeiro login exige confirmação e código por e-mail.
 
