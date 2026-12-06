@@ -44,7 +44,8 @@ case "$environment:$ref" in
 esac
 
 image="ghcr.io/kauanh1300/relaxabarber-$environment@$digest"
-if [[ -f "$base/$environment/image.current" && $(cat "$base/$environment/image.current") == "$image" ]]; then
+if [[ -s "$image_commit" && $(cat "$image_commit") == "$commit" &&
+      -f "$base/$environment/image.current" && $(cat "$base/$environment/image.current") == "$image" ]]; then
   exit 0
 fi
 if [[ -f "$base/$environment/image.failed" && $(cat "$base/$environment/image.failed") == "$image" ]]; then
